@@ -51,6 +51,7 @@ class SessionViewModel
         @Assisted("session") private val sessionId: String,
         private val manager: ConnectionManager,
         private val prefsStore: AppPrefsStore,
+        private val cache: dev.eightsix.opencode.core.datastore.cache.JsonCache,
     ) : ViewModel() {
         @AssistedFactory
         interface Factory {
@@ -67,7 +68,7 @@ class SessionViewModel
             viewModelScope.launch {
                 val conn = manager.connection(serverId) ?: return@launch
                 conn.start()
-                controller.value = SessionController(conn, sessionId, viewModelScope).also { it.start() }
+                controller.value = SessionController(conn, sessionId, viewModelScope, cache).also { it.start() }
             }
         }
 

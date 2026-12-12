@@ -30,6 +30,7 @@ class ServerRepository
         private val secrets: SecretStore,
         private val manager: ConnectionManager,
         private val client: OkHttpClient,
+        private val cache: dev.eightsix.opencode.core.datastore.cache.JsonCache,
         val appPrefs: AppPrefsStore,
     ) {
         val state: Flow<ServersState> = store.state
@@ -160,6 +161,7 @@ class ServerRepository
 
         suspend fun remove(id: String) {
             manager.invalidate(id)
+            cache.clearServer(id)
             secrets.remove(SecretStore.serverKey(id))
             store.remove(id)
         }

@@ -3,6 +3,7 @@ package dev.eightsix.opencode.core.data.connection
 import dev.eightsix.opencode.core.common.ApplicationScope
 import dev.eightsix.opencode.core.datastore.SecretStore
 import dev.eightsix.opencode.core.datastore.ServerStore
+import dev.eightsix.opencode.core.datastore.cache.JsonCache
 import dev.eightsix.opencode.core.model.ServerProfile
 import dev.eightsix.opencode.core.network.AuthInterceptor
 import dev.eightsix.opencode.core.network.UserAgentInterceptor
@@ -12,6 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -30,6 +32,7 @@ class ConnectionManager
         private val baseClient: OkHttpClient,
         private val servers: ServerStore,
         private val secrets: SecretStore,
+        private val cache: JsonCache,
         @ApplicationScope private val scope: CoroutineScope,
     ) {
         private val byId = ConcurrentHashMap<String, ServerConnection>()
@@ -111,10 +114,23 @@ class ConnectionManager
                     .addInterceptor(AuthInterceptor({ profile.username }, { secret }))
                     .addInterceptor(UserAgentInterceptor("opencode-native/${android.os.Build.VERSION.SDK_INT}"))
                     .build()
-            return ServerConnection(profile, client, scope)
+            return ServerConnection(profile, client, scope).also { conn ->
+                scope.launch {
+                    val cached = cache.sessions(profile.id)
+                    if (conn.live.sessions.value
+                            .isEmpty()
+                    ) {
+                        conn.live.putSessions(cached)
+                    }
+                    conn.live.sessions
+                        .debounce(CACHE_DEBOUNCE_MS)
+                        .collect { cache.putSessions(profile.id, it.values) }
+                }
+            }
         }
 
         private companion object {
             const val GRACE_MS = 30_000L
+            const val CACHE_DEBOUNCE_MS = 2_000L
         }
     }

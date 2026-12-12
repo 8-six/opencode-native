@@ -81,7 +81,7 @@ CI does not use mise (it uses `.github/actions/setup`). Keep tool versions in `m
 | Workflow | Trigger | Output |
 | --- | --- | --- |
 | `ci.yml` | PRs, pushes to `main` | format + assemble + lint + unit tests; debug APK artifact |
-| `nightly.yml` | 03:17 UTC daily (skips if `main` unchanged) or manual (`force`) | rolling `nightly` prerelease: `opencode-native-nightly-YYYYMMDD-<sha>.apk` (`.nightly` app id) |
+| `nightly.yml` | every push to `main` or manual | rolling `nightly` prerelease: `opencode-native-nightly-<yyyymmdd>-<sha>.apk` (`.nightly` app id); the in-app updater reads its notes (`code N`) |
 | `release.yml` | push tag `vX.Y.Z` that is on `main` | GitHub Release `vX.Y.Z` with signed APK + `.sha256`, generated notes |
 
 Cut a release: `git tag v0.1.0 && git push origin v0.1.0`.

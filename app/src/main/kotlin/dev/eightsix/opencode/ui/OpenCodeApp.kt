@@ -1,16 +1,30 @@
 package dev.eightsix.opencode.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import dev.eightsix.opencode.R
 import dev.eightsix.opencode.core.ui.AddServerRoute
 import dev.eightsix.opencode.core.ui.EditServerRoute
 import dev.eightsix.opencode.core.ui.HomeRoute
@@ -86,7 +100,7 @@ fun OpenCodeApp(
                     )
                 }
                 entry<HomeRoute> { key ->
-                    HomeScreen(
+                    HomeEntry(
                         serverId = key.serverId,
                         onBack = { backStack.removeLastOrNull() },
                         onOpenSession = { backStack.add(SessionRoute(key.serverId, it)) },
@@ -124,3 +138,45 @@ data class DeepLink(
     val serverId: String,
     val sessionId: String,
 )
+
+private val ExpandedWidth = 840.dp
+
+/** Phones: the session list. Wide windows (tablets, unfolded foldables): list and open session side by side (03 §5). */
+@Composable
+private fun HomeEntry(
+    serverId: String,
+    onBack: () -> Unit,
+    onOpenSession: (String) -> Unit,
+    onOpenMcp: () -> Unit,
+    onOpenServerSettings: () -> Unit,
+) {
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth < ExpandedWidth) {
+            HomeScreen(serverId, onBack, onOpenSession, onOpenMcp, onOpenServerSettings)
+        } else {
+            Row(Modifier.fillMaxSize()) {
+                HomeScreen(serverId, onBack, { selected = it }, onOpenMcp, onOpenServerSettings, Modifier.weight(LIST_WEIGHT))
+                VerticalDivider()
+                val open = selected
+                if (open == null) {
+                    Box(Modifier.weight(DETAIL_WEIGHT).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                        Text(stringResource(R.string.select_session))
+                    }
+                } else {
+                    SessionScreen(
+                        serverId,
+                        open,
+                        onBack = { selected = null },
+                        onOpenSession = { selected = it },
+                        modifier = Modifier.weight(DETAIL_WEIGHT),
+                        key = open,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private const val LIST_WEIGHT = 0.38f
+private const val DETAIL_WEIGHT = 0.62f

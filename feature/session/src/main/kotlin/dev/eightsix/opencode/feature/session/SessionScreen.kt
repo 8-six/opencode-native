@@ -63,8 +63,9 @@ fun SessionScreen(
     onBack: () -> Unit,
     onOpenSession: (String) -> Unit,
     modifier: Modifier = Modifier,
+    key: String? = null,
     viewModel: SessionViewModel =
-        hiltViewModel<SessionViewModel, SessionViewModel.Factory>(creationCallback = { it.create(serverId, sessionId) }),
+        hiltViewModel<SessionViewModel, SessionViewModel.Factory>(key = key, creationCallback = { it.create(serverId, sessionId) }),
 ) {
     val state by viewModel.state.collectAsState()
     val actionError by viewModel.actionError.collectAsState()

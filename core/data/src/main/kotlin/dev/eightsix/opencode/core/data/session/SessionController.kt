@@ -11,7 +11,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -24,11 +27,15 @@ class SessionController(
     private val connection: ServerConnection,
     val sessionId: String,
     private val scope: CoroutineScope,
+    private val cache: dev.eightsix.opencode.core.datastore.cache.JsonCache,
 ) {
     private val _state = MutableStateFlow(TranscriptState())
     val state: StateFlow<TranscriptState> = _state.asStateFlow()
 
     private var jobs = emptyList<Job>()
+
+    /** True once a network load succeeded; a cache seed alone doesn't count. */
+    private var networkLoaded = false
 
     fun start() {
         if (jobs.isNotEmpty()) return
@@ -46,8 +53,23 @@ class SessionController(
                         }
                     }
                 },
+                scope.launch { seedFromCache() },
+                scope.launch {
+                    _state
+                        .map { it.messages }
+                        .distinctUntilChanged()
+                        .debounce(CACHE_DEBOUNCE_MS)
+                        .collect { if (it.isNotEmpty()) cache.putMessages(connection.profile.id, sessionId, it.takeLast(CACHE_MESSAGES)) }
+                },
                 scope.launch { load() },
             )
+    }
+
+    /** Shows the cached transcript at once; the network load that follows replaces it. */
+    private suspend fun seedFromCache() {
+        val cached = cache.messages(connection.profile.id, sessionId)
+        if (cached.isEmpty()) return
+        _state.update { if (it.loaded) it else it.copy(loaded = true, messages = cached) }
     }
 
     fun stop() {
@@ -64,12 +86,14 @@ class SessionController(
             val permissions = runCatching { api.sessionPermissionList(sessionId) }.getOrDefault(emptyList())
             val forms = runCatching { api.sessionFormList(sessionId) }.getOrDefault(emptyList())
             val busy = connection.live.statuses.value[sessionId] ?: _state.value.status
+            val wasLoaded = networkLoaded
+            networkLoaded = true
             _state.update { current ->
                 current.copy(
                     loaded = true,
                     session = session,
                     messages = current.messages.mergeAuthoritative(page.data),
-                    olderCursor = if (current.loaded) current.olderCursor else page.cursor.next,
+                    olderCursor = if (wasLoaded) current.olderCursor else page.cursor.next,
                     inbox = inbox,
                     permissions = permissions,
                     forms = forms,
@@ -248,6 +272,8 @@ class SessionController(
     private companion object {
         const val TAG = "SessionController"
         const val PAGE = 50
+        const val CACHE_DEBOUNCE_MS = 2_000L
+        const val CACHE_MESSAGES = 100
 
         @Suppress("unused")
         val unused = UUID::class
