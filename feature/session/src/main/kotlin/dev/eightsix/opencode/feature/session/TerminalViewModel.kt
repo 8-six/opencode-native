@@ -21,17 +21,31 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /** What the terminal screen shows: the lists, or one open terminal or shell output. */
 data class TerminalUiState(
     val loading: Boolean = true,
     val ptys: List<PtyInfo> = emptyList(),
     val shells: List<ShellInfo> = emptyList(),
+    val jobs: List<JobRow> = emptyList(),
     val openPty: PtyInfo? = null,
     val openShell: ShellInfo? = null,
     val output: String = "",
     val connected: Boolean = false,
     val error: AppError? = null,
+)
+
+/** A background job (experimental): shell, subagent, image, video or codemode. */
+data class JobRow(
+    val id: String,
+    val kind: String,
+    val status: String,
+    val title: String,
 )
 
 @HiltViewModel(assistedFactory = TerminalViewModel.Factory::class)
@@ -68,6 +82,9 @@ class TerminalViewModel
                 report(
                     ocResult { conn.api.ptyList(directory) to conn.api.shellList(directory) },
                 ) { (ptys, shells) -> _state.update { it.copy(loading = false, ptys = ptys, shells = shells, error = null) } }
+                // Jobs are experimental: a server without them just shows an empty tab.
+                val jobs = ocResult { parseJobs(conn.api.experimentalJobList(sessionID = sessionId, descendants = "true")) }
+                _state.update { it.copy(jobs = (jobs as? OcResult.Success)?.value.orEmpty()) }
             }
         }
 
@@ -157,6 +174,14 @@ class TerminalViewModel
             }
         }
 
+        fun cancelJob(job: JobRow) {
+            val conn = connection ?: return
+            viewModelScope.launch {
+                ocResult { conn.api.experimentalJobCancel(job.id) }
+                refresh()
+            }
+        }
+
         fun killShell(shell: ShellInfo) {
             val conn = connection ?: return
             viewModelScope.launch {
@@ -199,6 +224,21 @@ class TerminalViewModel
             when (result) {
                 is OcResult.Success -> onOk(result.value)
                 is OcResult.Failure -> _state.update { it.copy(loading = false, error = result.error) }
+            }
+        }
+
+        private fun parseJobs(response: JsonElement): List<JobRow> {
+            val data = (response as? JsonObject)?.get("data") as? JsonArray ?: return emptyList()
+            return data.mapNotNull { item ->
+                val o = item as? JsonObject ?: return@mapNotNull null
+
+                fun text(key: String) = (o[key] as? JsonPrimitive)?.contentOrNull
+                JobRow(
+                    text("id") ?: return@mapNotNull null,
+                    text("kind").orEmpty(),
+                    text("status").orEmpty(),
+                    text("title") ?: text("command").orEmpty(),
+                )
             }
         }
 

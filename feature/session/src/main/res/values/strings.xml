@@ -62,4 +62,8 @@
     <string name="shell_run">Run command</string>
     <string name="shell_command">Command</string>
     <string name="shell_kill">Stop shell</string>
+    <string name="form_pick_ok">OK</string>
+    <string name="jobs_tab">Jobs</string>
+    <string name="jobs_empty">No background jobs.</string>
+    <string name="job_cancel">Cancel job</string>
 </resources>

@@ -87,7 +87,7 @@ fun TerminalScreen(
             )
         },
         floatingActionButton = {
-            if (!open) {
+            if (!open && tab != 2) {
                 FloatingActionButton(onClick = { if (tab == 0) viewModel.newTerminal() else running = true }) {
                     OcIcon(OcIcons.Add, stringResource(if (tab == 0) R.string.terminal_new else R.string.shell_run))
                 }
@@ -117,11 +117,12 @@ fun TerminalScreen(
                     SecondaryTabRow(selectedTabIndex = tab) {
                         Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.terminal_tab)) })
                         Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(R.string.shells_tab)) })
+                        Tab(tab == 2, { tab = 2 }, text = { Text(stringResource(R.string.jobs_tab)) })
                     }
-                    if (tab == 0) {
-                        PtyList(state.ptys, viewModel::openTerminal, viewModel::renameTerminal, viewModel::closeTerminal)
-                    } else {
-                        ShellList(state.shells, viewModel::openShell, viewModel::killShell)
+                    when (tab) {
+                        0 -> PtyList(state.ptys, viewModel::openTerminal, viewModel::renameTerminal, viewModel::closeTerminal)
+                        1 -> ShellList(state.shells, viewModel::openShell, viewModel::killShell)
+                        else -> JobList(state.jobs, viewModel::cancelJob)
                     }
                 }
             }
@@ -228,6 +229,29 @@ private fun ShellList(
                         }
                     },
                     modifier = Modifier.clickableRow { onOpen(shell) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun JobList(
+    jobs: List<JobRow>,
+    onCancel: (JobRow) -> Unit,
+) {
+    Column {
+        if (jobs.isEmpty()) Text(stringResource(R.string.jobs_empty), Modifier.padding(16.dp))
+        LazyColumn {
+            items(jobs, key = { it.id }) { job ->
+                ListItem(
+                    headlineContent = { Text(job.title.ifBlank { job.id }, maxLines = 1) },
+                    supportingContent = { Text("${job.kind} · ${job.status}") },
+                    trailingContent = {
+                        if (job.status == "running") {
+                            IconButton(onClick = { onCancel(job) }) { OcIcon(OcIcons.Close, stringResource(R.string.job_cancel)) }
+                        }
+                    },
                 )
             }
         }

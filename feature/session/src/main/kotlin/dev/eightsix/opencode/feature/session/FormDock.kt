@@ -2,6 +2,7 @@ package dev.eightsix.opencode.feature.session
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,8 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -20,6 +25,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -152,6 +160,10 @@ private fun FieldInput(
                 }
             }
 
+            field.type == "string" && field.format in DateFormats -> {
+                DateField(label, field.format.orEmpty(), (value as? JsonPrimitive)?.contentOrNull.orEmpty(), error != null, onChange)
+            }
+
             else -> {
                 OutlinedTextField(
                     value = (value as? JsonPrimitive)?.contentOrNull.orEmpty(),
@@ -179,5 +191,78 @@ private fun FieldInput(
         if (error != null && choice) {
             Text(errorText.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
+    }
+}
+
+private val DateFormats = setOf("date", "time", "date-time")
+
+/** A read-only field that opens a date and/or time picker (06 §5.3). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateField(
+    label: String,
+    format: String,
+    value: String,
+    isError: Boolean,
+    onChange: (JsonElement) -> Unit,
+) {
+    var step by remember { mutableStateOf<String?>(null) }
+    var pickedDate by remember { mutableStateOf("") }
+    Box {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            isError = isError,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Box(Modifier.matchParentSize().clickable { step = if (format == "time") "time" else "date" })
+    }
+    if (step == "date") {
+        val state = rememberDatePickerState()
+        DatePickerDialog(
+            onDismissRequest = { step = null },
+            confirmButton = {
+                TextButton(
+                    enabled = state.selectedDateMillis != null,
+                    onClick = {
+                        val date = FormDates.date(state.selectedDateMillis ?: return@TextButton)
+                        if (format == "date") {
+                            onChange(JsonPrimitive(date))
+                            step = null
+                        } else {
+                            pickedDate = date
+                            step = "time"
+                        }
+                    },
+                ) { Text(stringResource(R.string.form_pick_ok)) }
+            },
+            dismissButton = { TextButton(onClick = { step = null }) { Text(stringResource(R.string.form_dismiss)) } },
+        ) { DatePicker(state) }
+    }
+    if (step == "time") {
+        val state = rememberTimePickerState()
+        AlertDialog(
+            onDismissRequest = { step = null },
+            text = { TimePicker(state) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onChange(
+                        JsonPrimitive(
+                            if (format ==
+                                "time"
+                            ) {
+                                FormDates.time(state.hour, state.minute)
+                            } else {
+                                FormDates.dateTime(pickedDate, state.hour, state.minute)
+                            },
+                        ),
+                    )
+                    step = null
+                }) { Text(stringResource(R.string.form_pick_ok)) }
+            },
+            dismissButton = { TextButton(onClick = { step = null }) { Text(stringResource(R.string.form_dismiss)) } },
+        )
     }
 }

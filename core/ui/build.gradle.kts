@@ -17,4 +17,8 @@ dependencies {
     implementation(libs.commonmark.task.list)
     implementation(libs.commonmark.autolink)
     implementation(libs.compose.ui.tooling.preview)
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

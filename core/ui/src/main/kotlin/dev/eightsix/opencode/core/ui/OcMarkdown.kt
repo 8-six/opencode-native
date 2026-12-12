@@ -4,6 +4,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +27,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import org.commonmark.ext.gfm.strikethrough.Strikethrough
 import org.commonmark.ext.gfm.strikethrough.StrikethroughExtension
+import org.commonmark.ext.gfm.tables.TableBlock
+import org.commonmark.ext.gfm.tables.TableHead
+import org.commonmark.ext.gfm.tables.TablesExtension
+import org.commonmark.ext.task.list.items.TaskListItemMarker
+import org.commonmark.ext.task.list.items.TaskListItemsExtension
 import org.commonmark.node.BlockQuote
 import org.commonmark.node.BulletList
 import org.commonmark.node.Code
@@ -45,7 +51,11 @@ import org.commonmark.node.StrongEmphasis
 import org.commonmark.parser.Parser
 import org.commonmark.node.Text as MdText
 
-private val parser: Parser = Parser.builder().extensions(listOf(StrikethroughExtension.create())).build()
+private val parser: Parser =
+    Parser
+        .builder()
+        .extensions(listOf(StrikethroughExtension.create(), TablesExtension.create(), TaskListItemsExtension.create()))
+        .build()
 
 /** CommonMark renderer for assistant text (10 §8). Headings, lists, quotes, fenced code, inline styles and links. */
 @Composable
@@ -139,7 +149,13 @@ private fun Block(
                 var item = node.firstChild
                 while (item != null) {
                     if (item is ListItem) {
-                        val marker = if (node is OrderedList) "$index." else "•"
+                        val task = item.firstChild as? TaskListItemMarker
+                        val marker =
+                            when {
+                                task != null -> if (task.isChecked) "☑" else "☐"
+                                node is OrderedList -> "$index."
+                                else -> "•"
+                            }
                         index++
                         Row(Modifier.padding(start = (depth * 12).dp)) {
                             Text(marker, style = typo.bodyLarge, modifier = Modifier.padding(end = 8.dp))
@@ -157,8 +173,48 @@ private fun Block(
             }
         }
 
+        is TableBlock -> {
+            MdTable(node, link, typo)
+        }
+
         else -> {
             Blocks(node, depth, link, typo)
+        }
+    }
+}
+
+private val CellWidth = 140.dp
+
+@Composable
+private fun MdTable(
+    table: TableBlock,
+    link: androidx.compose.ui.graphics.Color,
+    typo: androidx.compose.material3.Typography,
+) {
+    val codeBg = MaterialTheme.colorScheme.surfaceContainerHighest
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(12.dp)) {
+        Column(Modifier.horizontalScroll(rememberScrollState()).padding(8.dp)) {
+            var section = table.firstChild
+            while (section != null) {
+                val header = section is TableHead
+                var row = section.firstChild
+                while (row != null) {
+                    Row {
+                        var cell = row.firstChild
+                        while (cell != null) {
+                            Text(
+                                inline(cell, link, codeBg),
+                                Modifier.width(CellWidth).padding(horizontal = 6.dp, vertical = 4.dp),
+                                style = typo.bodyMedium,
+                                fontWeight = if (header) FontWeight.SemiBold else null,
+                            )
+                            cell = cell.next
+                        }
+                    }
+                    row = row.next
+                }
+                section = section.next
+            }
         }
     }
 }
