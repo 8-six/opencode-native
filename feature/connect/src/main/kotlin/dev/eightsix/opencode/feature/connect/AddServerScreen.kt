@@ -26,6 +26,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -53,8 +54,10 @@ fun AddServerScreen(
     var password by rememberSaveable { mutableStateOf("") }
 
     val currentOnAdd by rememberUpdatedState(onAdd)
+    val focusManager = LocalFocusManager.current
     LaunchedEffect(state.added) {
         state.added?.let {
+            focusManager.clearFocus()
             viewModel.consumed()
             currentOnAdd(it)
         }

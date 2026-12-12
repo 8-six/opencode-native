@@ -93,7 +93,10 @@ class PtyStream(
                             override fun onMessage(
                                 webSocket: WebSocket,
                                 bytes: ByteString,
-                            ) = append(bytes.toByteArray())
+                            ) {
+                                val data = bytes.toByteArray()
+                                if (!control(data)) append(data)
+                            }
 
                             override fun onClosed(
                                 webSocket: WebSocket,
@@ -125,6 +128,19 @@ class PtyStream(
             delay(BACKOFF_MS[minOf(attempt, BACKOFF_MS.size - 1)])
             attempt++
         }
+    }
+
+    /** A frame that starts with a NUL byte carries JSON metadata (`{"cursor":N}`), not terminal output. */
+    private fun control(data: ByteArray): Boolean {
+        if (data.isEmpty() || data[0] != 0.toByte()) return false
+        val cursor =
+            Regex("\"cursor\"\\s*:\\s*(\\d+)")
+                .find(String(data, 1, data.size - 1, Charsets.UTF_8))
+                ?.groupValues
+                ?.get(1)
+                ?.toLongOrNull()
+        if (cursor != null) synchronized(this) { received = cursor }
+        return true
     }
 
     @Synchronized

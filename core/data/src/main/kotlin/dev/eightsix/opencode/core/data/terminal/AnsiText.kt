@@ -5,7 +5,10 @@ package dev.eightsix.opencode.core.data.terminal
  * backspaces, so progress lines overwrite themselves. This is not a full VT emulator (no cursor addressing).
  */
 object AnsiText {
-    private val escapes = Regex("\u001B\\[[0-?]*[ -/]*[@-~]|\u001B\\][^\u0007\u001B]*(?:\u0007|\u001B\\\\)|\u001B[@-Z\\\\-_]")
+    private val escapes =
+        Regex(
+            "\u001B\\[[0-?]*[ -/]*[@-~]|\u001B\\][^\u0007\u001B]*(?:\u0007|\u001B\\\\)|\u001B[PX^_][^\u001B]*\u001B\\\\|\u001B[@-Z\\\\-_]",
+        )
 
     fun render(raw: String): String {
         val text = escapes.replace(raw, "")

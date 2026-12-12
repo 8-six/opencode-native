@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -22,12 +24,16 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
@@ -42,6 +48,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -131,13 +139,20 @@ fun HomeScreen(
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 96.dp)) {
                 item {
-                    OutlinedTextField(
+                    TextField(
                         value = query,
                         onValueChange = { query = it },
                         placeholder = { Text(stringResource(R.string.home_search)) },
                         leadingIcon = { OcIcon(OcIcons.Search, null) },
                         singleLine = true,
-                        shape = MaterialTheme.shapes.extraLarge,
+                        shape = CircleShape,
+                        colors =
+                            TextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                            ),
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
@@ -168,6 +183,7 @@ fun HomeScreen(
                                 headlineContent = { Text(project.displayName) },
                                 supportingContent = { Text(project.canonical, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
                                 leadingContent = { OcIcon(OcIcons.Folder, null) },
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                 modifier =
                                     Modifier.fillMaxWidth().clickable {
                                         picking = false
@@ -229,7 +245,7 @@ private fun SessionListItem(
         },
         leadingContent = {
             if (row.busy) {
-                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                LoadingIndicator(Modifier.size(32.dp))
             } else {
                 OcIcon(
                     if (row.needsInput) {
@@ -247,9 +263,15 @@ private fun SessionListItem(
             Text(relativeTime(session.time.updated), style = MaterialTheme.typography.labelMedium)
         },
         colors =
-            androidx.compose.material3.ListItemDefaults
-                .colors(),
-        modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            ListItemDefaults.colors(
+                containerColor =
+                    if (row.needsInput) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+            ),
+        modifier =
+            Modifier
+                .padding(horizontal = 12.dp, vertical = 3.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     )
 }
 

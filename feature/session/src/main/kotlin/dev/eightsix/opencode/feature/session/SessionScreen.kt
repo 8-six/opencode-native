@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -31,6 +31,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -167,9 +170,16 @@ fun SessionScreen(
                     FormDock(form, onSubmit = { viewModel.replyForm(form.id, it) }, onDismiss = { viewModel.dismissForm(form.id) })
                 }
                 state.session?.revert?.let { RevertBar(viewModel::revertClear, viewModel::revertCommit) }
-                ChipRow(state, viewModel::openAgents, viewModel::openModels)
                 Composer(
                     state,
+                    agentLabel = state.session?.agent ?: stringResource(R.string.session_default_agent),
+                    modelLabel =
+                        state.session
+                            ?.model
+                            ?.id
+                            ?.let(::modelLabel) ?: stringResource(R.string.session_default_model),
+                    onAgents = viewModel::openAgents,
+                    onModels = viewModel::openModels,
                     onSend = viewModel::send,
                     onAttachTooLarge = viewModel::attachmentTooLarge,
                     onStop = viewModel::stop,
@@ -279,6 +289,10 @@ private fun PermissionDock(
 @Composable
 private fun Composer(
     state: TranscriptState,
+    agentLabel: String,
+    modelLabel: String,
+    onAgents: () -> Unit,
+    onModels: () -> Unit,
     onSend: (String, List<dev.eightsix.opencode.core.network.PromptFileInput>) -> Unit,
     onAttachTooLarge: () -> Unit,
     onStop: () -> Unit,
@@ -351,27 +365,45 @@ private fun Composer(
                 }
             }
         }
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AttachButton(onPick = { attachments = attachments + it }, onTooLarge = onAttachTooLarge)
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                modifier = Modifier.weight(1f),
-                placeholder = { Text(stringResource(R.string.session_composer_hint)) },
-                maxLines = MAX_LINES,
-                shape = MaterialTheme.shapes.extraLarge,
-            )
-            if (state.isBusy && text.isBlank()) {
-                FilledIconButton(onClick = onStop) { OcIcon(OcIcons.Stop, stringResource(R.string.session_stop)) }
-            } else {
-                FilledIconButton(
-                    onClick = {
-                        onSend(text, attachments)
-                        text = ""
-                        attachments = emptyList()
-                    },
-                    enabled = text.isNotBlank(),
-                ) { OcIcon(OcIcons.ArrowUpward, stringResource(R.string.session_send)) }
+        Surface(
+            Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Column(Modifier.padding(bottom = 4.dp)) {
+                TextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text(stringResource(R.string.session_composer_hint)) },
+                    maxLines = MAX_LINES,
+                    colors =
+                        TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                        ),
+                )
+                Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AttachButton(onPick = { attachments = attachments + it }, onTooLarge = onAttachTooLarge)
+                    TextButton(onClick = onAgents) { Text(agentLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    Box(Modifier.weight(1f)) {
+                        TextButton(onClick = onModels) { Text(modelLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+                    if (state.isBusy && text.isBlank()) {
+                        FilledIconButton(onClick = onStop) { OcIcon(OcIcons.Stop, stringResource(R.string.session_stop)) }
+                    } else {
+                        FilledIconButton(
+                            onClick = {
+                                onSend(text, attachments)
+                                text = ""
+                                attachments = emptyList()
+                            },
+                            enabled = text.isNotBlank(),
+                        ) { OcIcon(OcIcons.ArrowUpward, stringResource(R.string.session_send)) }
+                    }
+                }
             }
         }
     }
@@ -381,19 +413,6 @@ private const val MAX_RESOURCES = 3
 private const val MAX_SUGGESTIONS = 5
 private const val MENTION_DEBOUNCE_MS = 150L
 private const val MAX_LINES = 6
-
-@Composable
-private fun ChipRow(
-    state: TranscriptState,
-    onAgents: () -> Unit,
-    onModels: () -> Unit,
-) {
-    val session = state.session ?: return
-    Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AssistChip(onClick = onAgents, label = { Text(session.agent ?: stringResource(R.string.session_default_agent)) })
-        AssistChip(onClick = onModels, label = { Text(session.model?.id ?: stringResource(R.string.session_default_model), maxLines = 1) })
-    }
-}
 
 @Composable
 private fun RenameDialog(
@@ -424,3 +443,7 @@ private fun RevertBar(
         TextButton(onClick = onApply) { Text(stringResource(R.string.revert_apply)) }
     }
 }
+
+/** "deepseek-v4.1-flash-free" becomes "Deepseek V4.1 Flash Free" until the real name is known. */
+private fun modelLabel(id: String): String =
+    id.split('-', '_').filter { it.isNotEmpty() }.joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }

@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -159,7 +160,7 @@ private fun PtyList(
 ) {
     var renaming by remember { mutableStateOf<PtyInfo?>(null) }
     Column {
-        if (ptys.isEmpty()) Text(stringResource(R.string.terminal_empty), Modifier.padding(16.dp))
+        if (ptys.isEmpty()) EmptyHint(stringResource(R.string.terminal_empty))
         LazyColumn {
             items(ptys, key = { it.id }) { pty ->
                 var menu by remember { mutableStateOf(false) }
@@ -217,7 +218,7 @@ private fun ShellList(
     onKill: (ShellInfo) -> Unit,
 ) {
     Column {
-        if (shells.isEmpty()) Text(stringResource(R.string.shells_empty), Modifier.padding(16.dp))
+        if (shells.isEmpty()) EmptyHint(stringResource(R.string.shells_empty))
         LazyColumn {
             items(shells, key = { it.id }) { shell ->
                 ListItem(
@@ -241,7 +242,7 @@ private fun JobList(
     onCancel: (JobRow) -> Unit,
 ) {
     Column {
-        if (jobs.isEmpty()) Text(stringResource(R.string.jobs_empty), Modifier.padding(16.dp))
+        if (jobs.isEmpty()) EmptyHint(stringResource(R.string.jobs_empty))
         LazyColumn {
             items(jobs, key = { it.id }) { job ->
                 ListItem(
@@ -339,3 +340,10 @@ private fun TerminalView(
 }
 
 private fun Modifier.clickableRow(onClick: () -> Unit): Modifier = this.then(Modifier.clickable(onClick = onClick))
+
+@Composable
+private fun EmptyHint(text: String) {
+    Box(Modifier.fillMaxWidth().padding(top = 96.dp), contentAlignment = Alignment.Center) {
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

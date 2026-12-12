@@ -10,6 +10,11 @@ class AnsiTextTest {
     }
 
     @Test
+    fun stripsDeviceControlStrings() {
+        assertEquals("ok", AnsiText.render("\u001BP+q696e646e\u001B\\ok"))
+    }
+
+    @Test
     fun carriageReturnOverwritesTheLine() {
         assertEquals("100%\nnext", AnsiText.render("10%\r100%\nnext"))
     }
