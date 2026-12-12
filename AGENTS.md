@@ -76,6 +76,31 @@ mise tasks                   # format, install-debug, api-docs, …
 CI does not use mise (it uses `.github/actions/setup`). Keep tool versions in `mise.toml` and
 `.github/actions/setup/action.yml` in step.
 
+## Emulator (read before starting it)
+
+A careless emulator run crashed the developer's machine once (15 GiB RAM, Gradle daemons hold about 9 GB).
+Always use `scripts/emulator.sh`; it refuses to start on low memory and caps the emulator with a cgroup limit.
+
+```bash
+./gradlew --stop                          # free the Gradle/Kotlin daemons first (they hold ~4.5 GB each)
+scripts/emulator.sh start                 # AVD "quackify", Android 35, headless, 2 cores, 2 GB; ~30 s
+./gradlew :app:assembleDebug              # build with the emulator STOPPED if memory is under ~8 GB free
+scripts/emulator.sh install && scripts/emulator.sh launch   # launch prints any FATAL EXCEPTION
+scripts/emulator.sh shot /tmp/screen.png  # then read the image; the screen is 1080x2400
+scripts/emulator.sh stop                  # always stop when done
+```
+
+Rules:
+
+- Package id of the debug build is `dev.eightsix.opencode.debug`. Tap with `mise exec -- adb shell input tap X Y`
+  (screenshots shown to you may be scaled; the real screen is 1080x2400).
+- Never run Gradle and the emulator at the same time when under ~8 GB free (`scripts/emulator.sh status`).
+- Do not use `pkill -f` with a pattern that appears in your own command line (it kills your shell); use `[q]emu`-style patterns.
+- Other sessions share this Android SDK and the `quackify` AVD; check `scripts/emulator.sh status` before starting.
+- If the SDK image is missing, install it once: `sdkmanager "system-images;android-35;google_apis;x86_64"` (3.5 GB).
+  A system-images folder with only `vendor.img` and `package.xml` is a broken install: delete that folder, then reinstall.
+- Emulator reaches the host at `10.0.2.2`. Do not use the developer's real servers or credentials for tests.
+
 ## Releases (GitHub Releases only)
 
 | Workflow | Trigger | Output |
