@@ -158,7 +158,7 @@ private fun AssistantBlock(
             when (part) {
                 is TextPart -> if (part.text.isNotBlank()) OcMarkdown(part.text)
                 is ReasoningPart -> if (part.text.isNotBlank()) Reasoning(part)
-                is ToolPart -> ToolRow(part)
+                is ToolPart -> ToolCard(part)
                 else -> Unit
             }
         }
@@ -182,44 +182,3 @@ private fun Reasoning(part: ReasoningPart) {
         }
     }
 }
-
-@Composable
-private fun ToolRow(tool: ToolPart) {
-    var open by rememberSaveable(tool.id) { mutableStateOf(false) }
-    val state = tool.state
-    val (icon, label) =
-        when (state) {
-            is ToolState.Completed -> OcIcons.TaskAlt to stringResource(R.string.session_tool_done)
-            is ToolState.Error -> OcIcons.Error to stringResource(R.string.session_tool_failed)
-            else -> OcIcons.Build to stringResource(R.string.session_tool_running)
-        }
-    val output =
-        when (state) {
-            is ToolState.Completed -> state.content
-            is ToolState.Error -> state.content
-            else -> emptyList()
-        }.filterIsInstance<ToolContent.Text>().joinToString("\n") { it.text }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(12.dp)) {
-        Column(Modifier.clickable { open = !open }.padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OcIcon(icon, label, Modifier.size(18.dp))
-                Text(tool.name, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                if (state is ToolState.Streaming ||
-                    state is ToolState.Running
-                ) {
-                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                }
-            }
-            AnimatedVisibility(open && output.isNotBlank()) {
-                Text(
-                    output.take(MAX_TOOL_OUTPUT),
-                    Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                )
-            }
-        }
-    }
-}
-
-private const val MAX_TOOL_OUTPUT = 4_000

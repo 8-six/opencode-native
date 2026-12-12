@@ -5,7 +5,9 @@
 # (the kernel kills only the emulator, never the machine), headless, 2 cores, 2 GB guest RAM.
 set -euo pipefail
 
-readonly AVD="${EMULATOR_AVD:-quackify}"
+readonly AVD="${EMULATOR_AVD:-oc-test}" # own AVD, so it never collides with another session's emulator
+readonly PORT="${EMULATOR_PORT:-5556}"
+readonly SERIAL="emulator-${PORT}"
 readonly PKG="dev.eightsix.opencode.debug"
 readonly MIN_AVAILABLE_MB=6000 # refuse to start below this
 readonly STOP_AVAILABLE_MB=3000 # kill the emulator during boot below this
@@ -17,15 +19,16 @@ cd "$root"
 ANDROID_HOME="$(mise where android-sdk)"
 export ANDROID_HOME
 export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.config/.android/avd}"
-adb() { mise exec -- adb "$@"; }
+adb() { mise exec -- adb -s "$SERIAL" "$@"; }
+adb_server() { mise exec -- adb "$@"; }
 
 available_mb() { awk '/MemAvailable/ { print int($2 / 1024) }' /proc/meminfo; }
-emulator_running() { pgrep -f '[q]emu-system-x86_64' > /dev/null; }
+emulator_running() { pgrep -f "[q]emu-system-x86_64.* -avd $AVD" > /dev/null; }
 
 cmd_status() {
   echo "available memory: $(available_mb) MB"
   if emulator_running; then echo "emulator: running"; else echo "emulator: stopped"; fi
-  adb devices | tail -n +2
+  adb_server devices | tail -n +2
 }
 
 cmd_start() {
@@ -37,10 +40,10 @@ cmd_start() {
     echo "Stop Gradle/Kotlin daemons first: ./gradlew --stop" >&2
     return 1
   fi
-  adb start-server > /dev/null 2>&1 # the emulator must find the adb server when it starts
+  adb_server start-server > /dev/null 2>&1 # the emulator must find the adb server when it starts
   : > "$LOG"
   setsid nohup systemd-run --user --scope -p "MemoryMax=${CGROUP_LIMIT}" -p MemorySwapMax=0 \
-    nice -n 10 "$ANDROID_HOME/emulator/emulator" -avd "$AVD" -no-window -no-audio -no-boot-anim \
+    nice -n 10 "$ANDROID_HOME/emulator/emulator" -avd "$AVD" -port "$PORT" -no-window -no-audio -no-boot-anim \
     -gpu swiftshader_indirect -no-snapshot -memory 2048 -cores 2 > "$LOG" 2>&1 &
   local i
   for i in $(seq 1 60); do
@@ -82,8 +85,8 @@ cmd_shot() { adb exec-out screencap -p > "${1:?usage: shot <file.png>}"; }
 cmd_stop() {
   adb emu kill > /dev/null 2>&1 || true
   sleep 5
-  if emulator_running; then pkill -f '[q]emu-system-x86_64' || true; fi
-  adb kill-server > /dev/null 2>&1 || true
+  # Only this script's AVD; the adb server stays up because other sessions may use it.
+  if emulator_running; then pkill -f "[q]emu-system-x86_64.* -avd $AVD" || true; fi
   echo "emulator stopped"
 }
 
