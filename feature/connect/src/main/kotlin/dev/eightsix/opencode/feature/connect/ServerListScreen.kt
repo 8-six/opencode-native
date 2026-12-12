@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,6 +39,7 @@ fun ServerListScreen(
     onOpen: (ServerProfile) -> Unit,
     onAdd: () -> Unit,
     onSettings: () -> Unit,
+    onEdit: (ServerProfile) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ConnectViewModel = hiltViewModel(),
 ) {
@@ -89,8 +91,11 @@ fun ServerListScreen(
                         supportingContent = { Text(profile.baseUrls.first().substringAfter("://")) },
                         leadingContent = { OcIcon(OcIcons.Dns, null) },
                         trailingContent = {
-                            IconButton(onClick = { viewModel.remove(profile.id) }) {
-                                OcIcon(OcIcons.Delete, stringResource(R.string.servers_remove))
+                            Row {
+                                IconButton(onClick = { onEdit(profile) }) { OcIcon(OcIcons.Edit, stringResource(R.string.servers_edit)) }
+                                IconButton(onClick = { viewModel.remove(profile.id) }) {
+                                    OcIcon(OcIcons.Delete, stringResource(R.string.servers_remove))
+                                }
                             }
                         },
                         modifier = Modifier.clickable { onOpen(profile) },

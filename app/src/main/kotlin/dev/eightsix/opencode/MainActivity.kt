@@ -10,17 +10,20 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import dev.eightsix.opencode.core.data.connection.ConnectionManager
 import dev.eightsix.opencode.core.data.notify.NotificationWatcher
+import dev.eightsix.opencode.core.data.notify.Notifier
 import dev.eightsix.opencode.core.datastore.AppPrefsStore
 import dev.eightsix.opencode.core.designsystem.theme.OpenCodeTheme
 import dev.eightsix.opencode.core.model.AppPrefs
 import dev.eightsix.opencode.core.model.BackgroundSync
 import dev.eightsix.opencode.feature.settings.UpdatePrompt
+import dev.eightsix.opencode.ui.DeepLink
 import dev.eightsix.opencode.ui.OpenCodeApp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -34,6 +37,8 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var watcher: NotificationWatcher
 
+    private val deepLink = mutableStateOf<DeepLink?>(null)
+
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,13 +48,35 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+        deepLink.value = parseDeepLink(intent)
         setContent {
-            val prefs by prefsStore.prefs.collectAsState(initial = AppPrefs())
+            val loaded by prefsStore.prefs.collectAsState(initial = null)
+            val prefs = loaded ?: AppPrefs()
             OpenCodeTheme(prefs) {
-                OpenCodeApp(version)
-                UpdatePrompt(autoCheck = prefs.autoUpdateCheck)
+                if (loaded != null) {
+                    OpenCodeApp(
+                        versionName = version,
+                        showOnboarding = !prefs.onboardingDone,
+                        onFinishOnboarding = { lifecycleScope.launch { prefsStore.update { it.copy(onboardingDone = true) } } },
+                        deepLink = deepLink.value,
+                        onConsumeDeepLink = { deepLink.value = null },
+                    )
+                    UpdatePrompt(autoCheck = prefs.autoUpdateCheck)
+                }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        deepLink.value = parseDeepLink(intent)
+    }
+
+    private fun parseDeepLink(intent: Intent?): DeepLink? {
+        val server = intent?.getStringExtra(Notifier.EXTRA_SERVER) ?: return null
+        val session = intent.getStringExtra(Notifier.EXTRA_SESSION) ?: return null
+        return DeepLink(server, session)
     }
 
     override fun onStart() {

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -23,6 +24,14 @@ data class AddServerState(
     val error: AppError? = null,
     val invalidLink: Boolean = false,
     val added: ServerProfile? = null,
+)
+
+data class EditServerState(
+    val profile: ServerProfile? = null,
+    val busy: Boolean = false,
+    val testVersion: String? = null,
+    val error: AppError? = null,
+    val saved: Boolean = false,
 )
 
 @HiltViewModel
@@ -58,6 +67,54 @@ class ConnectViewModel
         ) {
             run { repository.addManual(name, url, username, password) }
         }
+
+        private val _edit = MutableStateFlow(EditServerState())
+        val edit: StateFlow<EditServerState> = _edit.asStateFlow()
+
+        fun loadEdit(id: String) {
+            viewModelScope.launch {
+                val p =
+                    repository.state
+                        .first()
+                        .profiles
+                        .firstOrNull { it.id == id }
+                _edit.value = EditServerState(profile = p)
+            }
+        }
+
+        fun testEdit(
+            urls: String,
+            username: String,
+            password: String,
+        ) {
+            val p = _edit.value.profile ?: return
+            _edit.update { it.copy(busy = true, error = null, testVersion = null) }
+            viewModelScope.launch {
+                val secret = password.ifEmpty { repository.secretOf(p.id) }
+                when (val r = repository.test(splitUrls(urls), username.ifBlank { ServerProfile.DEFAULT_USERNAME }, secret)) {
+                    is OcResult.Success -> _edit.update { it.copy(busy = false, testVersion = r.value) }
+                    is OcResult.Failure -> _edit.update { it.copy(busy = false, error = r.error) }
+                }
+            }
+        }
+
+        fun saveEdit(
+            name: String,
+            urls: String,
+            username: String,
+            password: String,
+        ) {
+            val p = _edit.value.profile ?: return
+            _edit.update { it.copy(busy = true, error = null) }
+            viewModelScope.launch {
+                when (val r = repository.update(p.id, name, splitUrls(urls), username, password)) {
+                    is OcResult.Success -> _edit.update { it.copy(busy = false, saved = true) }
+                    is OcResult.Failure -> _edit.update { it.copy(busy = false, error = r.error) }
+                }
+            }
+        }
+
+        private fun splitUrls(text: String): List<String> = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
 
         fun consumed() = _add.update { AddServerState() }
 

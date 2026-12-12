@@ -19,4 +19,17 @@
     <string name="add_password">Password</string>
     <string name="add_connect_button">Connect</string>
     <string name="add_scan_button">Scan QR code</string>
+    <string name="servers_edit">Edit</string>
+    <string name="edit_title">Edit server</string>
+    <string name="edit_urls">Server URLs</string>
+    <string name="edit_urls_hint">One per line. They are tried in order.</string>
+    <string name="edit_password">New password</string>
+    <string name="edit_password_hint">Leave blank to keep the saved one.</string>
+    <string name="edit_test">Test connection</string>
+    <string name="edit_test_ok">Connected. Server version %1$s.</string>
+    <string name="edit_save">Save</string>
+    <string name="onboarding_title">Your opencode, in your pocket</string>
+    <string name="onboarding_body">Start tasks, follow the agent and answer its questions from your phone.</string>
+    <string name="onboarding_steps">Run opencode on your computer, then scan the pairing QR code or paste its link.</string>
+    <string name="onboarding_start">Connect a server</string>
 </resources>

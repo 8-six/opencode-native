@@ -29,4 +29,7 @@
         <item quantity="one">%1$d tool</item>
         <item quantity="other">%1$d tools</item>
     </plurals>
+    <string name="home_filter_all">All</string>
+    <string name="home_filter_running">Running</string>
+    <string name="home_filter_needs_input">Needs input</string>
 </resources>

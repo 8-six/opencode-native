@@ -6,6 +6,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
@@ -64,12 +66,19 @@ fun HomeScreen(
     val state by viewModel.state.collectAsState()
     var picking by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf(HomeFilter.All) }
     val rows =
-        remember(state.rows, query) {
+        remember(state.rows, query, filter) {
+            val byFilter =
+                when (filter) {
+                    HomeFilter.All -> state.rows
+                    HomeFilter.Running -> state.rows.filter { it.busy }
+                    HomeFilter.NeedsInput -> state.rows.filter { it.needsInput }
+                }
             if (query.isBlank()) {
-                state.rows
+                byFilter
             } else {
-                state.rows.filter { r ->
+                byFilter.filter { r ->
                     (r.session.title.orEmpty() + " " + r.session.location.directory).contains(query.trim(), ignoreCase = true)
                 }
             }
@@ -128,6 +137,13 @@ fun HomeScreen(
                         shape = MaterialTheme.shapes.extraLarge,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     )
+                }
+                item {
+                    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HomeFilter.entries.forEach { f ->
+                            FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(stringResource(f.label)) })
+                        }
+                    }
                 }
                 items(rows, key = { it.session.id }) { row ->
                     SessionListItem(row, onClick = { onOpenSession(row.session.id) }, onLongClick = { viewModel.togglePin(row.session.id) })
@@ -232,4 +248,12 @@ private fun SessionListItem(
                 .colors(),
         modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
     )
+}
+
+private enum class HomeFilter(
+    val label: Int,
+) {
+    All(R.string.home_filter_all),
+    Running(R.string.home_filter_running),
+    NeedsInput(R.string.home_filter_needs_input),
 }

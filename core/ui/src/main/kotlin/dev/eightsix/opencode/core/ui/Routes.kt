@@ -28,3 +28,11 @@ data class SessionRoute(
 
 @Serializable
 data object SettingsRoute : NavKey
+
+@Serializable
+data class EditServerRoute(
+    val serverId: String,
+) : NavKey
+
+@Serializable
+data object OnboardingRoute : NavKey

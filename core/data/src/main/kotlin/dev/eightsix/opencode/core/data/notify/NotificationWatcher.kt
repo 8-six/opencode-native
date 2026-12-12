@@ -67,7 +67,7 @@ class NotificationWatcher
             sessionId: String,
         ) {
             if (manager.isForeground || !prefs.prefs.first().notifyNeedsYou) return
-            notifier.needsYou(conn.profile.name, title(conn, sessionId), sessionId)
+            notifier.needsYou(conn.profile.id, conn.profile.name, title(conn, sessionId), sessionId)
         }
 
         private suspend fun finished(
@@ -75,7 +75,7 @@ class NotificationWatcher
             sessionId: String,
         ) {
             if (manager.isForeground || !prefs.prefs.first().notifyFinished) return
-            notifier.finished(conn.profile.name, title(conn, sessionId), sessionId)
+            notifier.finished(conn.profile.id, conn.profile.name, title(conn, sessionId), sessionId)
         }
 
         private fun title(

@@ -28,6 +28,7 @@ class Notifier
         }
 
         fun needsYou(
+            serverId: String,
             server: String,
             session: String,
             sessionId: String,
@@ -36,9 +37,11 @@ class Notifier
             sessionId.hashCode(),
             context.getString(R.string.notify_needs_you_title, session),
             context.getString(R.string.notify_needs_you_text, session, server),
+            serverId to sessionId,
         )
 
         fun finished(
+            serverId: String,
             server: String,
             session: String,
             sessionId: String,
@@ -47,6 +50,7 @@ class Notifier
             sessionId.hashCode() + 1,
             context.getString(R.string.notify_finished_title, session),
             context.getString(R.string.notify_finished_text, session, server),
+            serverId to sessionId,
         )
 
         /** The ongoing notification a foreground sync service must show. */
@@ -60,20 +64,29 @@ class Notifier
             id: Int,
             title: String,
             text: String,
+            target: Pair<String, String>,
         ) {
             if (!manager.areNotificationsEnabled()) return
-            runCatching { manager.notify(id, builder(channel, title, text).setAutoCancel(true).build()) }
+            runCatching { manager.notify(id, builder(channel, title, text, target, id).setAutoCancel(true).build()) }
         }
 
         private fun builder(
             channel: String,
             title: String,
             text: String,
+            target: Pair<String, String>? = null,
+            requestCode: Int = 0,
         ): NotificationCompat.Builder {
-            val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            val launch =
+                context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+                    target?.let {
+                        putExtra(EXTRA_SERVER, it.first)
+                        putExtra(EXTRA_SESSION, it.second)
+                    }
+                }
             val tap =
                 launch?.let {
-                    PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                    PendingIntent.getActivity(context, requestCode, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                 }
             return NotificationCompat
                 .Builder(context, channel)
@@ -93,6 +106,8 @@ class Notifier
 
         companion object {
             const val SYNC_NOTIFICATION_ID = 1
+            const val EXTRA_SERVER = "opencode.serverId"
+            const val EXTRA_SESSION = "opencode.sessionId"
             private const val NEEDS_YOU = "needs_you"
             private const val FINISHED = "finished"
             private const val SYNC = "sync"

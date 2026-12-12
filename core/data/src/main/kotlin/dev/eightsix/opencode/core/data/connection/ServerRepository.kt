@@ -14,6 +14,7 @@ import dev.eightsix.opencode.core.model.ServersState
 import dev.eightsix.opencode.core.network.OpenCodeApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import okhttp3.OkHttpClient
 import java.util.UUID
@@ -89,6 +90,72 @@ class ServerRepository
                     }
                 }
                 throw failure ?: AppError.InvalidRequest("code", "no url")
+            }
+
+        /** Tries each URL in order with the given credentials; returns the server version of the first that answers. */
+        suspend fun test(
+            urls: List<String>,
+            username: String,
+            password: String?,
+        ): OcResult<String> =
+            ocResult {
+                val origins = urls.mapNotNull(PairingLinkParser::normalizeOrigin)
+                if (origins.isEmpty()) throw AppError.InvalidRequest("url", "invalid url")
+                val http =
+                    client
+                        .newBuilder()
+                        .addInterceptor(
+                            dev.eightsix.opencode.core.network
+                                .AuthInterceptor({ username }, { password?.ifEmpty { null } }),
+                        ).build()
+                var failure: Throwable? = null
+                for (origin in origins) {
+                    try {
+                        return@ocResult OpenCodeApi(http, { origin }).serverInfo().version
+                    } catch (e: java.io.IOException) {
+                        failure = e
+                    }
+                }
+                throw failure ?: AppError.InvalidRequest("url", "unreachable")
+            }
+
+        /** The saved secret for [id], used to test an edited server without retyping the password. */
+        fun secretOf(id: String): String? = secrets.get(SecretStore.serverKey(id))
+
+        /** Saves edits to [id]. A blank [newPassword] keeps the stored secret. */
+        suspend fun update(
+            id: String,
+            name: String,
+            urls: List<String>,
+            username: String,
+            newPassword: String,
+        ): OcResult<ServerProfile> =
+            ocResult {
+                val current =
+                    store.state
+                        .first()
+                        .profiles
+                        .firstOrNull { it.id == id } ?: throw AppError.NotFound()
+                val origins = urls.mapNotNull(PairingLinkParser::normalizeOrigin).distinct()
+                if (origins.isEmpty()) throw AppError.InvalidRequest("url", "invalid url")
+                if (newPassword.isNotEmpty()) secrets.put(SecretStore.serverKey(id), newPassword)
+                val updated =
+                    current.copy(
+                        name = name.ifBlank { origins.first().substringAfter("://") },
+                        baseUrls = origins,
+                        username = username.ifBlank { ServerProfile.DEFAULT_USERNAME },
+                        authKind =
+                            if (newPassword.isNotEmpty() &&
+                                current.authKind == AuthKind.None
+                            ) {
+                                AuthKind.Password
+                            } else {
+                                current.authKind
+                            },
+                    )
+                store.upsert(updated)
+                manager.invalidate(id)
+                updated
             }
 
         suspend fun remove(id: String) {
