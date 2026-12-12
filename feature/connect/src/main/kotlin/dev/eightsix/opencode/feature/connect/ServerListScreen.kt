@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -87,6 +88,7 @@ fun ServerListScreen(
             AlertDialog(
                 onDismissRequest = { removing = null },
                 title = { Text(stringResource(R.string.servers_remove_title, target.name)) },
+                text = { Text(stringResource(R.string.servers_remove_body)) },
                 confirmButton = {
                     TextButton(onClick = {
                         viewModel.remove(target.id)
@@ -105,8 +107,8 @@ fun ServerListScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     shape = MaterialShapes.Cookie9Sided.toShape(),
                     modifier = Modifier.size(144.dp),
                 ) {
@@ -128,8 +130,8 @@ fun ServerListScreen(
                         },
                         leadingContent = {
                             Surface(
-                                color = MaterialTheme.colorScheme.tertiaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                 shape = CircleShape,
                                 modifier = Modifier.size(40.dp),
                             ) {
@@ -170,7 +172,7 @@ fun ServerListScreen(
                             Modifier
                                 .padding(horizontal = 16.dp, vertical = 3.dp)
                                 .clip(MaterialTheme.shapes.extraLarge)
-                                .clickable { onOpen(profile) },
+                                .clickable(role = Role.Button) { onOpen(profile) },
                     )
                 }
             }

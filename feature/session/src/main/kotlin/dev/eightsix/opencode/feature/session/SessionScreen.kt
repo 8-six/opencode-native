@@ -1,6 +1,7 @@
 package dev.eightsix.opencode.feature.session
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,9 +13,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -34,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -47,6 +54,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,17 +81,23 @@ fun SessionScreen(
         hiltViewModel<SessionViewModel, SessionViewModel.Factory>(key = key, creationCallback = { it.create(serverId, sessionId) }),
 ) {
     val state by viewModel.state.collectAsState()
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     val actionError by viewModel.actionError.collectAsState()
     val picker by viewModel.picker.collectAsState()
+    val modelNames by viewModel.modelNames.collectAsState()
+    val agentNames by viewModel.agentNames.collectAsState()
+    val defaultAgent by viewModel.defaultAgent.collectAsState()
+    LaunchedEffect(state.session?.id) { viewModel.loadLabels() }
     val commands by viewModel.commands.collectAsState()
     val files by viewModel.files.collectAsState()
     val diff by viewModel.diff.collectAsState()
     val browser by viewModel.browser.collectAsState()
     var renaming by remember { mutableStateOf(false) }
     Scaffold(
-        modifier = modifier.imePadding(),
+        modifier = modifier.imePadding().nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
+                scrollBehavior = scroll,
                 title = {
                     Text(
                         state.session?.title ?: stringResource(R.string.session_untitled),
@@ -97,6 +111,8 @@ fun SessionScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { viewModel.loadDiff() }) { OcIcon(OcIcons.Difference, stringResource(R.string.session_changes)) }
+                    IconButton(onClick = onOpenTerminal) { OcIcon(OcIcons.Terminal, stringResource(R.string.session_terminal)) }
                     var menu by remember { mutableStateOf(false) }
                     IconButton(onClick = { menu = true }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.session_menu)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -108,24 +124,10 @@ fun SessionScreen(
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.session_changes)) },
-                            onClick = {
-                                menu = false
-                                viewModel.loadDiff()
-                            },
-                        )
-                        DropdownMenuItem(
                             text = { Text(stringResource(R.string.session_files)) },
                             onClick = {
                                 menu = false
                                 viewModel.openBrowser()
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.session_terminal)) },
-                            onClick = {
-                                menu = false
-                                onOpenTerminal()
                             },
                         )
                         DropdownMenuItem(
@@ -172,12 +174,12 @@ fun SessionScreen(
                 state.session?.revert?.let { RevertBar(viewModel::revertClear, viewModel::revertCommit) }
                 Composer(
                     state,
-                    agentLabel = state.session?.agent ?: stringResource(R.string.session_default_agent),
+                    agentLabel = state.session?.agent?.let { agentNames[it] ?: it } ?: defaultAgent,
                     modelLabel =
                         state.session
                             ?.model
                             ?.id
-                            ?.let(::modelLabel) ?: stringResource(R.string.session_default_model),
+                            ?.let { modelNames[it] ?: modelLabel(it) } ?: stringResource(R.string.session_default_model),
                     onAgents = viewModel::openAgents,
                     onModels = viewModel::openModels,
                     onSend = viewModel::send,
@@ -289,7 +291,7 @@ private fun PermissionDock(
 @Composable
 private fun Composer(
     state: TranscriptState,
-    agentLabel: String,
+    agentLabel: String?,
     modelLabel: String,
     onAgents: () -> Unit,
     onModels: () -> Unit,
@@ -366,7 +368,7 @@ private fun Composer(
             }
         }
         Surface(
-            Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth(),
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
@@ -387,9 +389,13 @@ private fun Composer(
                 )
                 Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     AttachButton(onPick = { attachments = attachments + it }, onTooLarge = onAttachTooLarge)
-                    TextButton(onClick = onAgents) { Text(agentLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    Box(Modifier.weight(1f)) {
-                        TextButton(onClick = onModels) { Text(modelLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    Row(
+                        Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        agentLabel?.let { PickerChip(it, onAgents) }
+                        PickerChip(modelLabel, onModels, Modifier.weight(1f, fill = false))
                     }
                     if (state.isBusy && text.isBlank()) {
                         FilledIconButton(onClick = onStop) { OcIcon(OcIcons.Stop, stringResource(R.string.session_stop)) }
@@ -446,4 +452,22 @@ private fun RevertBar(
 
 /** "deepseek-v4.1-flash-free" becomes "Deepseek V4.1 Flash Free" until the real name is known. */
 private fun modelLabel(id: String): String =
-    id.split('-', '_').filter { it.isNotEmpty() }.joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
+    id
+        .split('-', '_')
+        .filter {
+            it.isNotEmpty() && !it.equals("free", ignoreCase = true)
+        }.joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
+
+@Composable
+private fun PickerChip(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AssistChip(
+        onClick = onClick,
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        trailingIcon = { OcIcon(OcIcons.ArrowDropDown, null, Modifier.size(18.dp)) },
+        modifier = modifier,
+    )
+}

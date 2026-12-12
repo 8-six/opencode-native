@@ -94,7 +94,13 @@ fun OpenCodeApp(
             entryProvider<NavKey> {
                 entry<OnboardingRoute> {
                     OnboardingScreen(
-                        onStart = {
+                        onScan = {
+                            onFinishOnboarding()
+                            backStack.removeLastOrNull()
+                            backStack.add(ServerListRoute)
+                            backStack.add(AddServerRoute(scan = true))
+                        },
+                        onManual = {
                             onFinishOnboarding()
                             backStack.removeLastOrNull()
                             backStack.add(ServerListRoute)
@@ -117,6 +123,7 @@ fun OpenCodeApp(
                     AddServerScreen(
                         onBack = { backStack.removeLastOrNull() },
                         initialLink = key.link,
+                        startScanning = key.scan,
                         onAdd = { profile ->
                             backStack.removeLastOrNull()
                             backStack.add(HomeRoute(profile.id))
@@ -128,13 +135,16 @@ fun OpenCodeApp(
                         serverId = key.serverId,
                         onBack = { backStack.removeLastOrNull() },
                         onOpenSession = { backStack.add(SessionRoute(key.serverId, it)) },
-                        onOpenMcp = { backStack.add(McpRoute(key.serverId)) },
                         onOpenServerSettings = { backStack.add(ServerSettingsRoute(key.serverId)) },
                         onOpenTerminal = { backStack.add(TerminalRoute(key.serverId, it)) },
                     )
                 }
                 entry<ServerSettingsRoute> { key ->
-                    ServerSettingsScreen(key.serverId, onBack = { backStack.removeLastOrNull() })
+                    ServerSettingsScreen(
+                        key.serverId,
+                        onBack = { backStack.removeLastOrNull() },
+                        onOpenMcp = { backStack.add(McpRoute(key.serverId)) },
+                    )
                 }
                 entry<McpRoute> { key ->
                     McpScreen(
@@ -199,17 +209,16 @@ private fun HomeEntry(
     serverId: String,
     onBack: () -> Unit,
     onOpenSession: (String) -> Unit,
-    onOpenMcp: () -> Unit,
     onOpenServerSettings: () -> Unit,
     onOpenTerminal: (String) -> Unit,
 ) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth < ExpandedWidth) {
-            HomeScreen(serverId, onBack, onOpenSession, onOpenMcp, onOpenServerSettings)
+            HomeScreen(serverId, onBack, onOpenSession, onOpenServerSettings)
         } else {
             Row(Modifier.fillMaxSize()) {
-                HomeScreen(serverId, onBack, { selected = it }, onOpenMcp, onOpenServerSettings, Modifier.weight(LIST_WEIGHT))
+                HomeScreen(serverId, onBack, { selected = it }, onOpenServerSettings, Modifier.weight(LIST_WEIGHT))
                 VerticalDivider()
                 val open = selected
                 if (open == null) {

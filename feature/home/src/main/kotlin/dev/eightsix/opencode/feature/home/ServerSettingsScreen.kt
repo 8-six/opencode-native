@@ -1,5 +1,6 @@
 package dev.eightsix.opencode.feature.home
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import dev.eightsix.opencode.core.ui.userMessage
 fun ServerSettingsScreen(
     serverId: String,
     onBack: () -> Unit,
+    onOpenMcp: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ServerSettingsViewModel =
         hiltViewModel<ServerSettingsViewModel, ServerSettingsViewModel.Factory>(creationCallback = { it.create(serverId) }),
@@ -79,6 +81,14 @@ fun ServerSettingsScreen(
                     item {
                         TextButton(onClick = viewModel::refresh) { Text(stringResource(R.string.server_settings_partial)) }
                     }
+                }
+                item {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.mcp_title)) },
+                        leadingContent = { OcIcon(OcIcons.Hub, null) },
+                        trailingContent = { OcIcon(OcIcons.ChevronRight, null) },
+                        modifier = Modifier.clickable(onClick = onOpenMcp),
+                    )
                 }
                 section(R.string.server_settings_providers)
                 items(state.providers, key = { "p" + it.id }) { p ->

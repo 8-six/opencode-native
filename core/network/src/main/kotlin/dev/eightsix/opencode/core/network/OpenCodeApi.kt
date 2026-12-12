@@ -40,7 +40,9 @@ import dev.eightsix.opencode.core.model.VcsBase
 import dev.eightsix.opencode.core.model.VcsFileStatus
 import dev.eightsix.opencode.core.model.VcsInfo
 import dev.eightsix.opencode.core.model.WorktreeInfo
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -136,7 +138,7 @@ class OpenCodeApi(
                 .build()
         val response = http.newCall(request).await()
         if (!response.isSuccessful) {
-            val text = response.use { it.body.string() }
+            val text = response.use { r -> withContext(Dispatchers.IO) { r.body.string() } }
             throw ErrorMapper.map(json, response.code, text, experimental)
         }
         return response
@@ -151,7 +153,10 @@ class OpenCodeApi(
         body: JsonElement? = null,
         experimental: Boolean = false,
     ): JsonElement {
-        val text = execute(method, url(path, directory, query), bodyOf(body), experimental = experimental).use { it.body.string() }
+        val text =
+            execute(method, url(path, directory, query), bodyOf(body), experimental = experimental).use { r ->
+                withContext(Dispatchers.IO) { r.body.string() }
+            }
         return if (text.isBlank()) JsonNull else json.parseToJsonElement(text)
     }
 
@@ -165,7 +170,10 @@ class OpenCodeApi(
         experimental: Boolean = false,
         headers: Map<String, String> = emptyMap(),
     ): T {
-        val text = execute(method, url(path, directory, query), bodyOf(body), headers, experimental).use { it.body.string() }
+        val text =
+            execute(method, url(path, directory, query), bodyOf(body), headers, experimental).use { r ->
+                withContext(Dispatchers.IO) { r.body.string() }
+            }
         return json.decodeFromString(strategy, text)
     }
 
@@ -677,7 +685,7 @@ class OpenCodeApi(
                 url("/api/fs/read/" + encoded.trimStart('/'), directory),
                 headers = listOfNotNull(range?.let { "Range" to it }).toMap(),
             )
-        return response.use { it.body.bytes() }
+        return response.use { r -> withContext(Dispatchers.IO) { r.body.bytes() } }
     }
 
     @Operation("worktree.list")
@@ -804,7 +812,7 @@ class OpenCodeApi(
     ): String {
         val obj =
             execute("POST", url("/api/pty/$id/connect-token", directory), headers = mapOf("x-opencode-ticket" to "1")).use {
-                it.body.string()
+                withContext(Dispatchers.IO) { it.body.string() }
             }
         val data = (json.parseToJsonElement(obj) as JsonObject)["data"] as? JsonObject
         return (data?.get("ticket") as? JsonPrimitive)?.content ?: throw AppError.Server("ticket", "missing ticket")
@@ -848,7 +856,8 @@ class OpenCodeApi(
         headers: Map<String, String>,
         experimental: Boolean,
     ): JsonElement {
-        val text = call(method, path, directory, query, body, headers, experimental).use { it.body.string() }
+        val text =
+            call(method, path, directory, query, body, headers, experimental).use { r -> withContext(Dispatchers.IO) { r.body.string() } }
         return if (text.isBlank()) JsonNull else json.parseToJsonElement(text)
     }
 
@@ -1034,7 +1043,7 @@ class OpenCodeApi(
             null,
             emptyMap(),
             true,
-        ).use { it.body.string() }
+        ).use { r -> withContext(Dispatchers.IO) { r.body.string() } }
 
     @Operation("session.form.create")
     suspend fun sessionFormCreate(
@@ -1077,7 +1086,9 @@ class OpenCodeApi(
         body: JsonElement,
         directory: String? = null,
     ): ByteArray =
-        call("POST", "/api/experimental/generate/speech", directory, listOf(), bodyOf(body), emptyMap(), true).use { it.body.bytes() }
+        call("POST", "/api/experimental/generate/speech", directory, listOf(), bodyOf(body), emptyMap(), true).use { r ->
+            withContext(Dispatchers.IO) { r.body.bytes() }
+        }
 
     @Operation("experimental.generate.transcription")
     suspend fun experimentalGenerateTranscription(
@@ -1419,7 +1430,7 @@ class OpenCodeApi(
             null,
             emptyMap(),
             true,
-        ).use { it.body.bytes() }
+        ).use { r -> withContext(Dispatchers.IO) { r.body.bytes() } }
 
     @Operation("pty.get")
     suspend fun ptyGet(
@@ -1557,7 +1568,7 @@ class OpenCodeApi(
         directory: String? = null,
     ): ByteArray =
         call("GET", "/api/experimental/media/${encodePathSegment(hash)}", directory, listOf(), null, emptyMap(), true).use {
-            it.body.bytes()
+            withContext(Dispatchers.IO) { it.body.bytes() }
         }
 
     @Operation("experimental.blob.list")
@@ -1621,7 +1632,7 @@ class OpenCodeApi(
         directory: String? = null,
     ): ByteArray =
         call("GET", "/api/experimental/blob/${encodePathSegment(blobID)}/content", directory, listOf(), null, emptyMap(), true).use {
-            it.body.bytes()
+            withContext(Dispatchers.IO) { it.body.bytes() }
         }
 
     @Operation("experimental.automation.create")
@@ -1786,7 +1797,7 @@ class OpenCodeApi(
             null,
             emptyMap(),
             true,
-        ).use { it.body.bytes() }
+        ).use { r -> withContext(Dispatchers.IO) { r.body.bytes() } }
 
     @Operation("experimental.secret.list")
     suspend fun experimentalSecretList(
@@ -1880,7 +1891,7 @@ class OpenCodeApi(
         directory: String? = null,
     ): ByteArray =
         call("GET", "/api/experimental/machine/file/read", directory, listOf("path" to path, "ticket" to ticket), null, emptyMap(), true)
-            .use { it.body.bytes() }
+            .use { r -> withContext(Dispatchers.IO) { r.body.bytes() } }
 
     @Operation("experimental.machine.file.list")
     suspend fun experimentalMachineFileList(

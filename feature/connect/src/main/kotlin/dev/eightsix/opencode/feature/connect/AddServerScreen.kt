@@ -3,25 +3,30 @@ package dev.eightsix.opencode.feature.connect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -32,11 +37,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
@@ -44,13 +54,14 @@ import dev.eightsix.opencode.core.model.ServerProfile
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.userMessage
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AddServerScreen(
     onBack: () -> Unit,
     onAdd: (ServerProfile) -> Unit,
     modifier: Modifier = Modifier,
     initialLink: String? = null,
+    startScanning: Boolean = false,
     viewModel: ConnectViewModel = hiltViewModel(),
 ) {
     val state by viewModel.add.collectAsState()
@@ -70,7 +81,8 @@ fun AddServerScreen(
         }
     }
 
-    var scanning by rememberSaveable { mutableStateOf(false) }
+    var scanning by rememberSaveable { mutableStateOf(startScanning) }
+    var showPassword by rememberSaveable { mutableStateOf(false) }
     if (scanning) {
         QrScannerDialog(
             onScan = {
@@ -83,10 +95,12 @@ fun AddServerScreen(
     }
     val connect = { viewModel.connect(name, url, username, password) }
 
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
+                scrollBehavior = scroll,
                 title = { Text(stringResource(R.string.add_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -105,33 +119,38 @@ fun AddServerScreen(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.extraLarge) {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = MaterialTheme.shapes.extraLarge,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OcIcon(OcIcons.QrCodeScanner, null, Modifier.size(28.dp))
-                        Text(stringResource(R.string.add_scan_title), style = MaterialTheme.typography.titleLarge)
-                    }
+                    Text(stringResource(R.string.add_scan_title), style = MaterialTheme.typography.titleLarge)
                     Text(stringResource(R.string.add_scan_body), style = MaterialTheme.typography.bodyMedium)
-                    Button(onClick = { scanning = true }) { Text(stringResource(R.string.add_scan_open)) }
+                    Button(onClick = { scanning = true }, modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight)) {
+                        OcIcon(OcIcons.QrCodeScanner, null, Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MediumContainerHeight)))
+                        Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(ButtonDefaults.MediumContainerHeight)))
+                        Text(stringResource(R.string.add_scan_open))
+                    }
+                    OutlinedTextField(
+                        value = link,
+                        onValueChange = { link = it },
+                        label = { Text(stringResource(R.string.add_pair_or_paste)) },
+                        isError = state.invalidLink,
+                        supportingText = if (state.invalidLink) ({ Text(stringResource(R.string.add_pair_invalid)) }) else null,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        trailingIcon = {
+                            IconButton(onClick = { viewModel.pair(link) }, enabled = link.isNotBlank() && !state.busy) {
+                                OcIcon(OcIcons.Link, stringResource(R.string.add_pair_button))
+                            }
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { if (link.isNotBlank()) viewModel.pair(link) }),
+                    )
                 }
             }
-            OutlinedTextField(
-                value = link,
-                onValueChange = { link = it },
-                label = { Text(stringResource(R.string.add_pair_or_paste)) },
-                isError = state.invalidLink,
-                supportingText = if (state.invalidLink) ({ Text(stringResource(R.string.add_pair_invalid)) }) else null,
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                trailingIcon = {
-                    TextButton(onClick = { viewModel.pair(link) }, enabled = link.isNotBlank() && !state.busy) {
-                        Text(stringResource(R.string.add_pair_button))
-                    }
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (link.isNotBlank()) viewModel.pair(link) }),
-            )
             Text(
                 stringResource(R.string.add_manual_section),
                 Modifier.padding(top = 12.dp),
@@ -151,6 +170,7 @@ fun AddServerScreen(
                 { url = it },
                 Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.add_url)) },
+                placeholder = { Text(stringResource(R.string.add_url_hint)) },
                 singleLine = true,
                 shape = MaterialTheme.shapes.large,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
@@ -171,13 +191,28 @@ fun AddServerScreen(
                 label = { Text(stringResource(R.string.add_password)) },
                 singleLine = true,
                 shape = MaterialTheme.shapes.large,
-                visualTransformation = PasswordVisualTransformation(),
+                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    val label = stringResource(if (showPassword) R.string.add_hide_password else R.string.add_show_password)
+                    IconButton(onClick = { showPassword = !showPassword }) {
+                        OcIcon(if (showPassword) OcIcons.VisibilityOff else OcIcons.Visibility, label)
+                    }
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (url.isNotBlank()) connect() }),
             )
-            state.error?.let { Text(it.userMessage(), color = MaterialTheme.colorScheme.error) }
-            Button(onClick = { connect() }, enabled = url.isNotBlank() && !state.busy, modifier = Modifier.fillMaxWidth()) {
-                if (state.busy) CircularProgressIndicator(Modifier.size(18.dp).padding(end = 8.dp), strokeWidth = 2.dp)
+            state.error?.let {
+                Text(it.userMessage(), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
+            }
+            Button(
+                onClick = { connect() },
+                enabled = url.isNotBlank() && !state.busy,
+                modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
+            ) {
+                if (state.busy) {
+                    LoadingIndicator(Modifier.size(24.dp))
+                    Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(ButtonDefaults.MediumContainerHeight)))
+                }
                 Text(stringResource(R.string.add_connect_button))
             }
         }

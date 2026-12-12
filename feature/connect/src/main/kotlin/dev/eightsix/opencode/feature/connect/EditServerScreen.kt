@@ -4,12 +4,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -36,7 +39,7 @@ import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.userMessage
 
 /** Edit a saved server: name, several URLs (one per line, tried in order), credentials, connection test (04 §4). */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EditServerScreen(
     serverId: String,
@@ -77,6 +80,7 @@ fun EditServerScreen(
                 Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.add_name)) },
                 singleLine = true,
+                shape = MaterialTheme.shapes.large,
             )
             OutlinedTextField(
                 urls,
@@ -85,6 +89,7 @@ fun EditServerScreen(
                 label = { Text(stringResource(R.string.edit_urls)) },
                 supportingText = { Text(stringResource(R.string.edit_urls_hint)) },
                 minLines = 2,
+                shape = MaterialTheme.shapes.large,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             )
             OutlinedTextField(
@@ -93,6 +98,7 @@ fun EditServerScreen(
                 Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.add_username)) },
                 singleLine = true,
+                shape = MaterialTheme.shapes.large,
             )
             OutlinedTextField(
                 password,
@@ -101,18 +107,25 @@ fun EditServerScreen(
                 label = { Text(stringResource(R.string.edit_password)) },
                 supportingText = { Text(stringResource(R.string.edit_password_hint)) },
                 singleLine = true,
+                shape = MaterialTheme.shapes.large,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             )
             state.testVersion?.let { Text(stringResource(R.string.edit_test_ok, it), color = MaterialTheme.colorScheme.primary) }
             state.error?.let { Text(it.userMessage(), color = MaterialTheme.colorScheme.error) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { viewModel.testEdit(urls, username, password) }, enabled = !state.busy) {
-                    Text(stringResource(R.string.edit_test))
-                }
-                Button(onClick = { viewModel.saveEdit(name, urls, username, password) }, enabled = !state.busy && urls.isNotBlank()) {
-                    Text(stringResource(R.string.edit_save))
-                }
+            Button(
+                onClick = { viewModel.saveEdit(name, urls, username, password) },
+                enabled = !state.busy && urls.isNotBlank(),
+                modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
+            ) {
+                Text(stringResource(R.string.edit_save))
+            }
+            OutlinedButton(
+                onClick = { viewModel.testEdit(urls, username, password) },
+                enabled = !state.busy,
+                modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
+            ) {
+                Text(stringResource(R.string.edit_test))
             }
         }
     }

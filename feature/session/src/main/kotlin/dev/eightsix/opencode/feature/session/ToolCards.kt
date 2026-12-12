@@ -4,7 +4,10 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -12,9 +15,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,7 +33,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,10 +78,11 @@ private fun toolIcon(kind: ToolKind): Int =
     when (kind) {
         ToolKind.Bash -> OcIcons.Terminal
         ToolKind.Read -> OcIcons.Description
-        ToolKind.Write, ToolKind.Edit -> OcIcons.Edit
+        ToolKind.Write -> OcIcons.NoteAdd
+        ToolKind.Edit -> OcIcons.EditNote
         ToolKind.Search -> OcIcons.Search
         ToolKind.Fetch -> OcIcons.Language
-        ToolKind.Task -> OcIcons.Hub
+        ToolKind.Task -> OcIcons.AccountTree
         ToolKind.Todo -> OcIcons.TaskAlt
         ToolKind.Other -> OcIcons.Build
     }
@@ -99,11 +111,29 @@ private fun subtitleOf(
         ToolKind.Other -> input.values.firstNotNullOfOrNull { (it as? JsonPrimitive)?.contentOrNull }
     }
 
+@Composable
+private fun titleOf(
+    kind: ToolKind,
+    name: String,
+): String =
+    when (kind) {
+        ToolKind.Bash -> stringResource(R.string.tool_bash)
+        ToolKind.Read -> stringResource(R.string.tool_read)
+        ToolKind.Write -> stringResource(R.string.tool_write)
+        ToolKind.Edit -> stringResource(R.string.tool_edit)
+        ToolKind.Search -> stringResource(R.string.tool_search)
+        ToolKind.Fetch -> stringResource(R.string.tool_fetch)
+        ToolKind.Task -> stringResource(R.string.tool_task)
+        ToolKind.Todo -> stringResource(R.string.tool_todo)
+        ToolKind.Other -> name.replace('_', ' ').replaceFirstChar { it.uppercase() }
+    }
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ToolCard(
     tool: ToolPart,
     modifier: Modifier = Modifier,
+    shape: Shape = MaterialTheme.shapes.large,
 ) {
     var open by rememberSaveable(tool.id) { mutableStateOf(false) }
     val state = tool.state
@@ -118,40 +148,62 @@ fun ToolCard(
             else -> emptyList()
         }.filterIsInstance<ToolContent.Text>().joinToString("\n") { it.text }
     val hasBody = kind == ToolKind.Todo || output.isNotBlank() || input.isNotEmpty() || failed
-    val container = if (failed) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerLow
-    Surface(color = container, shape = RoundedCornerShape(20.dp), modifier = modifier.fillMaxWidth().animateContentSize()) {
-        Column(Modifier.clickable(enabled = hasBody) { open = !open }.padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val container = if (failed) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer
+    val clipboard = LocalClipboardManager.current
+    val expandedText = stringResource(R.string.session_tool_expanded)
+    val collapsedText = stringResource(R.string.session_tool_collapsed)
+    val actionLabel = stringResource(if (open) R.string.session_collapse else R.string.session_expand)
+    Surface(color = container, shape = shape, modifier = modifier.fillMaxWidth().animateContentSize()) {
+        Column {
+            Row(
+                Modifier
+                    .clickable(enabled = hasBody, role = Role.Button, onClickLabel = actionLabel) { open = !open }
+                    .semantics(mergeDescendants = true) { if (hasBody) stateDescription = if (open) expandedText else collapsedText }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.medium,
                     color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(40.dp),
                 ) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (live) {
-                            LoadingIndicator(Modifier.size(24.dp))
-                        } else {
-                            OcIcon(toolIcon(kind), null, Modifier.size(18.dp))
-                        }
+                    Box(contentAlignment = Alignment.Center) {
+                        if (live) LoadingIndicator(Modifier.size(32.dp)) else OcIcon(toolIcon(kind), null, Modifier.size(24.dp))
                     }
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(tool.name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        titleOf(kind, tool.name),
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     subtitleOf(kind, input)?.let {
-                        Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
-                if (hasBody) {
-                    OcIcon(if (open) OcIcons.ExpandMore else OcIcons.ChevronRight, null, Modifier.size(20.dp))
-                }
+                if (hasBody) OcIcon(if (open) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(24.dp))
             }
             if (open) {
-                Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ToolBody(kind, input, output, state)
+                SelectionContainer {
+                    Column(
+                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ToolBody(kind, input, output, state)
+                    }
+                }
+                if (output.isNotBlank() && kind != ToolKind.Edit && kind != ToolKind.Write) {
+                    IconButton(onClick = { clipboard.setText(AnnotatedString(output)) }, Modifier.align(Alignment.End)) {
+                        OcIcon(OcIcons.ContentCopy, stringResource(R.string.session_copy_output))
+                    }
                 }
             }
         }
@@ -172,12 +224,10 @@ private fun ToolBody(
         }
 
         ToolKind.Write -> {
-            input.str("filePath", "path")?.let { Path(it) }
             input.str("content")?.let { DiffLines(it.lines().map { l -> "+$l" }) }
         }
 
         ToolKind.Edit -> {
-            input.str("filePath", "path")?.let { Path(it) }
             val old = input.str("oldString", "old_string")
             val new = input.str("newString", "new_string")
             if (old != null && new != null) {
@@ -192,7 +242,6 @@ private fun ToolBody(
         }
 
         ToolKind.Read -> {
-            input.str("filePath", "path")?.let { Path(it) }
             Mono(output)
         }
 
@@ -211,23 +260,12 @@ private fun ToolBody(
 }
 
 @Composable
-private fun Path(path: String) {
-    Text(
-        path.split('/').takeLast(3).joinToString("/", prefix = if (path.count { it == '/' } > 2) ".../" else ""),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.StartEllipsis,
-    )
-}
-
-@Composable
 private fun Mono(
     text: String,
     color: Color = Color.Unspecified,
 ) {
     if (text.isBlank()) return
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = RoundedCornerShape(12.dp)) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = MaterialTheme.shapes.small) {
         Text(
             text.take(MAX_BODY),
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(10.dp),
@@ -241,18 +279,25 @@ private fun Mono(
 
 @Composable
 private fun DiffLines(lines: List<String>) {
-    val add = Color(0xFF2E7D32).copy(alpha = 0.22f)
-    val del = MaterialTheme.colorScheme.error.copy(alpha = 0.18f)
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = RoundedCornerShape(12.dp)) {
-        Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).width(IntrinsicSize.Max)) {
-            lines.take(MAX_DIFF_LINES).forEach { line ->
-                Text(
-                    line,
-                    Modifier.fillMaxWidth().background(if (line.startsWith("+")) add else del).padding(horizontal = 10.dp, vertical = 1.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    softWrap = false,
-                )
+    val dark = isSystemInDarkTheme()
+    val add = if (dark) Color(0xFF1E4D2B) else Color(0xFFC6EBCB)
+    val del = MaterialTheme.colorScheme.errorContainer
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = MaterialTheme.shapes.small) {
+        BoxWithConstraints {
+            val full = maxWidth
+            Column(Modifier.horizontalScroll(rememberScrollState()).widthIn(min = full).width(IntrinsicSize.Max)) {
+                lines.take(MAX_DIFF_LINES).forEach { line ->
+                    Text(
+                        line,
+                        Modifier
+                            .fillMaxWidth()
+                            .background(if (line.startsWith("+")) add else del)
+                            .padding(horizontal = 12.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        softWrap = false,
+                    )
+                }
             }
         }
     }

@@ -8,6 +8,7 @@
     <string name="home_no_match">No matching sessions</string>
     <string name="home_clear_filters">Clear filters</string>
     <string name="home_unread">Unread</string>
+    <string name="home_pin_toggle">Pin or unpin</string>
     <string name="home_connected">Connected</string>
     <string name="home_connecting">Connecting…</string>
     <string name="home_reconnecting">Reconnecting…</string>

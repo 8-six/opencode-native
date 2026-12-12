@@ -10,6 +10,7 @@ data object ServerListRoute : NavKey
 @Serializable
 data class AddServerRoute(
     val link: String? = null,
+    val scan: Boolean = false,
 ) : NavKey
 
 @Serializable

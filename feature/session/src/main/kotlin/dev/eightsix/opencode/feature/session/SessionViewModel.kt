@@ -116,6 +116,21 @@ class SessionViewModel
         }
 
         val picker = MutableStateFlow<Picker?>(null)
+        val modelNames = MutableStateFlow<Map<String, String>>(emptyMap())
+        val agentNames = MutableStateFlow<Map<String, String>>(emptyMap())
+        val defaultAgent = MutableStateFlow<String?>(null)
+
+        /** Display names for the composer chips; the session only stores ids. */
+        fun loadLabels() {
+            val c = controller.value ?: return
+            viewModelScope.launch {
+                (c.models() as? OcResult.Success)?.value?.let { list -> modelNames.value = list.associate { it.id to it.name } }
+                (c.agents() as? OcResult.Success)?.value?.let { list ->
+                    agentNames.value = list.associate { it.id to it.name }
+                    defaultAgent.value = list.firstOrNull { !it.hidden && !it.isSubagent }?.name
+                }
+            }
+        }
 
         fun openAgents() =
             openPicker { c ->

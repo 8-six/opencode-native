@@ -122,3 +122,6 @@ alarm
 compress
 summarize
 account_circle
+edit_note
+note_add
+arrow_drop_down

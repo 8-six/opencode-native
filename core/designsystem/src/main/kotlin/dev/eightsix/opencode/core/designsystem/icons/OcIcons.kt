@@ -134,4 +134,7 @@ object OcIcons {
     val Compress = R.drawable.ic_compress_24
     val Summarize = R.drawable.ic_summarize_24
     val AccountCircle = R.drawable.ic_account_circle_24
+    val EditNote = R.drawable.ic_edit_note_24
+    val NoteAdd = R.drawable.ic_note_add_24
+    val ArrowDropDown = R.drawable.ic_arrow_drop_down_24
 }

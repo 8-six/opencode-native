@@ -1,5 +1,6 @@
 package dev.eightsix.opencode.feature.home
 
+import android.text.format.DateUtils
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -7,17 +8,19 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -29,6 +32,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
@@ -55,8 +59,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,6 +74,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.data.connection.ConnectionState
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.groupedShape
 import dev.eightsix.opencode.core.ui.relativeTime
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -72,7 +83,6 @@ fun HomeScreen(
     serverId: String,
     onBack: () -> Unit,
     onOpenSession: (String) -> Unit,
-    onOpenMcp: () -> Unit,
     onOpenServerSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel<HomeViewModel, HomeViewModel.Factory>(creationCallback = { it.create(serverId) }),
@@ -116,16 +126,13 @@ fun HomeScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onOpenServerSettings) {
-                        OcIcon(OcIcons.Settings, stringResource(R.string.server_settings_title))
-                    }
-                    val label = stringResource(R.string.mcp_title)
+                    val label = stringResource(R.string.server_settings_title)
                     TooltipBox(
-                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
                         tooltip = { PlainTooltip { Text(label) } },
                         state = rememberTooltipState(),
                     ) {
-                        IconButton(onClick = onOpenMcp) { OcIcon(OcIcons.Hub, label) }
+                        IconButton(onClick = onOpenServerSettings) { OcIcon(OcIcons.Tune, label) }
                     }
                 },
                 scrollBehavior = scroll,
@@ -133,7 +140,9 @@ fun HomeScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { picking = true },
+                onClick = {
+                    if (state.projects.size == 1) viewModel.createSession(state.projects[0].canonical, onOpenSession) else picking = true
+                },
                 icon = { OcIcon(OcIcons.Add, null) },
                 text = { Text(stringResource(R.string.home_new_session)) },
             )
@@ -146,12 +155,12 @@ fun HomeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     shape = MaterialShapes.Cookie9Sided.toShape(),
                     modifier = Modifier.size(144.dp),
                 ) {
-                    Box(contentAlignment = Alignment.Center) { OcIcon(OcIcons.Terminal, null, Modifier.size(56.dp)) }
+                    Box(contentAlignment = Alignment.Center) { OcIcon(OcIcons.Chat, null, Modifier.size(56.dp)) }
                 }
                 Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.headlineSmallEmphasized)
             }
@@ -177,11 +186,16 @@ fun HomeScreen(
                         )
                     }
                 }
-                if (state.rows.any { it.busy || it.needsInput }) {
+                if (filter != HomeFilter.All || state.rows.any { it.busy || it.needsInput }) {
                     item {
-                        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             HomeFilter.entries.forEach { f ->
-                                FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(stringResource(f.label)) })
+                                FilterChip(
+                                    selected = filter == f,
+                                    onClick = { filter = f },
+                                    label = { Text(stringResource(f.label)) },
+                                    leadingIcon = if (filter == f) ({ OcIcon(OcIcons.Check, null, Modifier.size(18.dp)) }) else null,
+                                )
                             }
                         }
                     }
@@ -211,7 +225,7 @@ fun HomeScreen(
                     itemsIndexed(group, key = { _, r -> r.session.id }) { index, row ->
                         SessionListItem(
                             row,
-                            position = groupPosition(index, group.size),
+                            position = groupedShape(index, group.size),
                             onClick = { onOpenSession(row.session.id) },
                             onLongClick = { viewModel.togglePin(row.session.id) },
                         )
@@ -221,34 +235,30 @@ fun HomeScreen(
         }
     }
     if (picking) {
-        AlertDialog(
-            onDismissRequest = { picking = false },
-            title = { Text(stringResource(R.string.home_choose_project)) },
-            text = {
-                if (state.projects.isEmpty()) {
-                    Text(stringResource(R.string.home_no_projects))
-                } else {
-                    Column {
-                        state.projects.forEach { project ->
-                            ListItem(
-                                headlineContent = { Text(project.displayName) },
-                                supportingContent = { Text(project.canonical, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
-                                leadingContent = { OcIcon(OcIcons.Folder, null) },
-                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                modifier =
-                                    Modifier.fillMaxWidth().clickable {
-                                        picking = false
-                                        viewModel.createSession(project.canonical, onOpenSession)
-                                    },
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { picking = false }) { Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_cancel)) }
-            },
-        )
+        ModalBottomSheet(onDismissRequest = { picking = false }) {
+            Text(
+                stringResource(R.string.home_choose_project),
+                Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            if (state.projects.isEmpty()) {
+                Text(stringResource(R.string.home_no_projects), Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
+            }
+            state.projects.forEach { project ->
+                ListItem(
+                    headlineContent = { Text(project.displayName) },
+                    supportingContent = { Text(project.canonical, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
+                    leadingContent = { OcIcon(OcIcons.Folder, null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier =
+                        Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                            picking = false
+                            viewModel.createSession(project.canonical, onOpenSession)
+                        },
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+        }
     }
 }
 
@@ -277,41 +287,34 @@ private fun ServerTitle(
     }
 }
 
-private fun groupPosition(
-    index: Int,
-    size: Int,
-): RoundedCornerShape {
-    val big = 24.dp
-    val small = 6.dp
-    return when {
-        size == 1 -> RoundedCornerShape(big)
-        index == 0 -> RoundedCornerShape(big, big, small, small)
-        index == size - 1 -> RoundedCornerShape(small, small, big, big)
-        else -> RoundedCornerShape(small)
-    }
-}
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SessionListItem(
     row: SessionRow,
-    position: RoundedCornerShape,
+    position: Shape,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
     val session = row.session
+    val pinLabel = stringResource(R.string.home_pin_toggle)
     ListItem(
         headlineContent = { Text(session.title ?: stringResource(R.string.home_untitled), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingContent = {
-            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+        trailingContent = {
+            val ago =
+                DateUtils.getRelativeTimeSpanString(session.time.updated, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 when {
                     row.busy -> LoadingIndicator(Modifier.size(32.dp))
-                    row.needsInput -> OcIcon(OcIcons.Chat, stringResource(R.string.home_filter_needs_input))
+                    row.needsInput -> OcIcon(OcIcons.Notifications, stringResource(R.string.home_filter_needs_input))
                     row.pinned -> OcIcon(OcIcons.PushPin, null)
                 }
+                Text(
+                    relativeTime(session.time.updated),
+                    Modifier.semantics { contentDescription = ago },
+                    style = MaterialTheme.typography.labelMedium,
+                )
             }
         },
-        trailingContent = { Text(relativeTime(session.time.updated), style = MaterialTheme.typography.labelMedium) },
         colors =
             ListItemDefaults.colors(
                 containerColor =
@@ -319,9 +322,10 @@ private fun SessionListItem(
             ),
         modifier =
             Modifier
-                .padding(horizontal = 12.dp, vertical = 1.dp)
+                .padding(horizontal = 16.dp, vertical = 1.dp)
                 .clip(position)
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+                .combinedClickable(role = Role.Button, onLongClickLabel = pinLabel, onClick = onClick, onLongClick = onLongClick)
+                .semantics { customActions = listOf(CustomAccessibilityAction(pinLabel) { onLongClick().let { true } }) },
     )
 }
 

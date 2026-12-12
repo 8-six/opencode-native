@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,6 +30,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,6 +54,7 @@ import dev.eightsix.opencode.core.model.ToolState
 import dev.eightsix.opencode.core.model.UserMessage
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcMarkdown
+import dev.eightsix.opencode.core.ui.groupedShape
 
 @Composable
 fun MessageItem(
@@ -113,7 +119,7 @@ private fun UserBubble(
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         Surface(
             color = MaterialTheme.colorScheme.primaryContainer,
-            shape = RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp),
+            shape = MaterialTheme.shapes.large.copy(bottomEnd = CornerSize(4.dp)),
             modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { menu = true }),
         ) {
             Text(text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge)
@@ -154,27 +160,70 @@ private fun AssistantBlock(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        message.content.forEach { part ->
-            when (part) {
-                is TextPart -> if (part.text.isNotBlank()) OcMarkdown(part.text)
-                is ReasoningPart -> if (part.text.isNotBlank()) Reasoning(part)
-                is ToolPart -> ToolCard(part)
-                else -> Unit
+        val visible =
+            message.content.filter {
+                when (it) {
+                    is TextPart -> it.text.isNotBlank()
+                    is ReasoningPart -> it.text.isNotBlank()
+                    is ToolPart -> true
+                    else -> false
+                }
             }
+        var index = 0
+        while (index < visible.size) {
+            when (val part = visible[index]) {
+                is TextPart -> {
+                    OcMarkdown(part.text)
+                }
+
+                is ReasoningPart -> {
+                    Reasoning(part)
+                }
+
+                is ToolPart -> {
+                    val run = visible.drop(index).takeWhile { it is ToolPart }.filterIsInstance<ToolPart>()
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        run.forEachIndexed { i, tool -> ToolCard(tool, shape = groupedShape(i, run.size)) }
+                    }
+                    index += run.size - 1
+                }
+
+                else -> {
+                    Unit
+                }
+            }
+            index++
         }
         message.error?.let { Note(it.message, error = true) }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Reasoning(part: ReasoningPart) {
     var open by rememberSaveable { mutableStateOf(false) }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(12.dp)) {
-        Column(Modifier.clickable { open = !open }.padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OcIcon(OcIcons.Psychology, null, Modifier.size(18.dp))
-                Text(stringResource(R.string.session_thinking), style = MaterialTheme.typography.labelLarge)
-                if (part.time?.completed == null) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+    val running = part.time?.completed == null
+    val stateText = stringResource(if (open) R.string.session_tool_expanded else R.string.session_tool_collapsed)
+    val actionLabel = stringResource(if (open) R.string.session_collapse else R.string.session_expand)
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        Column(
+            Modifier
+                .clickable(role = Role.Button, onClickLabel = actionLabel) { open = !open }
+                .semantics { stateDescription = stateText }
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (running) {
+                    LoadingIndicator(Modifier.size(24.dp))
+                } else {
+                    OcIcon(OcIcons.Psychology, null, Modifier.size(24.dp))
+                }
+                Text(
+                    stringResource(if (running) R.string.session_thinking else R.string.session_thought),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                OcIcon(if (open) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(24.dp))
             }
             AnimatedVisibility(open) {
                 Text(part.text, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium)

@@ -21,7 +21,7 @@ class OnboardingScreenTest {
     @Test
     fun startButtonInvokesCallback() {
         var started = false
-        compose.setContent { OpenCodeTheme { OnboardingScreen(onStart = { started = true }) } }
+        compose.setContent { OpenCodeTheme { OnboardingScreen(onScan = { started = true }, onManual = {}) } }
         compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(R.string.onboarding_start)).performClick()
         assertTrue(started)
     }
