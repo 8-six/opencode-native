@@ -8,5 +8,6 @@ dependencies {
     api(project(":core:model"))
     api(project(":core:network"))
     api(project(":core:datastore"))
+    implementation(libs.androidx.core.ktx)
     testImplementation(libs.okhttp.mockwebserver)
 }

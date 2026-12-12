@@ -1,6 +1,8 @@
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.dependencies
+import org.gradle.kotlin.dsl.withType
 
 /** `opencode.android.feature`: library + Hilt + core modules + Compose/M3/Nav3 stack. Features depend on `:core:*` only. */
 class AndroidFeatureConventionPlugin : Plugin<Project> {
@@ -8,6 +10,8 @@ class AndroidFeatureConventionPlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply("opencode.android.library.compose")
             pluginManager.apply("opencode.android.hilt")
+            // Feature modules are UI-only until screens get Robolectric tests; don't fail on an empty suite.
+            tasks.withType<Test>().configureEach { failOnNoDiscoveredTests.set(false) }
             dependencies {
                 add("implementation", project(":core:common"))
                 add("implementation", project(":core:model"))

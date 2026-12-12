@@ -1,0 +1,230 @@
+package dev.eightsix.opencode.feature.session
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import dev.eightsix.opencode.core.data.session.TranscriptState
+import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.model.PermissionRequest
+import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.userMessage
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SessionScreen(
+    serverId: String,
+    sessionId: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: SessionViewModel =
+        hiltViewModel<SessionViewModel, SessionViewModel.Factory>(creationCallback = { it.create(serverId, sessionId) }),
+) {
+    val state by viewModel.state.collectAsState()
+    val actionError by viewModel.actionError.collectAsState()
+    Scaffold(
+        modifier = modifier.imePadding(),
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        state.session?.title ?: stringResource(R.string.session_untitled),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        OcIcon(OcIcons.ArrowBack, stringResource(dev.eightsix.opencode.core.ui.R.string.action_back))
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            Column(Modifier.navigationBarsPadding()) {
+                actionError?.let {
+                    Text(it.userMessage(), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
+                }
+                state.permissions.firstOrNull()?.let { PermissionDock(it, viewModel::reply) }
+                if (state.forms.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.session_form_waiting),
+                        Modifier.padding(16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Composer(
+                    state,
+                    onSend = viewModel::send,
+                    onStop = viewModel::stop,
+                    onCancelQueue = viewModel::cancelQueued,
+                )
+            }
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when {
+                !state.loaded -> {
+                    CircularProgressIndicator(Modifier.align(Alignment.Center))
+                }
+
+                state.error != null && state.messages.isEmpty() -> {
+                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(state.error!!.userMessage(), color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = viewModel::retry) { Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_retry)) }
+                    }
+                }
+
+                state.messages.isEmpty() -> {
+                    Text(stringResource(R.string.session_empty), Modifier.align(Alignment.Center))
+                }
+
+                else -> {
+                    Transcript(state, viewModel::loadOlder)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Transcript(
+    state: TranscriptState,
+    onLoadOlder: () -> Unit,
+) {
+    val items = remember(state.messages) { state.messages.asReversed() }
+    val list = rememberLazyListState()
+    val currentLoadOlder by rememberUpdatedState(onLoadOlder)
+    val hasOlder = state.olderCursor != null
+    LaunchedEffect(list, hasOlder) {
+        snapshotFlow {
+            val info = list.layoutInfo
+            info.visibleItemsInfo.lastOrNull()?.index to info.totalItemsCount
+        }.collect { (last, total) ->
+            if (last != null && last >= total - 3 && hasOlder) currentLoadOlder()
+        }
+    }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        state = list,
+        reverseLayout = true,
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(items, key = { it.id }) { MessageItem(it) }
+        if (state.loadingOlder) item { Text(stringResource(R.string.session_older), style = MaterialTheme.typography.labelMedium) }
+    }
+}
+
+@Composable
+private fun PermissionDock(
+    request: PermissionRequest,
+    onReply: (String, String) -> Unit,
+) {
+    Surface(
+        Modifier.fillMaxWidth().padding(12.dp),
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.session_permission_title), style = MaterialTheme.typography.titleMedium)
+            Text(request.action, style = MaterialTheme.typography.bodyLarge)
+            request.resources.take(MAX_RESOURCES).forEach {
+                Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.MiddleEllipsis)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { onReply(request.id, "once") }) { Text(stringResource(R.string.session_permission_once)) }
+                OutlinedButton(onClick = { onReply(request.id, "always") }) { Text(stringResource(R.string.session_permission_always)) }
+                TextButton(onClick = { onReply(request.id, "reject") }) { Text(stringResource(R.string.session_permission_reject)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Composer(
+    state: TranscriptState,
+    onSend: (String) -> Unit,
+    onStop: () -> Unit,
+    onCancelQueue: (String) -> Unit,
+) {
+    var text by rememberSaveable { mutableStateOf("") }
+    Column {
+        state.inbox.forEach { item ->
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.session_queued) + ": " + item.payload.text,
+                    Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                IconButton(onClick = { onCancelQueue(item.id) }) {
+                    OcIcon(OcIcons.Close, stringResource(R.string.session_queued_cancel))
+                }
+            }
+        }
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text(stringResource(R.string.session_composer_hint)) },
+                maxLines = MAX_LINES,
+                shape = MaterialTheme.shapes.extraLarge,
+            )
+            if (state.isBusy && text.isBlank()) {
+                FilledIconButton(onClick = onStop) { OcIcon(OcIcons.Stop, stringResource(R.string.session_stop)) }
+            } else {
+                FilledIconButton(
+                    onClick = {
+                        onSend(text)
+                        text = ""
+                    },
+                    enabled = text.isNotBlank(),
+                ) { OcIcon(OcIcons.ArrowUpward, stringResource(R.string.session_send)) }
+            }
+        }
+    }
+}
+
+private const val MAX_RESOURCES = 3
+private const val MAX_LINES = 6

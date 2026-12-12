@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_empty_title">No sessions yet</string>
+    <string name="home_empty_body">Start a session in one of your projects.</string>
+    <string name="home_new_session">New session</string>
+    <string name="home_choose_project">Choose a project</string>
+    <string name="home_no_projects">This server has no projects yet. Open one on your computer first.</string>
+    <string name="home_untitled">Untitled session</string>
+    <string name="home_needs_you">Needs your input</string>
+    <string name="home_working">Working</string>
+    <string name="home_unread">Unread</string>
+    <string name="home_connecting">Connecting…</string>
+    <string name="home_reconnecting">Reconnecting…</string>
+    <string name="home_offline">Offline</string>
+    <string name="home_unauthorized">Sign-in rejected</string>
+    <string name="home_search">Search sessions</string>
+</resources>

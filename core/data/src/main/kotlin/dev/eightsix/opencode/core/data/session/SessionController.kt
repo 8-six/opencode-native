@@ -1,0 +1,149 @@
+package dev.eightsix.opencode.core.data.session
+
+import dev.eightsix.opencode.core.common.AppError
+import dev.eightsix.opencode.core.common.OcLog
+import dev.eightsix.opencode.core.common.OcResult
+import dev.eightsix.opencode.core.common.ocResult
+import dev.eightsix.opencode.core.data.connection.ServerConnection
+import dev.eightsix.opencode.core.network.PromptBody
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+/**
+ * Owns the transcript of one open session (06): initial load, live SSE reduction, resync after
+ * reconnects, and the user actions (send, stop, permission reply). Cancel [scope] to stop it.
+ */
+class SessionController(
+    private val connection: ServerConnection,
+    val sessionId: String,
+    private val scope: CoroutineScope,
+) {
+    private val _state = MutableStateFlow(TranscriptState())
+    val state: StateFlow<TranscriptState> = _state.asStateFlow()
+
+    private var jobs = emptyList<Job>()
+
+    fun start() {
+        if (jobs.isNotEmpty()) return
+        jobs =
+            listOf(
+                scope.launch { connection.resyncs.collect { load() } },
+                scope.launch {
+                    connection.events.filter { it.sessionId == sessionId }.collect { event ->
+                        val reduced = TranscriptReducer.reduce(_state.value, event)
+                        _state.value = reduced.state
+                        when (reduced.followup) {
+                            Followup.RefetchMessages -> refetchMessages()
+                            Followup.RefetchSession -> refetchSession()
+                            else -> Unit
+                        }
+                    }
+                },
+                scope.launch { load() },
+            )
+    }
+
+    fun stop() {
+        jobs.forEach(Job::cancel)
+        jobs = emptyList()
+    }
+
+    suspend fun load() {
+        val api = connection.api
+        try {
+            val session = api.sessionGet(sessionId)
+            val page = api.sessionMessageList(sessionId, limit = PAGE)
+            val inbox = runCatching { api.sessionInboxList(sessionId) }.getOrDefault(emptyList())
+            val permissions = runCatching { api.sessionPermissionList(sessionId) }.getOrDefault(emptyList())
+            val forms = runCatching { api.sessionFormList(sessionId) }.getOrDefault(emptyList())
+            val busy = connection.live.statuses.value[sessionId] ?: _state.value.status
+            _state.update { current ->
+                current.copy(
+                    loaded = true,
+                    session = session,
+                    messages = current.messages.mergeAuthoritative(page.data),
+                    olderCursor = if (current.loaded) current.olderCursor else page.cursor.next,
+                    inbox = inbox,
+                    permissions = permissions,
+                    forms = forms,
+                    status = busy,
+                    error = null,
+                )
+            }
+        } catch (e: AppError) {
+            _state.update { it.copy(loaded = true, error = e) }
+        } catch (e: java.io.IOException) {
+            _state.update { it.copy(loaded = true, error = AppError.Network(e)) }
+        }
+    }
+
+    private suspend fun refetchMessages() {
+        runCatching { connection.api.sessionMessageList(sessionId, limit = PAGE) }
+            .onSuccess { page -> _state.update { it.copy(messages = it.messages.mergeAuthoritative(page.data)) } }
+            .onFailure { OcLog.w(TAG, "refetch messages failed") }
+    }
+
+    private suspend fun refetchSession() {
+        runCatching { connection.api.sessionGet(sessionId) }.onSuccess { s -> _state.update { it.copy(session = s) } }
+    }
+
+    suspend fun loadOlder() {
+        val cursor = _state.value.olderCursor ?: return
+        if (_state.value.loadingOlder) return
+        _state.update { it.copy(loadingOlder = true) }
+        try {
+            val page = connection.api.sessionMessageList(sessionId, limit = PAGE, cursor = cursor)
+            _state.update {
+                it.copy(messages = it.messages.mergeAuthoritative(page.data), olderCursor = page.cursor.next, loadingOlder = false)
+            }
+        } catch (e: Exception) {
+            _state.update { it.copy(loadingOlder = false) }
+        }
+    }
+
+    /** Sends a prompt. While busy, [delivery] picks steer or queue. A fresh id makes retries idempotent. */
+    suspend fun send(
+        text: String,
+        delivery: String?,
+    ): OcResult<Unit> =
+        ocResult {
+            val busy = _state.value.isBusy
+            connection.api.sessionPrompt(
+                sessionId,
+                PromptBody(text = text, delivery = if (busy) delivery else null),
+            )
+            Unit
+        }
+
+    suspend fun interrupt(): OcResult<Unit> =
+        ocResult {
+            connection.api.sessionInterrupt(sessionId)
+            Unit
+        }
+
+    suspend fun replyPermission(
+        requestId: String,
+        decision: String,
+    ): OcResult<Unit> =
+        ocResult {
+            connection.api.sessionPermissionReply(sessionId, requestId, decision)
+            _state.update { s -> s.copy(permissions = s.permissions.filterNot { it.id == requestId }) }
+        }
+
+    suspend fun cancelInbox(inboxId: String): OcResult<Unit> = ocResult { connection.api.sessionInboxCancel(sessionId, inboxId) }
+
+    private companion object {
+        const val TAG = "SessionController"
+        const val PAGE = 50
+
+        @Suppress("unused")
+        val unused = UUID::class
+    }
+}

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_color">Colour</string>
+    <string name="settings_color_dynamic">Dynamic</string>
+    <string name="settings_color_brand">Brand</string>
+    <string name="settings_color_seed">Custom accent</string>
+    <string name="settings_pure_black">Pure black in dark theme</string>
+    <string name="settings_reduce_motion">Reduce motion</string>
+    <string name="settings_behavior">Behaviour</string>
+    <string name="settings_enter_to_send">Enter sends the message</string>
+    <string name="settings_keep_screen_on">Keep screen on while the agent works</string>
+    <string name="settings_busy_delivery">When the agent is busy</string>
+    <string name="settings_delivery_steer">Steer the current run</string>
+    <string name="settings_delivery_queue">Queue for later</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_auto_update">Check for updates on launch</string>
+    <string name="settings_check_updates">Check for updates</string>
+    <string name="settings_update_checking">Checking…</string>
+    <string name="settings_update_current">You\'re up to date</string>
+    <string name="settings_update_failed">Couldn\'t check for updates</string>
+    <string name="settings_update_disabled">Updates are off in debug builds</string>
+    <string name="update_title">Update available</string>
+    <string name="update_body">Version %1$s is ready to download.</string>
+    <string name="update_download">Download</string>
+    <string name="update_install">Install</string>
+    <string name="update_later">Later</string>
+</resources>

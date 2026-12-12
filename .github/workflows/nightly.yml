@@ -1,45 +1,22 @@
-# Rolling nightly: at 03:17 UTC, if main moved since the last nightly, run the full check,
-# build the signed `nightly` variant (app id dev.eightsix.opencode.nightly, installs beside
-# stable) and replace the single `nightly` prerelease, retagged to that commit.
+# Rolling nightly: on every push to main, run the full check, build the signed `nightly` variant
+# (app id dev.eightsix.opencode.nightly, installs beside stable) and replace the single `nightly`
+# prerelease, retagged to that commit. The in-app updater reads this release.
 name: Nightly
 
 on:
-  schedule:
-    - cron: "17 3 * * *"
+  push:
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      force:
-        description: Publish even if main hasn't changed since the last nightly
-        type: boolean
-        default: false
 
 concurrency:
   group: nightly
-  cancel-in-progress: false
+  cancel-in-progress: false # queue: every commit gets its build, newest pending wins
 
 permissions:
   contents: read
 
 jobs:
-  changed:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      publish: ${{ steps.check.outputs.publish }}
-    steps:
-      - id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FORCE: ${{ inputs.force }}
-        run: |
-          head=$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)
-          last=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/nightly" --jq .object.sha 2>/dev/null || true)
-          if [[ "$FORCE" == "true" || "$head" != "$last" ]]; then echo publish=true >> "$GITHUB_OUTPUT"; fi
-          echo "main=$head last-nightly=${last:-none}"
-
   nightly:
-    needs: changed
-    if: needs.changed.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:

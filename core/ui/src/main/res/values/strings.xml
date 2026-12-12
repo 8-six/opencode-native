@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_back">Back</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_copy">Copy</string>
+    <string name="error_network">Can\'t reach the server.</string>
+    <string name="error_unauthorized">Sign-in was rejected. Check the password or pair again.</string>
+    <string name="error_forbidden">You don\'t have access to this.</string>
+    <string name="error_not_found">That no longer exists.</string>
+    <string name="error_conflict">The session is busy. Try again in a moment.</string>
+    <string name="error_unavailable">The server is temporarily unavailable.</string>
+    <string name="error_invalid">The server rejected the request.</string>
+    <string name="error_provider">The model provider returned an error.</string>
+    <string name="error_generic">Something went wrong.</string>
+    <string name="time_now">now</string>
+    <string name="time_minutes">%1$dm</string>
+    <string name="time_hours">%1$dh</string>
+    <string name="time_days">%1$dd</string>
+</resources>

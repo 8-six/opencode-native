@@ -61,6 +61,7 @@ data class AppPrefs(
     val notifyNeedsYou: Boolean = true,
     val notifyErrors: Boolean = true,
     val onboardingDone: Boolean = false,
+    val autoUpdateCheck: Boolean = true,
 )
 
 /** Per-server local preferences. */

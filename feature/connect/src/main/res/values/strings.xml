@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="servers_title">Servers</string>
+    <string name="servers_empty_title">No servers yet</string>
+    <string name="servers_empty_body">Add the opencode server running on your computer to get started.</string>
+    <string name="servers_add">Add server</string>
+    <string name="servers_remove">Remove</string>
+    <string name="servers_settings">Settings</string>
+    <string name="add_title">Add server</string>
+    <string name="add_pair_section">Pair with a link</string>
+    <string name="add_pair_hint">Paste the pairing link or JSON shown by opencode.</string>
+    <string name="add_pair_field">Pairing link</string>
+    <string name="add_pair_button">Pair</string>
+    <string name="add_pair_invalid">That doesn\'t look like a pairing link.</string>
+    <string name="add_manual_section">Enter manually</string>
+    <string name="add_name">Name (optional)</string>
+    <string name="add_url">Server URL</string>
+    <string name="add_username">Username</string>
+    <string name="add_password">Password</string>
+    <string name="add_connect_button">Connect</string>
+</resources>

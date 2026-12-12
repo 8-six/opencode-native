@@ -1,0 +1,25 @@
+package dev.eightsix.opencode.core.ui
+
+import androidx.navigation3.runtime.NavKey
+import kotlinx.serialization.Serializable
+
+/** Navigation 3 keys (03). */
+@Serializable
+data object ServerListRoute : NavKey
+
+@Serializable
+data object AddServerRoute : NavKey
+
+@Serializable
+data class HomeRoute(
+    val serverId: String,
+) : NavKey
+
+@Serializable
+data class SessionRoute(
+    val serverId: String,
+    val sessionId: String,
+) : NavKey
+
+@Serializable
+data object SettingsRoute : NavKey
