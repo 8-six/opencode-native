@@ -2,6 +2,7 @@ package dev.eightsix.opencode.feature.session
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,12 +14,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,11 +53,12 @@ import dev.eightsix.opencode.core.ui.OcMarkdown
 @Composable
 fun MessageItem(
     message: Message,
+    onRevert: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (message) {
         is UserMessage -> {
-            UserBubble(message.text, modifier)
+            UserBubble(message.text, { onRevert(message.id) }, modifier)
         }
 
         is AssistantMessage -> {
@@ -101,11 +106,26 @@ fun MessageItem(
 @Composable
 private fun UserBubble(
     text: String,
+    onRevert: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var menu by remember { mutableStateOf(false) }
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)) {
+        Surface(
+            color = MaterialTheme.colorScheme.primaryContainer,
+            shape = RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp),
+            modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { menu = true }),
+        ) {
             Text(text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge)
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.message_revert)) },
+                onClick = {
+                    menu = false
+                    onRevert()
+                },
+            )
         }
     }
 }

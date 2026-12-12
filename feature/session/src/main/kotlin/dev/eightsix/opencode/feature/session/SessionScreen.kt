@@ -156,10 +156,12 @@ fun SessionScreen(
                 state.forms.firstOrNull()?.let { form ->
                     FormDock(form, onSubmit = { viewModel.replyForm(form.id, it) }, onDismiss = { viewModel.dismissForm(form.id) })
                 }
+                state.session?.revert?.let { RevertBar(viewModel::revertClear, viewModel::revertCommit) }
                 ChipRow(state, viewModel::openAgents, viewModel::openModels)
                 Composer(
                     state,
                     onSend = viewModel::send,
+                    onAttachTooLarge = viewModel::attachmentTooLarge,
                     onStop = viewModel::stop,
                     onCancelQueue = viewModel::cancelQueued,
                     commands = commands,
@@ -202,7 +204,7 @@ fun SessionScreen(
                 }
 
                 else -> {
-                    Transcript(state, viewModel::loadOlder)
+                    Transcript(state, viewModel::loadOlder, viewModel::revertTo)
                 }
             }
         }
@@ -213,6 +215,7 @@ fun SessionScreen(
 private fun Transcript(
     state: TranscriptState,
     onLoadOlder: () -> Unit,
+    onRevert: (String) -> Unit,
 ) {
     val items = remember(state.messages) { state.messages.asReversed() }
     val list = rememberLazyListState()
@@ -233,7 +236,7 @@ private fun Transcript(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(items, key = { it.id }) { MessageItem(it) }
+        items(items, key = { it.id }) { MessageItem(it, onRevert) }
         if (state.loadingOlder) item { Text(stringResource(R.string.session_older), style = MaterialTheme.typography.labelMedium) }
     }
 }
@@ -266,7 +269,8 @@ private fun PermissionDock(
 @Composable
 private fun Composer(
     state: TranscriptState,
-    onSend: (String) -> Unit,
+    onSend: (String, List<dev.eightsix.opencode.core.network.PromptFileInput>) -> Unit,
+    onAttachTooLarge: () -> Unit,
     onStop: () -> Unit,
     onCancelQueue: (String) -> Unit,
     commands: List<dev.eightsix.opencode.core.model.CommandInfo>,
@@ -279,6 +283,7 @@ private fun Composer(
     val currentOnTypeSlash by rememberUpdatedState(onTypeSlash)
     val query = SlashCommands.query(text)
     LaunchedEffect(query != null) { if (query != null) currentOnTypeSlash() }
+    var attachments by remember { mutableStateOf(emptyList<dev.eightsix.opencode.core.network.PromptFileInput>()) }
     val mention = Mentions.query(text)
     val currentOnMention by rememberUpdatedState(onTypeMention)
     val currentOnClear by rememberUpdatedState(onClearMention)
@@ -323,7 +328,21 @@ private fun Composer(
                 }
             }
         }
+        attachments.forEach { a ->
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    a.name ?: stringResource(R.string.session_attachment),
+                    Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                IconButton(onClick = { attachments = attachments - a }) {
+                    OcIcon(OcIcons.Close, stringResource(R.string.session_queued_cancel))
+                }
+            }
+        }
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AttachButton(onPick = { attachments = attachments + it }, onTooLarge = onAttachTooLarge)
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
@@ -337,8 +356,9 @@ private fun Composer(
             } else {
                 FilledIconButton(
                     onClick = {
-                        onSend(text)
+                        onSend(text, attachments)
                         text = ""
+                        attachments = emptyList()
                     },
                     enabled = text.isNotBlank(),
                 ) { OcIcon(OcIcons.ArrowUpward, stringResource(R.string.session_send)) }
@@ -381,4 +401,16 @@ private fun RenameDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_cancel)) } },
     )
+}
+
+@Composable
+private fun RevertBar(
+    onRestore: () -> Unit,
+    onApply: () -> Unit,
+) {
+    Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.revert_banner), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+        TextButton(onClick = onRestore) { Text(stringResource(R.string.revert_restore)) }
+        TextButton(onClick = onApply) { Text(stringResource(R.string.revert_apply)) }
+    }
 }

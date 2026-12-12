@@ -112,6 +112,7 @@ class SessionController(
     suspend fun send(
         text: String,
         delivery: String?,
+        files: List<dev.eightsix.opencode.core.network.PromptFileInput> = emptyList(),
     ): OcResult<Unit> =
         ocResult {
             val busy = _state.value.isBusy
@@ -119,7 +120,11 @@ class SessionController(
             if (slash != null && commands().any { it.name == slash.first }) {
                 connection.api.sessionCommand(sessionId, slash.first, slash.second, if (busy) delivery else null)
             } else {
-                connection.api.sessionPrompt(sessionId, PromptBody(text = text, delivery = if (busy) delivery else null))
+                connection.api
+                    .sessionPrompt(
+                        sessionId,
+                        PromptBody(text = text, files = files.ifEmpty { null }, delivery = if (busy) delivery else null),
+                    )
             }
             Unit
         }
@@ -214,6 +219,24 @@ class SessionController(
     /** First 64 KiB of a file as text. */
     suspend fun readFile(path: String): OcResult<String> =
         ocResult { String(connection.api.fsRead(directory.orEmpty(), path, "bytes=0-65535"), Charsets.UTF_8) }
+
+    suspend fun revertTo(messageId: String): OcResult<Unit> =
+        ocResult {
+            val revert = connection.api.sessionRevertStage(sessionId, messageId)
+            _state.update { s -> s.copy(session = s.session?.copy(revert = revert)) }
+        }
+
+    suspend fun revertClear(): OcResult<Unit> =
+        ocResult {
+            connection.api.sessionRevertClear(sessionId)
+            _state.update { s -> s.copy(session = s.session?.copy(revert = null)) }
+        }
+
+    suspend fun revertCommit(): OcResult<Unit> =
+        ocResult {
+            connection.api.sessionRevertCommit(sessionId)
+            _state.update { s -> s.copy(session = s.session?.copy(revert = null)) }
+        }
 
     suspend fun diff(): OcResult<List<dev.eightsix.opencode.core.model.FileDiff>> = ocResult { connection.api.sessionDiff(sessionId) }
 

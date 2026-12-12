@@ -18,6 +18,14 @@
     <string name="settings_busy_delivery">When the agent is busy</string>
     <string name="settings_delivery_steer">Steer the current run</string>
     <string name="settings_delivery_queue">Queue for later</string>
+    <string name="settings_notify_section">Notifications and sync</string>
+    <string name="settings_notify_needs_you">Permission requests and questions</string>
+    <string name="settings_notify_finished">Session finishes</string>
+    <string name="settings_notify_errors">Errors</string>
+    <string name="settings_sync_label">Background sync</string>
+    <string name="settings_sync_off">Off</string>
+    <string name="settings_sync_while_running">While running</string>
+    <string name="settings_sync_always">Always</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_auto_update">Check for updates on launch</string>

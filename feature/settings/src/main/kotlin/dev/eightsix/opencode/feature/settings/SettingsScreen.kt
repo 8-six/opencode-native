@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.data.update.UpdateState
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.model.BackgroundSync
 import dev.eightsix.opencode.core.model.ColorSourceKind
 import dev.eightsix.opencode.core.model.Delivery
 import dev.eightsix.opencode.core.model.MotionPreference
@@ -86,6 +87,19 @@ fun SettingsScreen(
                 listOf(Delivery.Steer to R.string.settings_delivery_steer, Delivery.Queue to R.string.settings_delivery_queue),
                 prefs.busyDelivery,
             ) { v -> viewModel.update { it.copy(busyDelivery = v) } }
+            Section(R.string.settings_notify_section)
+            Toggle(R.string.settings_notify_needs_you, prefs.notifyNeedsYou) { v -> viewModel.update { it.copy(notifyNeedsYou = v) } }
+            Toggle(R.string.settings_notify_finished, prefs.notifyFinished) { v -> viewModel.update { it.copy(notifyFinished = v) } }
+            Toggle(R.string.settings_notify_errors, prefs.notifyErrors) { v -> viewModel.update { it.copy(notifyErrors = v) } }
+            Label(R.string.settings_sync_label)
+            Chips(
+                listOf(
+                    BackgroundSync.Off to R.string.settings_sync_off,
+                    BackgroundSync.WhileRunning to R.string.settings_sync_while_running,
+                    BackgroundSync.Always to R.string.settings_sync_always,
+                ),
+                prefs.backgroundSync,
+            ) { v -> viewModel.update { it.copy(backgroundSync = v) } }
             Section(R.string.settings_about)
             ListItem(headlineContent = { Text(stringResource(R.string.settings_version, versionName)) })
             Toggle(R.string.settings_auto_update, prefs.autoUpdateCheck) { v -> viewModel.update { it.copy(autoUpdateCheck = v) } }

@@ -43,4 +43,10 @@
     <string name="changes_empty">No file changes.</string>
     <string name="session_files">Files</string>
     <string name="files_root">Project files</string>
+    <string name="message_revert">Revert to here</string>
+    <string name="revert_banner">Reverted to an earlier message.</string>
+    <string name="revert_restore">Restore</string>
+    <string name="revert_apply">Keep revert</string>
+    <string name="session_attach">Attach image</string>
+    <string name="session_attachment">Attachment</string>
 </resources>

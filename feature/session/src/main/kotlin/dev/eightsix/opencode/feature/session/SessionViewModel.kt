@@ -77,11 +77,14 @@ class SessionViewModel
                 .flatMapLatest { it?.state ?: flowOf(TranscriptState()) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TranscriptState())
 
-        fun send(text: String) {
+        fun send(
+            text: String,
+            files: List<dev.eightsix.opencode.core.network.PromptFileInput> = emptyList(),
+        ) {
             val c = controller.value ?: return
             viewModelScope.launch {
                 val prefs: AppPrefs = prefsStore.prefs.first()
-                report(c.send(text.trim(), prefs.busyDelivery.wire))
+                report(c.send(text.trim(), prefs.busyDelivery.wire, files))
             }
         }
 
@@ -236,6 +239,25 @@ class SessionViewModel
 
         fun closeBrowser() {
             browser.value = null
+        }
+
+        fun revertTo(messageId: String) {
+            val c = controller.value ?: return
+            viewModelScope.launch { report(c.revertTo(messageId)) }
+        }
+
+        fun revertClear() {
+            val c = controller.value ?: return
+            viewModelScope.launch { report(c.revertClear()) }
+        }
+
+        fun revertCommit() {
+            val c = controller.value ?: return
+            viewModelScope.launch { report(c.revertCommit()) }
+        }
+
+        fun attachmentTooLarge() {
+            actionError.value = AppError.Unavailable
         }
 
         fun compact() {
