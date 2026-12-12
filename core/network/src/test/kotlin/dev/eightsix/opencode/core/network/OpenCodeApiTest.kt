@@ -127,4 +127,35 @@ class OpenCodeApiTest {
             assertEquals("tok", api(null).serverConnect("abc").token)
             assertEquals("application/json", server.takeRequest().headers["Accept"])
         }
+
+    @Test
+    fun generatedWildcardPathEncodesEachSegment() =
+        runTest {
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(200)
+                    .body("bytes")
+                    .build(),
+            )
+            val bytes = api().experimentalSkillFile("my skill", "dir/a b.md")
+            assertEquals("bytes", String(bytes))
+            assertEquals("/api/experimental/skill/my%20skill/file/dir/a%20b.md", server.takeRequest().url.encodedPath)
+        }
+
+    @Test
+    fun generatedCallsSendQueryHeaderAndBody() =
+        runTest {
+            server.enqueue(json("""{"data":{"token":"t"}}"""))
+            server.enqueue(MockResponse.Builder().code(204).build())
+            val a = api()
+            val token = a.experimentalPersistentPtyConnectToken("p1", ticketHeader = "tk")
+            assertTrue(token.toString().contains("token"))
+            val first = server.takeRequest()
+            assertEquals("tk", first.headers["x-opencode-ticket"])
+            a.experimentalFsWrite("/tmp/x", "hi".toByteArray())
+            val second = server.takeRequest()
+            assertEquals("/tmp/x", second.url.queryParameter("path"))
+            assertEquals("hi", second.body?.utf8())
+        }
 }

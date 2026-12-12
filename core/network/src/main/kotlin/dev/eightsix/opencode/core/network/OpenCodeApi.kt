@@ -829,6 +829,1160 @@ class OpenCodeApi(
         query: List<Pair<String, String?>>,
     ): HttpUrl = url(path, directory, query)
 
+    private suspend fun call(
+        method: String,
+        path: String,
+        directory: String?,
+        query: List<Pair<String, String?>>,
+        body: RequestBody?,
+        headers: Map<String, String>,
+        experimental: Boolean,
+    ): Response = execute(method, url(path, directory, query), body, headers, experimental)
+
+    private suspend fun callJson(
+        method: String,
+        path: String,
+        directory: String?,
+        query: List<Pair<String, String?>>,
+        body: RequestBody?,
+        headers: Map<String, String>,
+        experimental: Boolean,
+    ): JsonElement {
+        val text = call(method, path, directory, query, body, headers, experimental).use { it.body.string() }
+        return if (text.isBlank()) JsonNull else json.parseToJsonElement(text)
+    }
+
+    private fun mapOfNotNull(vararg pairs: Pair<String, String?>): Map<String, String> =
+        pairs.mapNotNull { (k, v) -> v?.let { k to it } }.toMap()
+
+    // region generated from openapi.json (raw JSON in and out; typed wrappers are added where a screen needs them)
+
+    @Operation("location.reload")
+    suspend fun locationReload(directory: String? = null): Unit =
+        call("POST", "/api/location/reload", directory, listOf(), null, emptyMap(), false).close()
+
+    @Operation("plugin.check")
+    suspend fun pluginCheck(
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement = callJson("POST", "/api/plugin/check", directory, listOf(), bodyOf(body), emptyMap(), false)
+
+    @Operation("plugin.update")
+    suspend fun pluginUpdate(
+        body: JsonElement,
+        directory: String? = null,
+    ): Unit = call("POST", "/api/plugin/update", directory, listOf(), bodyOf(body), emptyMap(), false).close()
+
+    @Operation("experimental.session.stats")
+    suspend fun experimentalSessionStats(
+        from: String? = null,
+        to: String? = null,
+        project: String? = null,
+        timezone: String? = null,
+        tools: String? = null,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "GET",
+            "/api/experimental/session/stats",
+            directory,
+            listOf("from" to from, "to" to to, "project" to project, "timezone" to timezone, "tools" to tools),
+            null,
+            emptyMap(),
+            true,
+        )
+
+    @Operation("experimental.session.import")
+    suspend fun experimentalSessionImport(
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement = callJson("POST", "/api/experimental/session/import", directory, listOf(), bodyOf(body), emptyMap(), true)
+
+    @Operation("experimental.session.export")
+    suspend fun experimentalSessionExport(
+        sessionID: String,
+        sanitize: String? = null,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "GET",
+            "/api/experimental/session/${encodePathSegment(sessionID)}/export",
+            directory,
+            listOf("sanitize" to sanitize),
+            null,
+            emptyMap(),
+            true,
+        )
+
+    @Operation("experimental.session.skill")
+    suspend fun experimentalSessionSkill(
+        sessionID: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): Unit =
+        call("POST", "/api/experimental/session/${encodePathSegment(sessionID)}/skill", directory, listOf(), bodyOf(body), emptyMap(), true)
+            .close()
+
+    @Operation("session.synthetic")
+    suspend fun sessionSynthetic(
+        sessionID: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement =
+        callJson("POST", "/api/session/${encodePathSegment(sessionID)}/synthetic", directory, listOf(), bodyOf(body), emptyMap(), false)
+
+    @Operation("experimental.session.wait")
+    suspend fun experimentalSessionWait(
+        sessionID: String,
+        directory: String? = null,
+    ): Unit =
+        call("POST", "/api/experimental/session/${encodePathSegment(sessionID)}/wait", directory, listOf(), null, emptyMap(), true).close()
+
+    @Operation("experimental.session.contextUsage")
+    suspend fun experimentalSessionContextUsage(
+        sessionID: String,
+        topItems: String? = null,
+        includeText: String? = null,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "GET",
+            "/api/experimental/session/${encodePathSegment(sessionID)}/context/usage",
+            directory,
+            listOf("topItems" to topItems, "includeText" to includeText),
+            null,
+            emptyMap(),
+            true,
+        )
+
+    @Operation("experimental.session.contextRaw")
+    suspend fun experimentalSessionContextRaw(
+        sessionID: String,
+        includePrompt: String? = null,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "GET",
+            "/api/experimental/session/${encodePathSegment(sessionID)}/context/raw",
+            directory,
+            listOf("includePrompt" to includePrompt),
+            null,
+            emptyMap(),
+            true,
+        )
+
+    @Operation("experimental.session.instructions.entry.list")
+    suspend fun experimentalSessionInstructionsEntryList(
+        sessionID: String,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "GET",
+            "/api/experimental/session/${encodePathSegment(sessionID)}/instructions/entries",
+            directory,
+            listOf(),
+            null,
+            emptyMap(),
+            true,
+        )
+
+    @Operation("experimental.session.instructions.entry.put")
+    suspend fun experimentalSessionInstructionsEntryPut(
+        sessionID: String,
+        key: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): Unit =
+        call(
+            "PUT",
+            "/api/experimental/session/${encodePathSegment(sessionID)}/instructions/entries/${encodePathSegment(key)}",
+            directory,
+            listOf(),
+            bodyOf(body),
+            emptyMap(),
+            true,
+        ).close()
+
+    @Operation("experimental.session.instructions.entry.remove")
+    suspend fun experimentalSessionInstructionsEntryRemove(
+        sessionID: String,
+        key: String,
+        directory: String? = null,
+    ): Unit =
+        call(
+            "DELETE",
+            "/api/experimental/session/${encodePathSegment(sessionID)}/instructions/entries/${encodePathSegment(key)}",
+            directory,
+            listOf(),
+            null,
+            emptyMap(),
+            true,
+        ).close()
+
+    @Operation("experimental.session.log")
+    suspend fun experimentalSessionLog(
+        sessionID: String,
+        after: String? = null,
+        follow: String? = null,
+        directory: String? = null,
+    ): String =
+        call(
+            "GET",
+            "/api/experimental/session/${encodePathSegment(sessionID)}/log",
+            directory,
+            listOf("after" to after, "follow" to follow),
+            null,
+            emptyMap(),
+            true,
+        ).use { it.body.string() }
+
+    @Operation("session.form.create")
+    suspend fun sessionFormCreate(
+        sessionID: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement =
+        callJson("POST", "/api/session/${encodePathSegment(sessionID)}/form", directory, listOf(), bodyOf(body), emptyMap(), false)
+
+    @Operation("session.form.get")
+    suspend fun sessionFormGet(
+        sessionID: String,
+        formID: String,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "GET",
+            "/api/session/${encodePathSegment(sessionID)}/form/${encodePathSegment(formID)}",
+            directory,
+            listOf(),
+            null,
+            emptyMap(),
+            false,
+        )
+
+    @Operation("experimental.generate.text")
+    suspend fun experimentalGenerateText(
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement = callJson("POST", "/api/experimental/generate/text", directory, listOf(), bodyOf(body), emptyMap(), true)
+
+    @Operation("experimental.generate.image")
+    suspend fun experimentalGenerateImage(
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement = callJson("POST", "/api/experimental/generate/image", directory, listOf(), bodyOf(body), emptyMap(), true)
+
+    @Operation("experimental.generate.speech")
+    suspend fun experimentalGenerateSpeech(
+        body: JsonElement,
+        directory: String? = null,
+    ): ByteArray =
+        call("POST", "/api/experimental/generate/speech", directory, listOf(), bodyOf(body), emptyMap(), true).use { it.body.bytes() }
+
+    @Operation("experimental.generate.transcription")
+    suspend fun experimentalGenerateTranscription(
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement = callJson("POST", "/api/experimental/generate/transcription", directory, listOf(), bodyOf(body), emptyMap(), true)
+
+    @Operation("experimental.generate.video.create")
+    suspend fun experimentalGenerateVideoCreate(
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement = callJson("POST", "/api/experimental/generate/video", directory, listOf(), bodyOf(body), emptyMap(), true)
+
+    @Operation("experimental.generate.video.get")
+    suspend fun experimentalGenerateVideoGet(
+        id: String,
+        directory: String? = null,
+    ): JsonElement =
+        callJson("GET", "/api/experimental/generate/video/${encodePathSegment(id)}", directory, listOf(), null, emptyMap(), true)
+
+    @Operation("experimental.generate.decisions")
+    suspend fun experimentalGenerateDecisions(
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement = callJson("POST", "/api/experimental/generate/decisions", directory, listOf(), bodyOf(body), emptyMap(), true)
+
+    @Operation("experimental.voice.models")
+    suspend fun experimentalVoiceModels(directory: String? = null): JsonElement =
+        callJson("GET", "/api/experimental/voice/models", directory, listOf(), null, emptyMap(), true)
+
+    @Operation("experimental.voice.session")
+    suspend fun experimentalVoiceSession(
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement = callJson("POST", "/api/experimental/voice/session", directory, listOf(), bodyOf(body), emptyMap(), true)
+
+    @Operation("provider.get")
+    suspend fun providerGet(
+        providerID: String,
+        directory: String? = null,
+    ): JsonElement = callJson("GET", "/api/provider/${encodePathSegment(providerID)}", directory, listOf(), null, emptyMap(), false)
+
+    @Operation("integration.get")
+    suspend fun integrationGet(
+        integrationID: String,
+        directory: String? = null,
+    ): JsonElement = callJson("GET", "/api/integration/${encodePathSegment(integrationID)}", directory, listOf(), null, emptyMap(), false)
+
+    @Operation("integration.connect.key")
+    suspend fun integrationConnectKey(
+        integrationID: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): Unit =
+        call(
+            "POST",
+            "/api/integration/${encodePathSegment(integrationID)}/connect/key",
+            directory,
+            listOf(),
+            bodyOf(body),
+            emptyMap(),
+            false,
+        ).close()
+
+    @Operation("integration.connect.external")
+    suspend fun integrationConnectExternal(
+        integrationID: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): Unit =
+        call(
+            "POST",
+            "/api/integration/${encodePathSegment(integrationID)}/connect/external",
+            directory,
+            listOf(),
+            bodyOf(body),
+            emptyMap(),
+            false,
+        ).close()
+
+    @Operation("integration.oauth.connect")
+    suspend fun integrationOauthConnect(
+        integrationID: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "POST",
+            "/api/integration/${encodePathSegment(integrationID)}/connect/oauth",
+            directory,
+            listOf(),
+            bodyOf(body),
+            emptyMap(),
+            false,
+        )
+
+    @Operation("integration.oauth.status")
+    suspend fun integrationOauthStatus(
+        integrationID: String,
+        attemptID: String,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "GET",
+            "/api/integration/${encodePathSegment(integrationID)}/connect/oauth/${encodePathSegment(attemptID)}",
+            directory,
+            listOf(),
+            null,
+            emptyMap(),
+            false,
+        )
+
+    @Operation("integration.oauth.cancel")
+    suspend fun integrationOauthCancel(
+        integrationID: String,
+        attemptID: String,
+        directory: String? = null,
+    ): Unit =
+        call(
+            "DELETE",
+            "/api/integration/${encodePathSegment(integrationID)}/connect/oauth/${encodePathSegment(attemptID)}",
+            directory,
+            listOf(),
+            null,
+            emptyMap(),
+            false,
+        ).close()
+
+    @Operation("integration.oauth.complete")
+    suspend fun integrationOauthComplete(
+        integrationID: String,
+        attemptID: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): Unit =
+        call(
+            "POST",
+            "/api/integration/${encodePathSegment(integrationID)}/connect/oauth/${encodePathSegment(attemptID)}/complete",
+            directory,
+            listOf(),
+            bodyOf(body),
+            emptyMap(),
+            false,
+        ).close()
+
+    @Operation("integration.command.connect")
+    suspend fun integrationCommandConnect(
+        integrationID: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "POST",
+            "/api/integration/${encodePathSegment(integrationID)}/connect/command",
+            directory,
+            listOf(),
+            bodyOf(body),
+            emptyMap(),
+            false,
+        )
+
+    @Operation("integration.command.status")
+    suspend fun integrationCommandStatus(
+        integrationID: String,
+        attemptID: String,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "GET",
+            "/api/integration/${encodePathSegment(integrationID)}/connect/command/${encodePathSegment(attemptID)}",
+            directory,
+            listOf(),
+            null,
+            emptyMap(),
+            false,
+        )
+
+    @Operation("integration.command.cancel")
+    suspend fun integrationCommandCancel(
+        integrationID: String,
+        attemptID: String,
+        directory: String? = null,
+    ): Unit =
+        call(
+            "DELETE",
+            "/api/integration/${encodePathSegment(integrationID)}/connect/command/${encodePathSegment(attemptID)}",
+            directory,
+            listOf(),
+            null,
+            emptyMap(),
+            false,
+        ).close()
+
+    @Operation("experimental.mcp.add")
+    suspend fun experimentalMcpAdd(
+        server: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): Unit = call("PUT", "/api/experimental/mcp/${encodePathSegment(server)}", directory, listOf(), bodyOf(body), emptyMap(), true).close()
+
+    @Operation("experimental.mcp.remove")
+    suspend fun experimentalMcpRemove(
+        server: String,
+        directory: String? = null,
+    ): Unit = call("DELETE", "/api/experimental/mcp/${encodePathSegment(server)}", directory, listOf(), null, emptyMap(), true).close()
+
+    @Operation("mcp.resource.catalog")
+    suspend fun mcpResourceCatalog(directory: String? = null): JsonElement =
+        callJson("GET", "/api/mcp/resource", directory, listOf(), null, emptyMap(), false)
+
+    @Operation("experimental.mcp.app.resource")
+    suspend fun experimentalMcpAppResource(
+        server: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "POST",
+            "/api/experimental/mcp/${encodePathSegment(server)}/app/resource",
+            directory,
+            listOf(),
+            bodyOf(body),
+            emptyMap(),
+            true,
+        )
+
+    @Operation("experimental.mcp.app.call")
+    suspend fun experimentalMcpAppCall(
+        server: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement =
+        callJson("POST", "/api/experimental/mcp/${encodePathSegment(server)}/app/call", directory, listOf(), bodyOf(body), emptyMap(), true)
+
+    @Operation("credential.list")
+    suspend fun credentialList(directory: String? = null): JsonElement =
+        callJson("GET", "/api/credential", directory, listOf(), null, emptyMap(), false)
+
+    @Operation("credential.create")
+    suspend fun credentialCreate(
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement = callJson("POST", "/api/credential", directory, listOf(), bodyOf(body), emptyMap(), false)
+
+    @Operation("credential.update")
+    suspend fun credentialUpdate(
+        credentialID: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): Unit =
+        call("PATCH", "/api/credential/${encodePathSegment(credentialID)}", directory, listOf(), bodyOf(body), emptyMap(), false).close()
+
+    @Operation("credential.remove")
+    suspend fun credentialRemove(
+        credentialID: String,
+        directory: String? = null,
+    ): Unit = call("DELETE", "/api/credential/${encodePathSegment(credentialID)}", directory, listOf(), null, emptyMap(), false).close()
+
+    @Operation("credential.activate")
+    suspend fun credentialActivate(
+        credentialID: String,
+        directory: String? = null,
+    ): Unit =
+        call("POST", "/api/credential/${encodePathSegment(credentialID)}/activate", directory, listOf(), null, emptyMap(), false).close()
+
+    @Operation("permission.saved.update")
+    suspend fun permissionSavedUpdate(
+        id: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement =
+        callJson("PATCH", "/api/permission/saved/${encodePathSegment(id)}", directory, listOf(), bodyOf(body), emptyMap(), false)
+
+    @Operation("session.permission.create")
+    suspend fun sessionPermissionCreate(
+        sessionID: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement =
+        callJson("POST", "/api/session/${encodePathSegment(sessionID)}/permission", directory, listOf(), bodyOf(body), emptyMap(), false)
+
+    @Operation("session.permission.get")
+    suspend fun sessionPermissionGet(
+        sessionID: String,
+        requestID: String,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "GET",
+            "/api/session/${encodePathSegment(sessionID)}/permission/${encodePathSegment(requestID)}",
+            directory,
+            listOf(),
+            null,
+            emptyMap(),
+            false,
+        )
+
+    @Operation("experimental.fs.write")
+    suspend fun experimentalFsWrite(
+        path: String,
+        content: ByteArray,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "POST",
+            "/api/experimental/fs/write",
+            directory,
+            listOf("path" to path),
+            content.toRequestBody("application/octet-stream".toMediaType()),
+            emptyMap(),
+            true,
+        )
+
+    @Operation("experimental.fs.watch")
+    suspend fun experimentalFsWatch(
+        body: JsonElement,
+        directory: String? = null,
+    ): Unit = call("POST", "/api/experimental/fs/watch", directory, listOf(), bodyOf(body), emptyMap(), true).close()
+
+    @Operation("experimental.fs.unwatch")
+    suspend fun experimentalFsUnwatch(
+        body: JsonElement,
+        directory: String? = null,
+    ): Unit = call("DELETE", "/api/experimental/fs/watch", directory, listOf(), bodyOf(body), emptyMap(), true).close()
+
+    @Operation("experimental.skill.file")
+    suspend fun experimentalSkillFile(
+        skillID: String,
+        wildcard: String,
+        directory: String? = null,
+    ): ByteArray =
+        call(
+            "GET",
+            "/api/experimental/skill/${encodePathSegment(skillID)}/file/".let {
+                it + wildcard.split('/').joinToString("/") { s -> encodePathSegment(s) }
+            },
+            directory,
+            listOf(),
+            null,
+            emptyMap(),
+            true,
+        ).use { it.body.bytes() }
+
+    @Operation("pty.get")
+    suspend fun ptyGet(
+        ptyID: String,
+        directory: String? = null,
+    ): JsonElement = callJson("GET", "/api/pty/${encodePathSegment(ptyID)}", directory, listOf(), null, emptyMap(), false)
+
+    @Operation("pty.connect")
+    suspend fun ptyConnect(
+        ptyID: String,
+        cursor: String? = null,
+        ticket: String? = null,
+        directory: String? = null,
+    ): HttpUrl = webSocketUrl("/api/pty/${encodePathSegment(ptyID)}/connect", directory, listOf("cursor" to cursor, "ticket" to ticket))
+
+    @Operation("experimental.persistentPty.read")
+    suspend fun experimentalPersistentPtyRead(
+        sessionID: String,
+        lines: String? = null,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "GET",
+            "/api/experimental/session/${encodePathSegment(sessionID)}/terminal/read",
+            directory,
+            listOf("lines" to lines),
+            null,
+            emptyMap(),
+            true,
+        )
+
+    @Operation("experimental.persistentPty.list")
+    suspend fun experimentalPersistentPtyList(
+        sessionID: String,
+        directory: String? = null,
+    ): JsonElement =
+        callJson("GET", "/api/experimental/session/${encodePathSegment(sessionID)}/terminal", directory, listOf(), null, emptyMap(), true)
+
+    @Operation("experimental.persistentPty.create")
+    suspend fun experimentalPersistentPtyCreate(
+        sessionID: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "POST",
+            "/api/experimental/session/${encodePathSegment(sessionID)}/terminal",
+            directory,
+            listOf(),
+            bodyOf(body),
+            emptyMap(),
+            true,
+        )
+
+    @Operation("experimental.persistentPty.get")
+    suspend fun experimentalPersistentPtyGet(
+        ptyID: String,
+        directory: String? = null,
+    ): JsonElement =
+        callJson("GET", "/api/experimental/persistent-pty/${encodePathSegment(ptyID)}", directory, listOf(), null, emptyMap(), true)
+
+    @Operation("experimental.persistentPty.update")
+    suspend fun experimentalPersistentPtyUpdate(
+        ptyID: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement =
+        callJson("PUT", "/api/experimental/persistent-pty/${encodePathSegment(ptyID)}", directory, listOf(), bodyOf(body), emptyMap(), true)
+
+    @Operation("experimental.persistentPty.remove")
+    suspend fun experimentalPersistentPtyRemove(
+        ptyID: String,
+        directory: String? = null,
+    ): Unit =
+        call("DELETE", "/api/experimental/persistent-pty/${encodePathSegment(ptyID)}", directory, listOf(), null, emptyMap(), true).close()
+
+    @Operation("experimental.persistentPty.snapshot")
+    suspend fun experimentalPersistentPtySnapshot(
+        ptyID: String,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "GET",
+            "/api/experimental/persistent-pty/${encodePathSegment(ptyID)}/snapshot",
+            directory,
+            listOf(),
+            null,
+            emptyMap(),
+            true,
+        )
+
+    @Operation("experimental.persistentPty.connectToken")
+    suspend fun experimentalPersistentPtyConnectToken(
+        ptyID: String,
+        ticketHeader: String? = null,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "POST",
+            "/api/experimental/persistent-pty/${encodePathSegment(ptyID)}/connect-token",
+            directory,
+            listOf(),
+            null,
+            mapOfNotNull("x-opencode-ticket" to ticketHeader),
+            true,
+        )
+
+    @Operation("experimental.persistentPty.connect")
+    suspend fun experimentalPersistentPtyConnect(
+        ptyID: String,
+        attachmentId: String? = null,
+        cursor: String? = null,
+        role: String? = null,
+        takeover: String? = null,
+        inputProtocol: String? = null,
+        ticket: String? = null,
+        directory: String? = null,
+    ): HttpUrl =
+        webSocketUrl(
+            "/api/experimental/persistent-pty/${encodePathSegment(ptyID)}/connect",
+            directory,
+            listOf(
+                "attachment_id" to attachmentId,
+                "cursor" to cursor,
+                "role" to role,
+                "takeover" to takeover,
+                "input_protocol" to inputProtocol,
+                "ticket" to ticket,
+            ),
+        )
+
+    @Operation("experimental.media.get")
+    suspend fun experimentalMediaGet(
+        hash: String,
+        directory: String? = null,
+    ): ByteArray =
+        call("GET", "/api/experimental/media/${encodePathSegment(hash)}", directory, listOf(), null, emptyMap(), true).use {
+            it.body.bytes()
+        }
+
+    @Operation("experimental.blob.list")
+    suspend fun experimentalBlobList(
+        sessionID: String? = null,
+        mime: String? = null,
+        limit: String? = null,
+        cursor: String? = null,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "GET",
+            "/api/experimental/blob",
+            directory,
+            listOf("sessionID" to sessionID, "mime" to mime, "limit" to limit, "cursor" to cursor),
+            null,
+            emptyMap(),
+            true,
+        )
+
+    @Operation("experimental.blob.create")
+    suspend fun experimentalBlobCreate(
+        content: ByteArray,
+        name: String? = null,
+        sessionID: String? = null,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "POST",
+            "/api/experimental/blob",
+            directory,
+            listOf("name" to name, "sessionID" to sessionID),
+            content.toRequestBody("application/octet-stream".toMediaType()),
+            emptyMap(),
+            true,
+        )
+
+    @Operation("experimental.blob.get")
+    suspend fun experimentalBlobGet(
+        blobID: String,
+        directory: String? = null,
+    ): JsonElement = callJson("GET", "/api/experimental/blob/${encodePathSegment(blobID)}", directory, listOf(), null, emptyMap(), true)
+
+    @Operation("experimental.blob.update")
+    suspend fun experimentalBlobUpdate(
+        blobID: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement =
+        callJson("PATCH", "/api/experimental/blob/${encodePathSegment(blobID)}", directory, listOf(), bodyOf(body), emptyMap(), true)
+
+    @Operation("experimental.blob.remove")
+    suspend fun experimentalBlobRemove(
+        blobID: String,
+        directory: String? = null,
+    ): Unit = call("DELETE", "/api/experimental/blob/${encodePathSegment(blobID)}", directory, listOf(), null, emptyMap(), true).close()
+
+    @Operation("experimental.blob.content")
+    suspend fun experimentalBlobContent(
+        blobID: String,
+        directory: String? = null,
+    ): ByteArray =
+        call("GET", "/api/experimental/blob/${encodePathSegment(blobID)}/content", directory, listOf(), null, emptyMap(), true).use {
+            it.body.bytes()
+        }
+
+    @Operation("experimental.automation.create")
+    suspend fun experimentalAutomationCreate(
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement = callJson("POST", "/api/experimental/automation", directory, listOf(), bodyOf(body), emptyMap(), true)
+
+    @Operation("experimental.automation.list")
+    suspend fun experimentalAutomationList(
+        sessionID: String? = null,
+        directoryQuery: String? = null,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "GET",
+            "/api/experimental/automation",
+            directory,
+            listOf("sessionID" to sessionID, "directory" to directoryQuery),
+            null,
+            emptyMap(),
+            true,
+        )
+
+    @Operation("experimental.automation.get")
+    suspend fun experimentalAutomationGet(
+        automationID: String,
+        directory: String? = null,
+    ): JsonElement =
+        callJson("GET", "/api/experimental/automation/${encodePathSegment(automationID)}", directory, listOf(), null, emptyMap(), true)
+
+    @Operation("experimental.automation.update")
+    suspend fun experimentalAutomationUpdate(
+        automationID: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "PATCH",
+            "/api/experimental/automation/${encodePathSegment(automationID)}",
+            directory,
+            listOf(),
+            bodyOf(body),
+            emptyMap(),
+            true,
+        )
+
+    @Operation("experimental.automation.delete")
+    suspend fun experimentalAutomationDelete(
+        automationID: String,
+        directory: String? = null,
+    ): Unit =
+        call("DELETE", "/api/experimental/automation/${encodePathSegment(automationID)}", directory, listOf(), null, emptyMap(), true)
+            .close()
+
+    @Operation("experimental.automation.pause")
+    suspend fun experimentalAutomationPause(
+        automationID: String,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "POST",
+            "/api/experimental/automation/${encodePathSegment(automationID)}/pause",
+            directory,
+            listOf(),
+            null,
+            emptyMap(),
+            true,
+        )
+
+    @Operation("experimental.automation.resume")
+    suspend fun experimentalAutomationResume(
+        automationID: String,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "POST",
+            "/api/experimental/automation/${encodePathSegment(automationID)}/resume",
+            directory,
+            listOf(),
+            null,
+            emptyMap(),
+            true,
+        )
+
+    @Operation("experimental.automation.run")
+    suspend fun experimentalAutomationRun(
+        automationID: String,
+        directory: String? = null,
+    ): JsonElement =
+        callJson("POST", "/api/experimental/automation/${encodePathSegment(automationID)}/run", directory, listOf(), null, emptyMap(), true)
+
+    @Operation("experimental.artifacts.providers")
+    suspend fun experimentalArtifactsProviders(directory: String? = null): JsonElement =
+        callJson("GET", "/api/experimental/artifacts/providers", directory, listOf(), null, emptyMap(), true)
+
+    @Operation("experimental.artifacts.list")
+    suspend fun experimentalArtifactsList(
+        sessionID: String? = null,
+        provider: String? = null,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "GET",
+            "/api/experimental/artifacts",
+            directory,
+            listOf("sessionID" to sessionID, "provider" to provider),
+            null,
+            emptyMap(),
+            true,
+        )
+
+    @Operation("experimental.artifacts.create")
+    suspend fun experimentalArtifactsCreate(
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement = callJson("POST", "/api/experimental/artifacts", directory, listOf(), bodyOf(body), emptyMap(), true)
+
+    @Operation("experimental.artifacts.get")
+    suspend fun experimentalArtifactsGet(
+        artifactID: String,
+        directory: String? = null,
+    ): JsonElement =
+        callJson("GET", "/api/experimental/artifacts/${encodePathSegment(artifactID)}", directory, listOf(), null, emptyMap(), true)
+
+    @Operation("experimental.artifacts.update")
+    suspend fun experimentalArtifactsUpdate(
+        artifactID: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "PATCH",
+            "/api/experimental/artifacts/${encodePathSegment(artifactID)}",
+            directory,
+            listOf(),
+            bodyOf(body),
+            emptyMap(),
+            true,
+        )
+
+    @Operation("experimental.artifacts.delete")
+    suspend fun experimentalArtifactsDelete(
+        artifactID: String,
+        directory: String? = null,
+    ): Unit =
+        call("DELETE", "/api/experimental/artifacts/${encodePathSegment(artifactID)}", directory, listOf(), null, emptyMap(), true).close()
+
+    @Operation("experimental.artifacts.view")
+    suspend fun experimentalArtifactsView(
+        artifactID: String,
+        wildcard: String,
+        directory: String? = null,
+    ): ByteArray =
+        call(
+            "GET",
+            "/api/experimental/artifacts/${encodePathSegment(artifactID)}/view/".let {
+                it + wildcard.split('/').joinToString("/") { s -> encodePathSegment(s) }
+            },
+            directory,
+            listOf(),
+            null,
+            emptyMap(),
+            true,
+        ).use { it.body.bytes() }
+
+    @Operation("experimental.secret.list")
+    suspend fun experimentalSecretList(
+        projectID: String? = null,
+        scope: String? = null,
+        directory: String? = null,
+    ): JsonElement =
+        callJson("GET", "/api/experimental/secret", directory, listOf("projectID" to projectID, "scope" to scope), null, emptyMap(), true)
+
+    @Operation("experimental.secret.set")
+    suspend fun experimentalSecretSet(
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement = callJson("PUT", "/api/experimental/secret", directory, listOf(), bodyOf(body), emptyMap(), true)
+
+    @Operation("experimental.secret.remove")
+    suspend fun experimentalSecretRemove(
+        name: String,
+        scope: String,
+        projectID: String? = null,
+        directory: String? = null,
+    ): Unit =
+        call(
+            "DELETE",
+            "/api/experimental/secret",
+            directory,
+            listOf("name" to name, "scope" to scope, "projectID" to projectID),
+            null,
+            emptyMap(),
+            true,
+        ).close()
+
+    @Operation("experimental.job.list")
+    suspend fun experimentalJobList(
+        sessionID: String? = null,
+        kind: String? = null,
+        status: String? = null,
+        descendants: String? = null,
+        directory: String? = null,
+    ): JsonElement =
+        callJson(
+            "GET",
+            "/api/experimental/job",
+            directory,
+            listOf("sessionID" to sessionID, "kind" to kind, "status" to status, "descendants" to descendants),
+            null,
+            emptyMap(),
+            true,
+        )
+
+    @Operation("experimental.job.cancel")
+    suspend fun experimentalJobCancel(
+        id: String,
+        directory: String? = null,
+    ): Unit = call("POST", "/api/experimental/job/${encodePathSegment(id)}/cancel", directory, listOf(), null, emptyMap(), true).close()
+
+    @Operation("experimental.machine.list")
+    suspend fun experimentalMachineList(directory: String? = null): JsonElement =
+        callJson("GET", "/api/experimental/machine", directory, listOf(), null, emptyMap(), true)
+
+    @Operation("experimental.machine.add")
+    suspend fun experimentalMachineAdd(
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement = callJson("POST", "/api/experimental/machine", directory, listOf(), bodyOf(body), emptyMap(), true)
+
+    @Operation("experimental.machine.remove")
+    suspend fun experimentalMachineRemove(
+        name: String,
+        directory: String? = null,
+    ): Unit = call("DELETE", "/api/experimental/machine/${encodePathSegment(name)}", directory, listOf(), null, emptyMap(), true).close()
+
+    @Operation("experimental.machine.update")
+    suspend fun experimentalMachineUpdate(
+        name: String,
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement =
+        callJson("POST", "/api/experimental/machine/${encodePathSegment(name)}/update", directory, listOf(), bodyOf(body), emptyMap(), true)
+
+    @Operation("experimental.machine.file.ticket")
+    suspend fun experimentalMachineFileTicket(
+        path: String,
+        directory: String? = null,
+    ): JsonElement = callJson("POST", "/api/experimental/machine/file/ticket", directory, listOf("path" to path), null, emptyMap(), true)
+
+    @Operation("experimental.machine.file.read")
+    suspend fun experimentalMachineFileRead(
+        path: String,
+        ticket: String? = null,
+        directory: String? = null,
+    ): ByteArray =
+        call("GET", "/api/experimental/machine/file/read", directory, listOf("path" to path, "ticket" to ticket), null, emptyMap(), true)
+            .use { it.body.bytes() }
+
+    @Operation("experimental.machine.file.list")
+    suspend fun experimentalMachineFileList(
+        path: String,
+        directory: String? = null,
+    ): JsonElement = callJson("GET", "/api/experimental/machine/file/list", directory, listOf("path" to path), null, emptyMap(), true)
+
+    @Operation("experimental.push.get")
+    suspend fun experimentalPushGet(directory: String? = null): JsonElement =
+        callJson("GET", "/api/experimental/push", directory, listOf(), null, emptyMap(), true)
+
+    @Operation("experimental.push.device.remove")
+    suspend fun experimentalPushDeviceRemove(
+        deviceID: String,
+        directory: String? = null,
+    ): Unit =
+        call("DELETE", "/api/experimental/push/device/${encodePathSegment(deviceID)}", directory, listOf(), null, emptyMap(), true).close()
+
+    @Operation("experimental.space.write")
+    suspend fun experimentalSpaceWrite(
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement = callJson("POST", "/api/experimental/space/write", directory, listOf(), bodyOf(body), emptyMap(), true)
+
+    @Operation("experimental.space.sync")
+    suspend fun experimentalSpaceSync(
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement = callJson("POST", "/api/experimental/space/sync", directory, listOf(), bodyOf(body), emptyMap(), true)
+
+    @Operation("experimental.space.subscribe")
+    suspend fun experimentalSpaceSubscribe(
+        body: JsonElement,
+        directory: String? = null,
+    ): Unit = call("POST", "/api/experimental/space/subscribe", directory, listOf(), bodyOf(body), emptyMap(), true).close()
+
+    @Operation("experimental.space.unsubscribe")
+    suspend fun experimentalSpaceUnsubscribe(
+        body: JsonElement,
+        directory: String? = null,
+    ): Unit = call("POST", "/api/experimental/space/unsubscribe", directory, listOf(), bodyOf(body), emptyMap(), true).close()
+
+    @Operation("experimental.space.reset")
+    suspend fun experimentalSpaceReset(directory: String? = null): Unit =
+        call("POST", "/api/experimental/space/reset", directory, listOf(), null, emptyMap(), true).close()
+
+    @Operation("shell.get")
+    suspend fun shellGet(
+        id: String,
+        directory: String? = null,
+    ): JsonElement = callJson("GET", "/api/shell/${encodePathSegment(id)}", directory, listOf(), null, emptyMap(), false)
+
+    @Operation("worktree.remove")
+    suspend fun worktreeRemove(
+        body: JsonElement,
+        directory: String? = null,
+    ): Unit = call("DELETE", "/api/worktree", directory, listOf(), bodyOf(body), emptyMap(), false).close()
+
+    @Operation("worktree.refresh")
+    suspend fun worktreeRefresh(
+        body: JsonElement,
+        directory: String? = null,
+    ): Unit = call("POST", "/api/worktree/refresh", directory, listOf(), bodyOf(body), emptyMap(), false).close()
+
+    @Operation("debug.heapDump")
+    suspend fun debugHeapDump(
+        directoryQuery: String? = null,
+        directory: String? = null,
+    ): JsonElement = callJson("POST", "/api/debug/heap-dump", directory, listOf("directory" to directoryQuery), null, emptyMap(), false)
+
+    @Operation("debug.location.list")
+    suspend fun debugLocationList(directory: String? = null): JsonElement =
+        callJson("GET", "/api/debug/location", directory, listOf(), null, emptyMap(), false)
+
+    @Operation("debug.location.evict")
+    suspend fun debugLocationEvict(directory: String? = null): Unit =
+        call("DELETE", "/api/debug/location", directory, listOf(), null, emptyMap(), false).close()
+
+    @Operation("experimental.migration.v1.status")
+    suspend fun experimentalMigrationV1Status(directory: String? = null): JsonElement =
+        callJson("GET", "/api/experimental/migration/v1", directory, listOf(), null, emptyMap(), true)
+
+    @Operation("websearch.providers")
+    suspend fun websearchProviders(directory: String? = null): JsonElement =
+        callJson("GET", "/api/websearch/provider", directory, listOf(), null, emptyMap(), false)
+
+    @Operation("websearch.query")
+    suspend fun websearchQuery(
+        body: JsonElement,
+        directory: String? = null,
+    ): JsonElement = callJson("POST", "/api/websearch", directory, listOf(), bodyOf(body), emptyMap(), false)
+
+    @Operation("experimental.usage.limits")
+    suspend fun experimentalUsageLimits(directory: String? = null): JsonElement =
+        callJson("GET", "/api/experimental/usage/limits", directory, listOf(), null, emptyMap(), true)
+
+    @Operation("experimental.config.update")
+    suspend fun experimentalConfigUpdate(
+        body: JsonElement,
+        directory: String? = null,
+    ): Unit = call("PATCH", "/api/experimental/config", directory, listOf(), bodyOf(body), emptyMap(), true).close()
+
     // endregion
 }
 
