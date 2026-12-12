@@ -1,9 +1,11 @@
 package dev.eightsix.opencode.feature.home
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,7 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -22,14 +24,15 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -37,8 +40,10 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTooltipState
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -92,13 +97,19 @@ fun HomeScreen(
                 }
             }
         }
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val grouped =
+        remember(rows) {
+            rows.groupBy {
+                it.session.location.directory
+                    .trimEnd('/')
+            }
+        }
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(state.serverName) },
-                subtitle = { ConnectionLabel(state.connection) },
+            TopAppBar(
+                title = { ServerTitle(state.serverName, state.connection) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         OcIcon(OcIcons.ArrowBack, stringResource(dev.eightsix.opencode.core.ui.R.string.action_back))
@@ -131,40 +142,80 @@ fun HomeScreen(
         if (state.rows.isEmpty()) {
             Column(
                 Modifier.fillMaxSize().padding(padding).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    shape = MaterialShapes.Cookie9Sided.toShape(),
+                    modifier = Modifier.size(144.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) { OcIcon(OcIcons.Terminal, null, Modifier.size(56.dp)) }
+                }
                 Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.headlineSmallEmphasized)
             }
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 96.dp)) {
-                item {
-                    TextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        placeholder = { Text(stringResource(R.string.home_search)) },
-                        leadingIcon = { OcIcon(OcIcons.Search, null) },
-                        singleLine = true,
-                        shape = CircleShape,
-                        colors =
-                            TextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent,
-                            ),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
+                if (state.rows.size >= 8) {
+                    item {
+                        TextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = { Text(stringResource(R.string.home_search)) },
+                            leadingIcon = { OcIcon(OcIcons.Search, null) },
+                            singleLine = true,
+                            shape = CircleShape,
+                            colors =
+                                TextFieldDefaults.colors(
+                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                ),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
                 }
-                item {
-                    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HomeFilter.entries.forEach { f ->
-                            FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(stringResource(f.label)) })
+                if (state.rows.any { it.busy || it.needsInput }) {
+                    item {
+                        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            HomeFilter.entries.forEach { f ->
+                                FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(stringResource(f.label)) })
+                            }
                         }
                     }
                 }
-                items(rows, key = { it.session.id }) { row ->
-                    SessionListItem(row, onClick = { onOpenSession(row.session.id) }, onLongClick = { viewModel.togglePin(row.session.id) })
+                if (rows.isEmpty()) {
+                    item {
+                        Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stringResource(R.string.home_no_match), style = MaterialTheme.typography.titleMedium)
+                            TextButton(onClick = {
+                                query = ""
+                                filter = HomeFilter.All
+                            }) { Text(stringResource(R.string.home_clear_filters)) }
+                        }
+                    }
+                }
+                grouped.forEach { (project, group) ->
+                    if (grouped.size > 1) {
+                        item(key = "h:$project") {
+                            Text(
+                                project.substringAfterLast('/'),
+                                Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    itemsIndexed(group, key = { _, r -> r.session.id }) { index, row ->
+                        SessionListItem(
+                            row,
+                            position = groupPosition(index, group.size),
+                            onClick = { onOpenSession(row.session.id) },
+                            onLongClick = { viewModel.togglePin(row.session.id) },
+                        )
+                    }
                 }
             }
         }
@@ -201,76 +252,75 @@ fun HomeScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ConnectionLabel(state: ConnectionState) {
-    val text =
+private fun ServerTitle(
+    name: String,
+    state: ConnectionState,
+) {
+    val (label, color) =
         when (state) {
-            ConnectionState.Connecting -> stringResource(R.string.home_connecting)
-            is ConnectionState.Connected -> state.version
-            is ConnectionState.Reconnecting -> stringResource(R.string.home_reconnecting)
-            is ConnectionState.Offline -> stringResource(R.string.home_offline)
-            ConnectionState.Unauthorized -> stringResource(R.string.home_unauthorized)
+            ConnectionState.Connecting -> stringResource(R.string.home_connecting) to MaterialTheme.colorScheme.outline
+            is ConnectionState.Connected -> stringResource(R.string.home_connected) to MaterialTheme.colorScheme.primary
+            is ConnectionState.Reconnecting -> stringResource(R.string.home_reconnecting) to MaterialTheme.colorScheme.tertiary
+            is ConnectionState.Offline -> stringResource(R.string.home_offline) to MaterialTheme.colorScheme.error
+            ConnectionState.Unauthorized -> stringResource(R.string.home_unauthorized) to MaterialTheme.colorScheme.error
         }
-    Text(text)
+    Column {
+        Text(name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (state !is ConnectionState.Connected) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(8.dp).background(color, CircleShape))
+                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+private fun groupPosition(
+    index: Int,
+    size: Int,
+): RoundedCornerShape {
+    val big = 24.dp
+    val small = 6.dp
+    return when {
+        size == 1 -> RoundedCornerShape(big)
+        index == 0 -> RoundedCornerShape(big, big, small, small)
+        index == size - 1 -> RoundedCornerShape(small, small, big, big)
+        else -> RoundedCornerShape(small)
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SessionListItem(
     row: SessionRow,
+    position: RoundedCornerShape,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
     val session = row.session
     ListItem(
         headlineContent = { Text(session.title ?: stringResource(R.string.home_untitled), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = {
-            val status =
-                when {
-                    row.needsInput -> {
-                        stringResource(R.string.home_needs_you)
-                    }
-
-                    row.busy -> {
-                        stringResource(R.string.home_working)
-                    }
-
-                    else -> {
-                        session.location.directory
-                            .trimEnd('/')
-                            .substringAfterLast('/')
-                    }
-                }
-            Text(status, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        },
         leadingContent = {
-            if (row.busy) {
-                LoadingIndicator(Modifier.size(32.dp))
-            } else {
-                OcIcon(
-                    if (row.needsInput) {
-                        OcIcons.Pending
-                    } else if (row.pinned) {
-                        OcIcons.PushPin
-                    } else {
-                        OcIcons.Chat
-                    },
-                    null,
-                )
+            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                when {
+                    row.busy -> LoadingIndicator(Modifier.size(32.dp))
+                    row.needsInput -> OcIcon(OcIcons.Chat, stringResource(R.string.home_filter_needs_input))
+                    row.pinned -> OcIcon(OcIcons.PushPin, null)
+                }
             }
         },
-        trailingContent = {
-            Text(relativeTime(session.time.updated), style = MaterialTheme.typography.labelMedium)
-        },
+        trailingContent = { Text(relativeTime(session.time.updated), style = MaterialTheme.typography.labelMedium) },
         colors =
             ListItemDefaults.colors(
                 containerColor =
-                    if (row.needsInput) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                    if (row.needsInput) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainer,
             ),
         modifier =
             Modifier
-                .padding(horizontal = 12.dp, vertical = 3.dp)
-                .clip(RoundedCornerShape(20.dp))
+                .padding(horizontal = 12.dp, vertical = 1.dp)
+                .clip(position)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     )
 }

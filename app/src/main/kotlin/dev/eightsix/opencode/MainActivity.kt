@@ -46,6 +46,8 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var watcher: NotificationWatcher
 
+    @Inject lateinit var serverStore: dev.eightsix.opencode.core.datastore.ServerStore
+
     private val deepLink = mutableStateOf<DeepLink?>(null)
     private val pairLink = mutableStateOf<String?>(null)
 
@@ -57,7 +59,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Hilt injects `watcher` in super.onCreate(), so it can only be used from here on.
         watcher.start()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        // Ask for notifications only once there is a server to notify about, not on the first screen.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            lifecycleScope.launch {
+                serverStore.state.first { it.profiles.isNotEmpty() }
+                askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
         val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         deepLink.value = parseDeepLink(intent)
         pairLink.value = parsePairLink(intent)

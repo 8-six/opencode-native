@@ -69,7 +69,8 @@ fun OpenCodeApp(
     modifier: Modifier = Modifier,
     reduceMotion: Boolean = false,
 ) {
-    val backStack = if (showOnboarding) rememberNavBackStack(OnboardingRoute) else rememberNavBackStack(ServerListRoute)
+    // One call: switching between two remember slots when the onboarding flag flips would drop the Add server route.
+    val backStack = rememberNavBackStack(if (showOnboarding) OnboardingRoute else ServerListRoute)
     val currentConsume by rememberUpdatedState(onConsumeDeepLink)
     LaunchedEffect(deepLink) {
         if (deepLink != null) {

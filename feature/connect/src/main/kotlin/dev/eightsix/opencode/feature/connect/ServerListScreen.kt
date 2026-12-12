@@ -2,14 +2,19 @@ package dev.eightsix.opencode.feature.connect
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -17,13 +22,20 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +60,7 @@ fun ServerListScreen(
 ) {
     val state by viewModel.servers.collectAsState()
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    var removing by remember { mutableStateOf<ServerProfile?>(null) }
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
@@ -70,12 +83,35 @@ fun ServerListScreen(
         },
     ) { padding ->
         val profiles = state?.profiles.orEmpty()
+        removing?.let { target ->
+            AlertDialog(
+                onDismissRequest = { removing = null },
+                title = { Text(stringResource(R.string.servers_remove_title, target.name)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        viewModel.remove(target.id)
+                        removing = null
+                    }) { Text(stringResource(R.string.servers_remove)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { removing = null }) { Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_cancel)) }
+                },
+            )
+        }
         if (state != null && profiles.isEmpty()) {
             Column(
                 Modifier.fillMaxSize().padding(padding).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    shape = MaterialShapes.Cookie9Sided.toShape(),
+                    modifier = Modifier.size(144.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) { OcIcon(OcIcons.Dns, null, Modifier.size(56.dp)) }
+                }
                 Text(stringResource(R.string.servers_empty_title), style = MaterialTheme.typography.headlineSmallEmphasized)
             }
         } else {
@@ -90,20 +126,50 @@ fun ServerListScreen(
                             val host = profile.baseUrls.first().substringAfter("://")
                             if (host != profile.name) Text(host)
                         },
-                        leadingContent = { OcIcon(OcIcons.Dns, null) },
+                        leadingContent = {
+                            Surface(
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                shape = CircleShape,
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    val initial = profile.name.firstOrNull()
+                                    if (initial != null && initial.isLetter()) {
+                                        Text(initial.uppercase(), style = MaterialTheme.typography.titleMedium)
+                                    } else {
+                                        OcIcon(OcIcons.Dns, null, Modifier.size(24.dp))
+                                    }
+                                }
+                            }
+                        },
                         trailingContent = {
-                            Row {
-                                IconButton(onClick = { onEdit(profile) }) { OcIcon(OcIcons.Edit, stringResource(R.string.servers_edit)) }
-                                IconButton(onClick = { viewModel.remove(profile.id) }) {
-                                    OcIcon(OcIcons.Delete, stringResource(R.string.servers_remove))
+                            var menu by remember { mutableStateOf(false) }
+                            Box {
+                                IconButton(onClick = { menu = true }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.servers_more)) }
+                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.servers_edit)) },
+                                        onClick = {
+                                            menu = false
+                                            onEdit(profile)
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.servers_remove)) },
+                                        onClick = {
+                                            menu = false
+                                            removing = profile
+                                        },
+                                    )
                                 }
                             }
                         },
                         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                         modifier =
                             Modifier
-                                .padding(horizontal = 12.dp, vertical = 3.dp)
-                                .clip(RoundedCornerShape(20.dp))
+                                .padding(horizontal = 16.dp, vertical = 3.dp)
+                                .clip(MaterialTheme.shapes.extraLarge)
                                 .clickable { onOpen(profile) },
                     )
                 }
