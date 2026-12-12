@@ -145,7 +145,8 @@ class ServerLive {
                 sid?.let { id -> _statuses.update { it + (id to SessionStatus.Idle) } }
             }
 
-            "session.moved", "session.forked", "session.permissions", "session.metadata.updated", "session.agent.selected", "session.model.selected",
+            "session.moved", "session.forked", "session.permissions", "session.metadata.updated",
+            "session.agent.selected", "session.model.selected",
             "session.revert.staged", "session.revert.cleared", "session.revert.committed",
             -> {
                 return sid

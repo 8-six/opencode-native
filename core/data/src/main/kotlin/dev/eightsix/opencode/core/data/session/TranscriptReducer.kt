@@ -265,14 +265,19 @@ object TranscriptReducer {
                     data.obj("error")?.let {
                         runCatching { OcJson.decodeFromJsonElement(StructuredError.serializer(), it) }.getOrNull()
                     }
-                Reduced(s.upsertAssistant(id, event.created) { it.copy(error = err, time = it.time.copy(completed = event.created)) })
+                Reduced(
+                    s.upsertAssistant(id, event.created) {
+                        it.copy(error = err, time = it.time.copy(completed = event.created))
+                    },
+                )
             }
 
             "session.retry.scheduled" -> {
                 val id = data.str("assistantMessageID") ?: return Reduced(s)
                 val err =
-                    data.obj("error")?.let { runCatching { OcJson.decodeFromJsonElement(StructuredError.serializer(), it) }.getOrNull() }
-                        ?: StructuredError()
+                    data.obj("error")?.let {
+                        runCatching { OcJson.decodeFromJsonElement(StructuredError.serializer(), it) }.getOrNull()
+                    } ?: StructuredError()
                 Reduced(
                     s.upsertAssistant(id, event.created) {
                         it
@@ -356,7 +361,8 @@ object TranscriptReducer {
             }
 
             "session.revert.staged", "session.revert.cleared", "session.revert.committed", "session.permissions",
-            "session.metadata.updated", "session.forked", "session.archived", "session.unarchived", "session.viewed", "session.usage.updated",
+            "session.metadata.updated", "session.forked", "session.archived", "session.unarchived",
+            "session.viewed", "session.usage.updated",
             -> {
                 Reduced(s, Followup.RefetchSession)
             }
