@@ -1,0 +1,84 @@
+package dev.eightsix.opencode.core.model
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class ThemeMode { System, Light, Dark }
+
+@Serializable
+enum class ColorSourceKind { Dynamic, Brand, Seed }
+
+@Serializable
+enum class ContrastLevel { Standard, Medium, High }
+
+@Serializable
+enum class MotionPreference { Expressive, Standard, Reduced }
+
+@Serializable
+enum class ReasoningMode { Collapsed, Expanded, Hidden }
+
+@Serializable
+enum class ToolRowMode { Compact, Detailed }
+
+@Serializable
+enum class BackgroundSync { Off, WhileRunning, Always }
+
+@Serializable
+enum class Delivery(
+    val wire: String,
+) {
+    Steer("steer"),
+    Queue("queue"),
+}
+
+/** Local, per-device preferences (08 §2, §16, §17). Stored as one JSON document in DataStore. */
+@Serializable
+data class AppPrefs(
+    val themeMode: ThemeMode = ThemeMode.System,
+    val colorSource: ColorSourceKind = ColorSourceKind.Dynamic,
+    val seedColor: Int = 0xFF4F46E5.toInt(),
+    val contrast: ContrastLevel = ContrastLevel.Standard,
+    val followSystemContrast: Boolean = true,
+    val pureBlack: Boolean = false,
+    val motion: MotionPreference = MotionPreference.Expressive,
+    /** Transcript text scale in percent (85–130). */
+    val transcriptTextPercent: Int = 100,
+    val codeFontSp: Int = 13,
+    val showReasoning: ReasoningMode = ReasoningMode.Collapsed,
+    val toolRows: ToolRowMode = ToolRowMode.Compact,
+    val showFooters: Boolean = true,
+    val enterToSend: Boolean = false,
+    val busyDelivery: Delivery = Delivery.Steer,
+    val confirmStop: Boolean = false,
+    val keepScreenOn: Boolean = true,
+    val haptics: Boolean = true,
+    val openLinksInApp: Boolean = true,
+    val backgroundSync: BackgroundSync = BackgroundSync.WhileRunning,
+    val hideInRecents: Boolean = false,
+    val experimentalEnabled: Boolean = false,
+    val experimentalFeatures: Set<String> = emptySet(),
+    val notifyFinished: Boolean = true,
+    val notifyNeedsYou: Boolean = true,
+    val notifyErrors: Boolean = true,
+    val onboardingDone: Boolean = false,
+)
+
+/** Per-server local preferences. */
+@Serializable
+data class ServerPrefs(
+    val pinnedSessionIds: List<String> = emptyList(),
+    val lastProjectId: String? = null,
+    val lastSessionId: String? = null,
+    val favoriteModels: Set<String> = emptySet(),
+    val hiddenModels: Set<String> = emptySet(),
+    val recentSearches: List<String> = emptyList(),
+    val defaultAgent: String? = null,
+    val defaultModel: ModelRef? = null,
+)
+
+@Serializable
+data class ServersState(
+    val profiles: List<ServerProfile> = emptyList(),
+    val activeServerId: String? = null,
+    val prefs: Map<String, ServerPrefs> = emptyMap(),
+)

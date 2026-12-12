@@ -349,7 +349,7 @@ data class InboxPayload(
 
 @Serializable
 data class InboxItem(
-    val id: String,
+    val id: String = "",
     val sessionID: String = "",
     val type: String = "user",
     val delivery: String = "steer",
