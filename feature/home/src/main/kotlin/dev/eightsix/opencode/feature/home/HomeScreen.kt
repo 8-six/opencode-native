@@ -60,6 +60,7 @@ fun HomeScreen(
     onBack: () -> Unit,
     onOpenSession: (String) -> Unit,
     onOpenMcp: () -> Unit,
+    onOpenServerSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel<HomeViewModel, HomeViewModel.Factory>(creationCallback = { it.create(serverId) }),
 ) {
@@ -96,6 +97,9 @@ fun HomeScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onOpenServerSettings) {
+                        OcIcon(OcIcons.Settings, stringResource(R.string.server_settings_title))
+                    }
                     val label = stringResource(R.string.mcp_title)
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),

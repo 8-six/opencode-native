@@ -36,3 +36,8 @@ data class EditServerRoute(
 
 @Serializable
 data object OnboardingRoute : NavKey
+
+@Serializable
+data class ServerSettingsRoute(
+    val serverId: String,
+) : NavKey

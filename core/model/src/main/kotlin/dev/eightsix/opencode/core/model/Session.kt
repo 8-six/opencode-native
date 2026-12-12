@@ -332,3 +332,32 @@ data class SessionInterruptResponse(
 
 /** Raw JSON catch-all for the long tail of endpoints that don't have a typed model yet. */
 typealias AnyJson = JsonElement
+
+@Serializable
+data class ProviderInfo(
+    val id: String,
+    val name: String = id,
+    val integrationID: String? = null,
+    val activation: String = "auto",
+)
+
+@Serializable
+data class IntegrationInfo(
+    val id: String,
+    val name: String = id,
+    val connections: List<JsonElement> = emptyList(),
+)
+
+@Serializable
+data class PluginInfo(
+    val id: String,
+    val state: JsonElement? = null,
+)
+
+@Serializable
+data class SavedPermission(
+    val id: String,
+    val projectID: String? = null,
+    val action: String = "",
+    val resource: String = "",
+)

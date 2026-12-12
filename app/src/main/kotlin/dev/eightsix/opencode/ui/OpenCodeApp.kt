@@ -17,6 +17,7 @@ import dev.eightsix.opencode.core.ui.HomeRoute
 import dev.eightsix.opencode.core.ui.McpRoute
 import dev.eightsix.opencode.core.ui.OnboardingRoute
 import dev.eightsix.opencode.core.ui.ServerListRoute
+import dev.eightsix.opencode.core.ui.ServerSettingsRoute
 import dev.eightsix.opencode.core.ui.SessionRoute
 import dev.eightsix.opencode.core.ui.SettingsRoute
 import dev.eightsix.opencode.feature.connect.AddServerScreen
@@ -25,6 +26,7 @@ import dev.eightsix.opencode.feature.connect.OnboardingScreen
 import dev.eightsix.opencode.feature.connect.ServerListScreen
 import dev.eightsix.opencode.feature.home.HomeScreen
 import dev.eightsix.opencode.feature.home.McpScreen
+import dev.eightsix.opencode.feature.home.ServerSettingsScreen
 import dev.eightsix.opencode.feature.session.SessionScreen
 import dev.eightsix.opencode.feature.settings.SettingsScreen
 
@@ -89,7 +91,11 @@ fun OpenCodeApp(
                         onBack = { backStack.removeLastOrNull() },
                         onOpenSession = { backStack.add(SessionRoute(key.serverId, it)) },
                         onOpenMcp = { backStack.add(McpRoute(key.serverId)) },
+                        onOpenServerSettings = { backStack.add(ServerSettingsRoute(key.serverId)) },
                     )
+                }
+                entry<ServerSettingsRoute> { key ->
+                    ServerSettingsScreen(key.serverId, onBack = { backStack.removeLastOrNull() })
                 }
                 entry<McpRoute> { key ->
                     McpScreen(

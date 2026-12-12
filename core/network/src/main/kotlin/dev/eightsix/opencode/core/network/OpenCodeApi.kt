@@ -8,6 +8,7 @@ import dev.eightsix.opencode.core.model.FileDiff
 import dev.eightsix.opencode.core.model.FormInfo
 import dev.eightsix.opencode.core.model.FsEntry
 import dev.eightsix.opencode.core.model.InboxItem
+import dev.eightsix.opencode.core.model.IntegrationInfo
 import dev.eightsix.opencode.core.model.LocationInfo
 import dev.eightsix.opencode.core.model.McpServer
 import dev.eightsix.opencode.core.model.Message
@@ -19,11 +20,14 @@ import dev.eightsix.opencode.core.model.PairingCode
 import dev.eightsix.opencode.core.model.PairingSession
 import dev.eightsix.opencode.core.model.PermissionRequest
 import dev.eightsix.opencode.core.model.PermissionRule
+import dev.eightsix.opencode.core.model.PluginInfo
 import dev.eightsix.opencode.core.model.Project
 import dev.eightsix.opencode.core.model.PromptAgent
 import dev.eightsix.opencode.core.model.PromptFileSource
 import dev.eightsix.opencode.core.model.PromptMention
+import dev.eightsix.opencode.core.model.ProviderInfo
 import dev.eightsix.opencode.core.model.PtyInfo
+import dev.eightsix.opencode.core.model.SavedPermission
 import dev.eightsix.opencode.core.model.ServerInfo
 import dev.eightsix.opencode.core.model.SessionGenerateResponse
 import dev.eightsix.opencode.core.model.SessionInfo
@@ -252,6 +256,21 @@ class OpenCodeApi(
         server: String,
         directory: String? = null,
     ) = noContent("POST", "/api/experimental/mcp/${encodePathSegment(server)}/disconnect", directory, experimental = true)
+
+    @Operation("provider.list")
+    suspend fun providerList(directory: String? = null): List<ProviderInfo> = data("GET", "/api/provider", directory)
+
+    @Operation("integration.list")
+    suspend fun integrationList(directory: String? = null): List<IntegrationInfo> = data("GET", "/api/integration", directory)
+
+    @Operation("plugin.list")
+    suspend fun pluginList(directory: String? = null): List<PluginInfo> = data("GET", "/api/plugin", directory)
+
+    @Operation("permission.saved.list")
+    suspend fun savedPermissionList(): List<SavedPermission> = data("GET", "/api/permission/saved")
+
+    @Operation("permission.saved.remove")
+    suspend fun savedPermissionRemove(id: String) = noContent("DELETE", "/api/permission/saved/${encodePathSegment(id)}")
 
     // endregion
 

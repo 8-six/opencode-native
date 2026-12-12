@@ -32,4 +32,12 @@
     <string name="home_filter_all">All</string>
     <string name="home_filter_running">Running</string>
     <string name="home_filter_needs_input">Needs input</string>
+    <string name="server_settings_title">Server settings</string>
+    <string name="server_settings_providers">Providers</string>
+    <string name="server_settings_integrations">Integrations</string>
+    <string name="server_settings_plugins">Plugins</string>
+    <string name="server_settings_saved">Saved permissions</string>
+    <string name="server_settings_connections">%1$d connections</string>
+    <string name="server_settings_remove">Forget this rule</string>
+    <string name="server_settings_partial">Some sections failed to load. Tap to retry.</string>
 </resources>
