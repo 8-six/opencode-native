@@ -8,7 +8,9 @@ import kotlinx.serialization.Serializable
 data object ServerListRoute : NavKey
 
 @Serializable
-data object AddServerRoute : NavKey
+data class AddServerRoute(
+    val link: String? = null,
+) : NavKey
 
 @Serializable
 data class HomeRoute(
@@ -40,4 +42,10 @@ data object OnboardingRoute : NavKey
 @Serializable
 data class ServerSettingsRoute(
     val serverId: String,
+) : NavKey
+
+@Serializable
+data class TerminalRoute(
+    val serverId: String,
+    val sessionId: String,
 ) : NavKey

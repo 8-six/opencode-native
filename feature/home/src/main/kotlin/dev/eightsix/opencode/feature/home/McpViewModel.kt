@@ -21,6 +21,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.io.IOException
 
 data class McpUiState(
@@ -56,6 +60,29 @@ class McpViewModel
 
         fun connect(name: String) {
             changeConnection { it.api.mcpConnect(name) }
+        }
+
+        /** Adds a local server (a command line) or a remote one (a URL) to the config and connects it. */
+        fun add(
+            name: String,
+            remote: Boolean,
+            target: String,
+        ) {
+            val config =
+                buildJsonObject {
+                    if (remote) {
+                        put("type", "remote")
+                        put("url", target)
+                    } else {
+                        put("type", "local")
+                        put("command", JsonArray(target.trim().split(Regex("\\s+")).map(::JsonPrimitive)))
+                    }
+                }
+            changeConnection { it.api.experimentalMcpAdd(name, buildJsonObject { put("config", config) }) }
+        }
+
+        fun remove(name: String) {
+            changeConnection { it.api.experimentalMcpRemove(name) }
         }
 
         fun disconnect(name: String) {

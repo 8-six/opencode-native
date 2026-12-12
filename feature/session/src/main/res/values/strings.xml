@@ -49,4 +49,17 @@
     <string name="revert_apply">Keep revert</string>
     <string name="session_attach">Attach image</string>
     <string name="session_attachment">Attachment</string>
+    <string name="session_terminal">Terminal</string>
+    <string name="terminal_title">Terminal and shells</string>
+    <string name="terminal_tab">Terminals</string>
+    <string name="shells_tab">Shells</string>
+    <string name="terminal_new">New terminal</string>
+    <string name="terminal_close">Close terminal</string>
+    <string name="terminal_empty">No terminals yet. Tap + to open one.</string>
+    <string name="terminal_connecting">Connecting…</string>
+    <string name="terminal_send">Send</string>
+    <string name="shells_empty">No running shells.</string>
+    <string name="shell_run">Run command</string>
+    <string name="shell_command">Command</string>
+    <string name="shell_kill">Stop shell</string>
 </resources>

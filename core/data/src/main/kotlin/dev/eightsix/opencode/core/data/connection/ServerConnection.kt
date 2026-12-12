@@ -192,6 +192,19 @@ class ServerConnection(
 
     private val httpHolder = http
 
+    /** Opens an authenticated WebSocket (the shared client adds the credentials). */
+    fun openWebSocket(
+        url: okhttp3.HttpUrl,
+        listener: okhttp3.WebSocketListener,
+    ): okhttp3.WebSocket =
+        httpHolder.newWebSocket(
+            okhttp3.Request
+                .Builder()
+                .url(url)
+                .build(),
+            listener,
+        )
+
     private fun httpFor(): OkHttpClient = httpHolder
 
     companion object {

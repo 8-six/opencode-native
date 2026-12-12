@@ -1,5 +1,6 @@
 package dev.eightsix.opencode.feature.settings
 
+import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,9 +22,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import dev.eightsix.opencode.core.common.OcLog
 import dev.eightsix.opencode.core.data.update.UpdateState
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.model.BackgroundSync
@@ -121,9 +124,25 @@ fun SettingsScreen(
                 },
                 modifier = Modifier.clickable(enabled = viewModel.updatesEnabled, onClick = viewModel::checkForUpdates),
             )
+            val context = LocalContext.current
+            val shareTitle = stringResource(R.string.settings_share_logs)
+            ListItem(
+                headlineContent = { Text(shareTitle) },
+                supportingContent = { Text(stringResource(R.string.settings_share_logs_hint)) },
+                modifier =
+                    Modifier.clickable {
+                        val send =
+                            Intent(Intent.ACTION_SEND)
+                                .setType("text/plain")
+                                .putExtra(Intent.EXTRA_TEXT, OcLog.snapshot().takeLast(LOG_LINES).joinToString("\n"))
+                        context.startActivity(Intent.createChooser(send, shareTitle))
+                    },
+            )
         }
     }
 }
+
+private const val LOG_LINES = 500
 
 @Composable
 private fun Section(title: Int) {

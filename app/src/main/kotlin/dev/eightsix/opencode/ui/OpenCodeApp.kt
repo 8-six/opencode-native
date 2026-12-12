@@ -34,6 +34,7 @@ import dev.eightsix.opencode.core.ui.ServerListRoute
 import dev.eightsix.opencode.core.ui.ServerSettingsRoute
 import dev.eightsix.opencode.core.ui.SessionRoute
 import dev.eightsix.opencode.core.ui.SettingsRoute
+import dev.eightsix.opencode.core.ui.TerminalRoute
 import dev.eightsix.opencode.feature.connect.AddServerScreen
 import dev.eightsix.opencode.feature.connect.EditServerScreen
 import dev.eightsix.opencode.feature.connect.OnboardingScreen
@@ -42,6 +43,7 @@ import dev.eightsix.opencode.feature.home.HomeScreen
 import dev.eightsix.opencode.feature.home.McpScreen
 import dev.eightsix.opencode.feature.home.ServerSettingsScreen
 import dev.eightsix.opencode.feature.session.SessionScreen
+import dev.eightsix.opencode.feature.session.TerminalScreen
 import dev.eightsix.opencode.feature.settings.SettingsScreen
 
 /** Root navigation graph (03). Each entry gets its own ViewModel store so per-server and per-session view models don't collide. */
@@ -52,6 +54,8 @@ fun OpenCodeApp(
     onFinishOnboarding: () -> Unit,
     deepLink: DeepLink?,
     onConsumeDeepLink: () -> Unit,
+    pairLink: String?,
+    onConsumePairLink: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val backStack = if (showOnboarding) rememberNavBackStack(OnboardingRoute) else rememberNavBackStack(ServerListRoute)
@@ -61,6 +65,13 @@ fun OpenCodeApp(
             backStack.add(HomeRoute(deepLink.serverId))
             backStack.add(SessionRoute(deepLink.serverId, deepLink.sessionId))
             currentConsume()
+        }
+    }
+    val currentConsumePair by rememberUpdatedState(onConsumePairLink)
+    LaunchedEffect(pairLink) {
+        if (pairLink != null) {
+            backStack.add(AddServerRoute(pairLink))
+            currentConsumePair()
         }
     }
     NavDisplay(
@@ -75,7 +86,7 @@ fun OpenCodeApp(
                             onFinishOnboarding()
                             backStack.removeLastOrNull()
                             backStack.add(ServerListRoute)
-                            backStack.add(AddServerRoute)
+                            backStack.add(AddServerRoute())
                         },
                     )
                 }
@@ -86,13 +97,14 @@ fun OpenCodeApp(
                     ServerListScreen(
                         onEdit = { backStack.add(EditServerRoute(it.id)) },
                         onOpen = { backStack.add(HomeRoute(it.id)) },
-                        onAdd = { backStack.add(AddServerRoute) },
+                        onAdd = { backStack.add(AddServerRoute()) },
                         onSettings = { backStack.add(SettingsRoute) },
                     )
                 }
-                entry<AddServerRoute> {
+                entry<AddServerRoute> { key ->
                     AddServerScreen(
                         onBack = { backStack.removeLastOrNull() },
+                        initialLink = key.link,
                         onAdd = { profile ->
                             backStack.removeLastOrNull()
                             backStack.add(HomeRoute(profile.id))
@@ -106,6 +118,7 @@ fun OpenCodeApp(
                         onOpenSession = { backStack.add(SessionRoute(key.serverId, it)) },
                         onOpenMcp = { backStack.add(McpRoute(key.serverId)) },
                         onOpenServerSettings = { backStack.add(ServerSettingsRoute(key.serverId)) },
+                        onOpenTerminal = { backStack.add(TerminalRoute(key.serverId, it)) },
                     )
                 }
                 entry<ServerSettingsRoute> { key ->
@@ -123,7 +136,11 @@ fun OpenCodeApp(
                         key.sessionId,
                         onBack = { backStack.removeLastOrNull() },
                         onOpenSession = { backStack.add(SessionRoute(key.serverId, it)) },
+                        onOpenTerminal = { backStack.add(TerminalRoute(key.serverId, key.sessionId)) },
                     )
+                }
+                entry<TerminalRoute> { key ->
+                    TerminalScreen(key.serverId, key.sessionId, onBack = { backStack.removeLastOrNull() })
                 }
                 entry<SettingsRoute> {
                     SettingsScreen(versionName, onBack = { backStack.removeLastOrNull() })
@@ -149,6 +166,7 @@ private fun HomeEntry(
     onOpenSession: (String) -> Unit,
     onOpenMcp: () -> Unit,
     onOpenServerSettings: () -> Unit,
+    onOpenTerminal: (String) -> Unit,
 ) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -169,6 +187,7 @@ private fun HomeEntry(
                         open,
                         onBack = { selected = null },
                         onOpenSession = { selected = it },
+                        onOpenTerminal = { onOpenTerminal(open) },
                         modifier = Modifier.weight(DETAIL_WEIGHT),
                         key = open,
                     )

@@ -2,16 +2,21 @@ package dev.eightsix.opencode.feature.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -19,6 +24,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -49,20 +57,25 @@ fun McpScreen(
         onRefresh = viewModel::refresh,
         onConnect = viewModel::connect,
         onDisconnect = viewModel::disconnect,
+        onAdd = viewModel::add,
+        onRemove = viewModel::remove,
         modifier = modifier,
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun McpContent(
+internal fun McpContent(
     state: McpUiState,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onConnect: (String) -> Unit,
     onDisconnect: (String) -> Unit,
+    onAdd: (String, Boolean, String) -> Unit,
+    onRemove: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var adding by remember { mutableStateOf(false) }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -76,7 +89,13 @@ private fun McpContent(
                 },
             )
         },
+        floatingActionButton = {
+            FloatingActionButton(onClick = { adding = true }) { OcIcon(OcIcons.Add, stringResource(R.string.mcp_add)) }
+        },
     ) { padding ->
+        if (adding) {
+            AddMcpDialog(onAdd = { n, r, t -> onAdd(n, r, t) }, onDismiss = { adding = false })
+        }
         LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = padding) {
             if (state.error != null || state.servers.isEmpty()) {
                 item {
@@ -109,6 +128,7 @@ private fun McpContent(
                     onToggle = { connected ->
                         if (connected) onConnect(server.name) else onDisconnect(server.name)
                     },
+                    onRemove = { onRemove(server.name) },
                 )
             }
         }
@@ -120,6 +140,7 @@ private fun McpServerItem(
     server: McpServer,
     enabled: Boolean,
     onToggle: (Boolean) -> Unit,
+    onRemove: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val status = server.status
@@ -149,14 +170,56 @@ private fun McpServerItem(
             }
         },
         trailingContent = {
-            Switch(
-                checked = status.type == "connected",
-                onCheckedChange = onToggle,
-                enabled = enabled,
-                modifier = Modifier.semantics { contentDescription = switchLabel },
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onRemove, enabled = enabled) { OcIcon(OcIcons.Delete, stringResource(R.string.mcp_remove)) }
+                Switch(
+                    checked = status.type == "connected",
+                    onCheckedChange = onToggle,
+                    enabled = enabled,
+                    modifier = Modifier.semantics { contentDescription = switchLabel },
+                )
+            }
         },
     ) {
         Text(server.name)
     }
+}
+
+@Composable
+private fun AddMcpDialog(
+    onAdd: (String, Boolean, String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    var remote by remember { mutableStateOf(true) }
+    var target by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.mcp_add)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.mcp_name)) }, singleLine = true)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(remote, { remote = true }, label = { Text(stringResource(R.string.mcp_remote)) })
+                    FilterChip(!remote, { remote = false }, label = { Text(stringResource(R.string.mcp_local)) })
+                }
+                OutlinedTextField(
+                    target,
+                    { target = it },
+                    label = { Text(stringResource(if (remote) R.string.mcp_url else R.string.mcp_command)) },
+                    singleLine = true,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.isNotBlank() && target.isNotBlank(),
+                onClick = {
+                    onAdd(name.trim(), remote, target.trim())
+                    onDismiss()
+                },
+            ) { Text(stringResource(R.string.mcp_add)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.integration_dismiss)) } },
+    )
 }

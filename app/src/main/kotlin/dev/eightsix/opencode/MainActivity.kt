@@ -18,6 +18,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import dev.eightsix.opencode.core.data.connection.ConnectionManager
 import dev.eightsix.opencode.core.data.notify.NotificationWatcher
 import dev.eightsix.opencode.core.data.notify.Notifier
+import dev.eightsix.opencode.core.data.pairing.PairingLinkParser
 import dev.eightsix.opencode.core.datastore.AppPrefsStore
 import dev.eightsix.opencode.core.designsystem.theme.OpenCodeTheme
 import dev.eightsix.opencode.core.model.AppPrefs
@@ -38,6 +39,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var watcher: NotificationWatcher
 
     private val deepLink = mutableStateOf<DeepLink?>(null)
+    private val pairLink = mutableStateOf<String?>(null)
 
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -49,6 +51,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         deepLink.value = parseDeepLink(intent)
+        pairLink.value = parsePairLink(intent)
         setContent {
             val loaded by prefsStore.prefs.collectAsState(initial = null)
             val prefs = loaded ?: AppPrefs()
@@ -60,6 +63,8 @@ class MainActivity : ComponentActivity() {
                         onFinishOnboarding = { lifecycleScope.launch { prefsStore.update { it.copy(onboardingDone = true) } } },
                         deepLink = deepLink.value,
                         onConsumeDeepLink = { deepLink.value = null },
+                        pairLink = pairLink.value,
+                        onConsumePairLink = { pairLink.value = null },
                     )
                     UpdatePrompt(autoCheck = prefs.autoUpdateCheck)
                 }
@@ -71,6 +76,18 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         deepLink.value = parseDeepLink(intent)
+        pairLink.value = parsePairLink(intent)
+    }
+
+    /** A pairing link opened from outside (an `opencode-native://pair` link) or shared as text. */
+    private fun parsePairLink(intent: Intent?): String? {
+        val text =
+            when (intent?.action) {
+                Intent.ACTION_VIEW -> intent.dataString
+                Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+                else -> null
+            }
+        return text?.takeIf { PairingLinkParser.parse(it) != null }
     }
 
     private fun parseDeepLink(intent: Intent?): DeepLink? {

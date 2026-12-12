@@ -62,6 +62,7 @@ fun SessionScreen(
     sessionId: String,
     onBack: () -> Unit,
     onOpenSession: (String) -> Unit,
+    onOpenTerminal: () -> Unit,
     modifier: Modifier = Modifier,
     key: String? = null,
     viewModel: SessionViewModel =
@@ -114,6 +115,13 @@ fun SessionScreen(
                             onClick = {
                                 menu = false
                                 viewModel.openBrowser()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.session_terminal)) },
+                            onClick = {
+                                menu = false
+                                onOpenTerminal()
                             },
                         )
                         DropdownMenuItem(

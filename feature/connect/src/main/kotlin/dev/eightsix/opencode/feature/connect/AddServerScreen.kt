@@ -42,10 +42,11 @@ fun AddServerScreen(
     onBack: () -> Unit,
     onAdd: (ServerProfile) -> Unit,
     modifier: Modifier = Modifier,
+    initialLink: String? = null,
     viewModel: ConnectViewModel = hiltViewModel(),
 ) {
     val state by viewModel.add.collectAsState()
-    var link by rememberSaveable { mutableStateOf("") }
+    var link by rememberSaveable { mutableStateOf(initialLink.orEmpty()) }
     var name by rememberSaveable { mutableStateOf("") }
     var url by rememberSaveable { mutableStateOf("") }
     var username by rememberSaveable { mutableStateOf("opencode") }

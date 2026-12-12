@@ -345,7 +345,17 @@ data class ProviderInfo(
 data class IntegrationInfo(
     val id: String,
     val name: String = id,
+    val methods: List<IntegrationMethod> = emptyList(),
     val connections: List<JsonElement> = emptyList(),
+)
+
+/** A way to connect an integration: `key`, `oauth`, `command`, `external` or `env` (read-only). */
+@Serializable
+data class IntegrationMethod(
+    val type: String,
+    val id: String? = null,
+    val label: String? = null,
+    val names: List<String> = emptyList(),
 )
 
 @Serializable

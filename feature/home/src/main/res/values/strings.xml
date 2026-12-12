@@ -40,4 +40,19 @@
     <string name="server_settings_connections">%1$d connections</string>
     <string name="server_settings_remove">Forget this rule</string>
     <string name="server_settings_partial">Some sections failed to load. Tap to retry.</string>
+    <string name="integration_connect">Connect</string>
+    <string name="integration_signing_in">Signing in</string>
+    <string name="integration_open">Open sign-in page</string>
+    <string name="integration_code">Code from the sign-in page</string>
+    <string name="integration_submit">Submit</string>
+    <string name="integration_key">API key</string>
+    <string name="integration_save_key">Save key</string>
+    <string name="integration_dismiss">Cancel</string>
+    <string name="mcp_add">Add MCP server</string>
+    <string name="mcp_remove">Remove server</string>
+    <string name="mcp_name">Name</string>
+    <string name="mcp_remote">Remote</string>
+    <string name="mcp_local">Local</string>
+    <string name="mcp_url">URL</string>
+    <string name="mcp_command">Command</string>
 </resources>
