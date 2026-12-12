@@ -18,4 +18,5 @@
     <string name="add_username">Username</string>
     <string name="add_password">Password</string>
     <string name="add_connect_button">Connect</string>
+    <string name="add_scan_button">Scan QR code</string>
 </resources>

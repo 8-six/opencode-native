@@ -13,3 +13,17 @@ object SlashCommands {
     /** The partial command name being typed (`/re` → `re`), or null once arguments start or it isn't a command. */
     fun query(text: String): String? = if (text.startsWith("/") && text.none { it.isWhitespace() }) text.drop(1) else null
 }
+
+/** `@path` file mentions in composer input (06 §4). */
+object Mentions {
+    private val tail = Regex("(?:^|\\s)@(\\S*)$")
+
+    /** The partial path after the trailing `@`, or null when the cursor isn't on a mention. */
+    fun query(text: String): String? = tail.find(text)?.groupValues?.get(1)
+
+    /** Replaces the trailing mention with `@path `. */
+    fun insert(
+        text: String,
+        path: String,
+    ): String = tail.find(text)?.let { text.substring(0, it.range.last + 1 - (it.groupValues[1].length + 1)) + "@" + path + " " } ?: text
+}

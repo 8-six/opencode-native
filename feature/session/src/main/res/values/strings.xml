@@ -37,4 +37,10 @@
     <string name="session_delete">Delete</string>
     <string name="session_rename">Rename</string>
     <string name="session_rename_save">Save</string>
+    <string name="session_changes">Changes</string>
+    <string name="session_fork">Fork session</string>
+    <string name="changes_title">Changes in this session</string>
+    <string name="changes_empty">No file changes.</string>
+    <string name="session_files">Files</string>
+    <string name="files_root">Project files</string>
 </resources>

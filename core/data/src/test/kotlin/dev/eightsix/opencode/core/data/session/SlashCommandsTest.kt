@@ -21,4 +21,13 @@ class SlashCommandsTest {
         assertNull(SlashCommands.query("/re x"))
         assertNull(SlashCommands.query("re"))
     }
+
+    @Test
+    fun mentionsTrackTheTrailingToken() {
+        assertEquals("src/Ma", Mentions.query("look at @src/Ma"))
+        assertEquals("", Mentions.query("hi @"))
+        assertNull(Mentions.query("mail a@b.c"))
+        assertNull(Mentions.query("done @x now"))
+        assertEquals("look at @src/Main.kt ", Mentions.insert("look at @src/Ma", "src/Main.kt"))
+    }
 }

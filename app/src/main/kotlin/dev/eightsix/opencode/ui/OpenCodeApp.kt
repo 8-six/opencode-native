@@ -56,7 +56,12 @@ fun OpenCodeApp(
                     )
                 }
                 entry<SessionRoute> { key ->
-                    SessionScreen(key.serverId, key.sessionId, onBack = { backStack.removeLastOrNull() })
+                    SessionScreen(
+                        key.serverId,
+                        key.sessionId,
+                        onBack = { backStack.removeLastOrNull() },
+                        onOpenSession = { backStack.add(SessionRoute(key.serverId, it)) },
+                    )
                 }
                 entry<SettingsRoute> {
                     SettingsScreen(versionName, onBack = { backStack.removeLastOrNull() })

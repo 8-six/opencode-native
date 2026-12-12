@@ -21,7 +21,15 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+data class BrowserState(
+    val path: String? = null,
+    val entries: List<dev.eightsix.opencode.core.model.FsEntry> = emptyList(),
+    val previewName: String? = null,
+    val preview: String? = null,
+)
 
 data class PickerItem(
     val id: String,
@@ -151,6 +159,83 @@ class SessionViewModel
             val c = controller.value ?: return
             if (commands.value.isNotEmpty()) return
             viewModelScope.launch { runCatching { c.commands() }.onSuccess { commands.value = it } }
+        }
+
+        val files = MutableStateFlow<List<dev.eightsix.opencode.core.model.FsEntry>>(emptyList())
+        val diff = MutableStateFlow<List<dev.eightsix.opencode.core.model.FileDiff>?>(null)
+
+        fun searchFiles(query: String) {
+            val c = controller.value ?: return
+            viewModelScope.launch { files.value = c.findFiles(query) }
+        }
+
+        fun clearFiles() {
+            files.value = emptyList()
+        }
+
+        fun loadDiff() {
+            val c = controller.value ?: return
+            viewModelScope.launch {
+                when (val r = c.diff()) {
+                    is OcResult.Success -> diff.value = r.value
+                    is OcResult.Failure -> report(OcResult.Failure(r.error))
+                }
+            }
+        }
+
+        fun closeDiff() {
+            diff.value = null
+        }
+
+        fun fork(onOpen: (String) -> Unit) {
+            val c = controller.value ?: return
+            viewModelScope.launch {
+                when (val r = c.fork()) {
+                    is OcResult.Success -> onOpen(r.value.id)
+                    is OcResult.Failure -> report(OcResult.Failure(r.error))
+                }
+            }
+        }
+
+        val browser = MutableStateFlow<BrowserState?>(null)
+
+        fun openBrowser(path: String? = null) {
+            val c = controller.value ?: return
+            viewModelScope.launch {
+                when (val r = c.listDir(path)) {
+                    is OcResult.Success -> browser.value = BrowserState(path, r.value)
+                    is OcResult.Failure -> actionError.value = r.error
+                }
+            }
+        }
+
+        fun openEntry(entry: dev.eightsix.opencode.core.model.FsEntry) {
+            val c = controller.value ?: return
+            if (entry.isDirectory) return openBrowser(entry.path)
+            viewModelScope.launch {
+                when (val r = c.readFile(entry.path)) {
+                    is OcResult.Success -> browser.update { it?.copy(previewName = entry.name, preview = r.value) }
+                    is OcResult.Failure -> actionError.value = r.error
+                }
+            }
+        }
+
+        fun browserUp() {
+            val cur = browser.value ?: return
+            if (cur.preview != null) {
+                browser.value = cur.copy(previewName = null, preview = null)
+            } else {
+                val parent =
+                    cur.path
+                        ?.trimEnd('/')
+                        ?.substringBeforeLast('/', "")
+                        ?.takeIf { it.isNotEmpty() }
+                if (cur.path == null) browser.value = null else openBrowser(parent)
+            }
+        }
+
+        fun closeBrowser() {
+            browser.value = null
         }
 
         fun compact() {

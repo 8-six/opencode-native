@@ -203,6 +203,23 @@ class SessionController(
             connection.live.removeSession(sessionId)
         }
 
+    suspend fun findFiles(query: String): List<dev.eightsix.opencode.core.model.FsEntry> {
+        val dir = directory ?: return emptyList()
+        return (ocResult { connection.api.fsFind(dir, query, "file", 8) } as? OcResult.Success)?.value.orEmpty()
+    }
+
+    suspend fun listDir(path: String?): OcResult<List<dev.eightsix.opencode.core.model.FsEntry>> =
+        ocResult { connection.api.fsList(directory.orEmpty(), path).sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() })) }
+
+    /** First 64 KiB of a file as text. */
+    suspend fun readFile(path: String): OcResult<String> =
+        ocResult { String(connection.api.fsRead(directory.orEmpty(), path, "bytes=0-65535"), Charsets.UTF_8) }
+
+    suspend fun diff(): OcResult<List<dev.eightsix.opencode.core.model.FileDiff>> = ocResult { connection.api.sessionDiff(sessionId) }
+
+    suspend fun fork(): OcResult<dev.eightsix.opencode.core.model.SessionInfo> =
+        ocResult { connection.api.sessionFork(sessionId).also { connection.live.putSession(it) } }
+
     suspend fun cancelInbox(inboxId: String): OcResult<Unit> = ocResult { connection.api.sessionInboxCancel(sessionId, inboxId) }
 
     private companion object {

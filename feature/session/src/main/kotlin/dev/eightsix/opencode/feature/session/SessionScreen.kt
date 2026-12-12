@@ -47,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import dev.eightsix.opencode.core.data.session.Mentions
 import dev.eightsix.opencode.core.data.session.SlashCommands
 import dev.eightsix.opencode.core.data.session.TranscriptState
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
@@ -60,6 +61,7 @@ fun SessionScreen(
     serverId: String,
     sessionId: String,
     onBack: () -> Unit,
+    onOpenSession: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SessionViewModel =
         hiltViewModel<SessionViewModel, SessionViewModel.Factory>(creationCallback = { it.create(serverId, sessionId) }),
@@ -68,6 +70,9 @@ fun SessionScreen(
     val actionError by viewModel.actionError.collectAsState()
     val picker by viewModel.picker.collectAsState()
     val commands by viewModel.commands.collectAsState()
+    val files by viewModel.files.collectAsState()
+    val diff by viewModel.diff.collectAsState()
+    val browser by viewModel.browser.collectAsState()
     var renaming by remember { mutableStateOf(false) }
     Scaffold(
         modifier = modifier.imePadding(),
@@ -94,6 +99,27 @@ fun SessionScreen(
                             onClick = {
                                 menu = false
                                 viewModel.compact()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.session_changes)) },
+                            onClick = {
+                                menu = false
+                                viewModel.loadDiff()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.session_files)) },
+                            onClick = {
+                                menu = false
+                                viewModel.openBrowser()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.session_fork)) },
+                            onClick = {
+                                menu = false
+                                viewModel.fork(onOpenSession)
                             },
                         )
                         DropdownMenuItem(
@@ -138,10 +164,15 @@ fun SessionScreen(
                     onCancelQueue = viewModel::cancelQueued,
                     commands = commands,
                     onTypeSlash = viewModel::loadCommands,
+                    files = files,
+                    onTypeMention = viewModel::searchFiles,
+                    onClearMention = viewModel::clearFiles,
                 )
             }
         },
     ) { padding ->
+        browser?.let { FilesSheet(it, viewModel::openEntry, viewModel::browserUp, viewModel::closeBrowser) }
+        diff?.let { ChangesSheet(it, viewModel::closeDiff) }
         picker?.let { PickerSheet(it, viewModel::choose, viewModel::closePicker) }
         if (renaming) {
             RenameDialog(
@@ -240,12 +271,35 @@ private fun Composer(
     onCancelQueue: (String) -> Unit,
     commands: List<dev.eightsix.opencode.core.model.CommandInfo>,
     onTypeSlash: () -> Unit,
+    files: List<dev.eightsix.opencode.core.model.FsEntry>,
+    onTypeMention: (String) -> Unit,
+    onClearMention: () -> Unit,
 ) {
     var text by rememberSaveable { mutableStateOf("") }
     val currentOnTypeSlash by rememberUpdatedState(onTypeSlash)
     val query = SlashCommands.query(text)
     LaunchedEffect(query != null) { if (query != null) currentOnTypeSlash() }
+    val mention = Mentions.query(text)
+    val currentOnMention by rememberUpdatedState(onTypeMention)
+    val currentOnClear by rememberUpdatedState(onClearMention)
+    LaunchedEffect(mention) {
+        if (mention == null) {
+            currentOnClear()
+        } else {
+            kotlinx.coroutines.delay(MENTION_DEBOUNCE_MS)
+            currentOnMention(mention)
+        }
+    }
     Column {
+        if (mention != null) {
+            files.forEach { f ->
+                ListItem(
+                    headlineContent = { Text(f.name, maxLines = 1) },
+                    supportingContent = { Text(f.path, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.clickable { text = Mentions.insert(text, f.path) },
+                )
+            }
+        }
         if (query != null) {
             commands.filter { it.name.startsWith(query, ignoreCase = true) }.take(MAX_SUGGESTIONS).forEach { cmd ->
                 ListItem(
@@ -295,6 +349,7 @@ private fun Composer(
 
 private const val MAX_RESOURCES = 3
 private const val MAX_SUGGESTIONS = 5
+private const val MENTION_DEBOUNCE_MS = 150L
 private const val MAX_LINES = 6
 
 @Composable
