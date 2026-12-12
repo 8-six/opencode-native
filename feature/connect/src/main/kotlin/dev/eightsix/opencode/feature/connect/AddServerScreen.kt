@@ -78,7 +78,6 @@ fun AddServerScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.add_pair_section), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.add_pair_hint), style = MaterialTheme.typography.bodyMedium)
             QrScanner(onScan = {
                 link = it
                 viewModel.pair(it)

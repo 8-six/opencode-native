@@ -74,11 +74,6 @@ fun ServerListScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(stringResource(R.string.servers_empty_title), style = MaterialTheme.typography.headlineSmallEmphasized)
-                Text(
-                    stringResource(R.string.servers_empty_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center,
-                )
             }
         } else {
             LazyColumn(

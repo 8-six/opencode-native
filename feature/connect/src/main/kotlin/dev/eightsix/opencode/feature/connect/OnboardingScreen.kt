@@ -34,7 +34,6 @@ fun OnboardingScreen(
                 style = MaterialTheme.typography.displaySmallEmphasized,
                 textAlign = TextAlign.Center,
             )
-            Text(stringResource(R.string.onboarding_body), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
             Text(stringResource(R.string.onboarding_steps), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
             Button(onClick = onStart) { Text(stringResource(R.string.onboarding_start)) }
         }

@@ -22,6 +22,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -209,7 +210,7 @@ fun SessionScreen(
                 }
 
                 state.messages.isEmpty() -> {
-                    Text(stringResource(R.string.session_empty), Modifier.align(Alignment.Center))
+                    Unit
                 }
 
                 else -> {
@@ -246,7 +247,7 @@ private fun Transcript(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(items, key = { it.id }) { MessageItem(it, onRevert) }
-        if (state.loadingOlder) item { Text(stringResource(R.string.session_older), style = MaterialTheme.typography.labelMedium) }
+        if (state.loadingOlder) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
     }
 }
 

@@ -128,7 +128,6 @@ fun SettingsScreen(
             val shareTitle = stringResource(R.string.settings_share_logs)
             ListItem(
                 headlineContent = { Text(shareTitle) },
-                supportingContent = { Text(stringResource(R.string.settings_share_logs_hint)) },
                 modifier =
                     Modifier.clickable {
                         val send =

@@ -1,10 +1,19 @@
 package dev.eightsix.opencode.ui
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -17,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
@@ -57,6 +67,7 @@ fun OpenCodeApp(
     pairLink: String?,
     onConsumePairLink: () -> Unit,
     modifier: Modifier = Modifier,
+    reduceMotion: Boolean = false,
 ) {
     val backStack = if (showOnboarding) rememberNavBackStack(OnboardingRoute) else rememberNavBackStack(ServerListRoute)
     val currentConsume by rememberUpdatedState(onConsumeDeepLink)
@@ -146,8 +157,31 @@ fun OpenCodeApp(
                     SettingsScreen(versionName, onBack = { backStack.removeLastOrNull() })
                 }
             },
-        modifier = modifier,
+        transitionSpec = { pushTransition(reduceMotion) },
+        popTransitionSpec = { popTransition(reduceMotion) },
+        predictivePopTransitionSpec = { popTransition(reduceMotion) },
+        modifier = modifier.background(MaterialTheme.colorScheme.background),
     )
+}
+
+private const val TRANSITION_MS = 250
+private const val SLIDE_FRACTION = 0.3f
+
+/** One short slide plus fade for every push; plain fade when motion is reduced. */
+private fun pushTransition(reduceMotion: Boolean): ContentTransform {
+    val spec = tween<Float>(TRANSITION_MS)
+    if (reduceMotion) return fadeIn(spec) togetherWith fadeOut(spec)
+    val slide = tween<IntOffset>(TRANSITION_MS)
+    return (slideInHorizontally(slide) { (it * SLIDE_FRACTION).toInt() } + fadeIn(spec)) togetherWith
+        (slideOutHorizontally(slide) { -(it * SLIDE_FRACTION).toInt() } + fadeOut(spec))
+}
+
+private fun popTransition(reduceMotion: Boolean): ContentTransform {
+    val spec = tween<Float>(TRANSITION_MS)
+    if (reduceMotion) return fadeIn(spec) togetherWith fadeOut(spec)
+    val slide = tween<IntOffset>(TRANSITION_MS)
+    return (slideInHorizontally(slide) { -(it * SLIDE_FRACTION).toInt() } + fadeIn(spec)) togetherWith
+        (slideOutHorizontally(slide) { (it * SLIDE_FRACTION).toInt() } + fadeOut(spec))
 }
 
 /** A session to open straight away, from a notification tap. */

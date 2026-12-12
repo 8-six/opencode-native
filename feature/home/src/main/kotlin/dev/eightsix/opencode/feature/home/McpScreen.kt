@@ -159,14 +159,7 @@ private fun McpServerItem(
         supportingContent = {
             Column {
                 Text(stringResource(statusLabel))
-                val toolCount = status.tools
-                Text(
-                    if (toolCount == null) {
-                        stringResource(R.string.mcp_tool_count_unavailable)
-                    } else {
-                        pluralStringResource(R.plurals.mcp_tool_count, toolCount, toolCount)
-                    },
-                )
+                status.tools?.let { Text(pluralStringResource(R.plurals.mcp_tool_count, it, it)) }
             }
         },
         trailingContent = {

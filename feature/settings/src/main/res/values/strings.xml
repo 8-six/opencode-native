@@ -40,5 +40,4 @@
     <string name="update_install">Install</string>
     <string name="update_later">Later</string>
     <string name="settings_share_logs">Share logs</string>
-    <string name="settings_share_logs_hint">Sends the latest 500 log lines to an app you choose</string>
 </resources>

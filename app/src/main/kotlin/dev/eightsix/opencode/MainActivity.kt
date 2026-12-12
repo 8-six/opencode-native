@@ -2,15 +2,22 @@ package dev.eightsix.opencode
 
 import android.Manifest
 import android.content.Intent
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
@@ -23,6 +30,7 @@ import dev.eightsix.opencode.core.datastore.AppPrefsStore
 import dev.eightsix.opencode.core.designsystem.theme.OpenCodeTheme
 import dev.eightsix.opencode.core.model.AppPrefs
 import dev.eightsix.opencode.core.model.BackgroundSync
+import dev.eightsix.opencode.core.model.MotionPreference
 import dev.eightsix.opencode.feature.settings.UpdatePrompt
 import dev.eightsix.opencode.ui.DeepLink
 import dev.eightsix.opencode.ui.OpenCodeApp
@@ -57,17 +65,22 @@ class MainActivity : ComponentActivity() {
             val loaded by prefsStore.prefs.collectAsState(initial = null)
             val prefs = loaded ?: AppPrefs()
             OpenCodeTheme(prefs) {
-                if (loaded != null) {
-                    OpenCodeApp(
-                        versionName = version,
-                        showOnboarding = !prefs.onboardingDone,
-                        onFinishOnboarding = { lifecycleScope.launch { prefsStore.update { it.copy(onboardingDone = true) } } },
-                        deepLink = deepLink.value,
-                        onConsumeDeepLink = { deepLink.value = null },
-                        pairLink = pairLink.value,
-                        onConsumePairLink = { pairLink.value = null },
-                    )
-                    UpdatePrompt(autoCheck = prefs.autoUpdateCheck)
+                val background = MaterialTheme.colorScheme.background
+                SideEffect { window.setBackgroundDrawable(ColorDrawable(background.toArgb())) }
+                Surface(Modifier.fillMaxSize(), color = background) {
+                    if (loaded != null) {
+                        OpenCodeApp(
+                            versionName = version,
+                            showOnboarding = !prefs.onboardingDone,
+                            onFinishOnboarding = { lifecycleScope.launch { prefsStore.update { it.copy(onboardingDone = true) } } },
+                            deepLink = deepLink.value,
+                            onConsumeDeepLink = { deepLink.value = null },
+                            pairLink = pairLink.value,
+                            onConsumePairLink = { pairLink.value = null },
+                            reduceMotion = prefs.motion == MotionPreference.Reduced,
+                        )
+                        UpdatePrompt(autoCheck = prefs.autoUpdateCheck)
+                    }
                 }
             }
         }

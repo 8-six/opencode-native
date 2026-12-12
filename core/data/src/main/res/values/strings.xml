@@ -8,5 +8,5 @@
     <string name="notify_finished_title">%1$s finished</string>
     <string name="notify_finished_text">%2$s is idle.</string>
     <string name="notify_sync_title">Keeping sessions in sync</string>
-    <string name="notify_sync_text">Watching your servers for permission requests and finished runs.</string>
+    <string name="notify_sync_text">Watching your servers</string>
 </resources>

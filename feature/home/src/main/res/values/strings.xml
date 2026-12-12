@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_empty_title">No sessions yet</string>
-    <string name="home_empty_body">Start a session in one of your projects.</string>
     <string name="home_new_session">New session</string>
     <string name="home_choose_project">Choose a project</string>
     <string name="home_no_projects">This server has no projects yet. Open one on your computer first.</string>
@@ -24,7 +23,6 @@
     <string name="mcp_status_needs_auth">Needs sign-in</string>
     <string name="mcp_status_unknown">Unknown status</string>
     <string name="mcp_connection_switch">%1$s connection</string>
-    <string name="mcp_tool_count_unavailable">Tool count unavailable</string>
     <plurals name="mcp_tool_count">
         <item quantity="one">%1$d tool</item>
         <item quantity="other">%1$d tools</item>

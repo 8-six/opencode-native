@@ -5,7 +5,6 @@
     <string name="session_send">Send</string>
     <string name="session_stop">Stop</string>
     <string name="session_loading">Loading…</string>
-    <string name="session_empty">Ask the agent to get started.</string>
     <string name="session_thinking">Thinking</string>
     <string name="session_tool_running">Running</string>
     <string name="session_tool_failed">Failed</string>
@@ -22,7 +21,6 @@
     <string name="session_agent_switched">Agent: %1$s</string>
     <string name="session_expand">Show details</string>
     <string name="session_collapse">Hide details</string>
-    <string name="session_older">Loading earlier messages…</string>
     <string name="form_submit">Submit</string>
     <string name="form_dismiss">Dismiss</string>
     <string name="form_invalid">Check this answer.</string>
@@ -39,7 +37,7 @@
     <string name="session_rename_save">Save</string>
     <string name="session_changes">Changes</string>
     <string name="session_fork">Fork session</string>
-    <string name="changes_title">Changes in this session</string>
+    <string name="changes_title">Changes</string>
     <string name="changes_empty">No file changes.</string>
     <string name="session_files">Files</string>
     <string name="files_root">Project files</string>
@@ -50,12 +48,12 @@
     <string name="session_attach">Attach image</string>
     <string name="session_attachment">Attachment</string>
     <string name="session_terminal">Terminal</string>
-    <string name="terminal_title">Terminal and shells</string>
+    <string name="terminal_title">Terminal</string>
     <string name="terminal_tab">Terminals</string>
     <string name="shells_tab">Shells</string>
     <string name="terminal_new">New terminal</string>
     <string name="terminal_close">Close terminal</string>
-    <string name="terminal_empty">No terminals yet. Tap + to open one.</string>
+    <string name="terminal_empty">No terminals</string>
     <string name="terminal_connecting">Connecting…</string>
     <string name="terminal_send">Send</string>
     <string name="shells_empty">No running shells.</string>
