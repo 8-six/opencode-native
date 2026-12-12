@@ -27,6 +27,7 @@ class AndroidFeatureConventionPlugin : Plugin<Project> {
                 add("implementation", libs.lib("androidx-navigation3-runtime"))
                 add("implementation", libs.lib("kotlinx-collections-immutable"))
                 add("implementation", libs.lib("coil-compose"))
+                add("testImplementation", libs.lib("junit"))
                 add("testImplementation", libs.lib("robolectric"))
                 add("testImplementation", libs.lib("compose-ui-test-junit4"))
                 add("debugImplementation", libs.lib("compose-ui-test-manifest"))
