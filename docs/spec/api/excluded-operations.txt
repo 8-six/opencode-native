@@ -1,0 +1,9 @@
+experimental.browser.tunnel
+experimental.mcp.client
+experimental.mcp.client.token
+experimental.machine.link
+experimental.persistentPty.handoff
+experimental.persistentPty.shutdown
+experimental.generate.textLegacy
+experimental.integration.wellknown.add
+plugin.gui

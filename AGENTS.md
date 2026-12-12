@@ -5,7 +5,7 @@ Material 3 Expressive. `CLAUDE.md` is a symlink to this file; edit this one.
 
 ## Read first
 
-- **Product spec:** [`docs/spec/`](docs/spec/README.md) is the source of truth for every screen,
+- **Product spec:** [`docs/spec/`](docs/spec/README.md) is the source of truth (API reference generated from `docs/spec/api/openapi.json` by `scripts/gen_api_docs.py`) for every screen,
   component, motion, API call and test. Build what it says; when the spec is ambiguous, ask
   and update the spec in the same PR.
 - **Skills:** `.agents/skills/` (Material 3 for Android: theming, color, typography, shape,

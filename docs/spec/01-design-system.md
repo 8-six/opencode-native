@@ -1,0 +1,217 @@
+# 01 — Design system (M3 Expressive)
+
+Module: `:core:designsystem`, package `dev.eightsix.opencode.core.designsystem`.
+Skills to load: `m3-theming`, `m3-color`, `m3-typography`, `m3-shape`, `m3-motion`,
+`m3-elevation`, `m3-icons`, `m3-components`, `m3-interaction`.
+
+## 1. Theme root
+
+```kotlin
+@Composable
+fun OpenCodeTheme(
+    themeMode: ThemeMode = ThemeMode.System,          // System | Light | Dark
+    colorSource: ColorSource = ColorSource.Dynamic,   // Dynamic | Brand | Seed(argb)
+    contrast: ContrastLevel = ContrastLevel.Standard, // Standard | Medium | High
+    pureBlack: Boolean = false,                       // AMOLED: dark surfaces → #000
+    motion: MotionPreference = MotionPreference.Expressive, // Expressive | Standard | Reduced
+    content: @Composable () -> Unit,
+)
+```
+
+- Uses `MaterialExpressiveTheme(colorScheme, motionScheme, shapes = OcShapes, typography = OcTypography)`.
+- Provides `LocalOcSpacing`, `LocalOcMotion` (wrapper incl. reduced-motion flag), `LocalOcCodeColors`
+  (syntax + diff palette), `LocalOcHaptics`.
+- Preferences come from `AppearanceRepository` (DataStore), see 08 §2. `MainActivity` collects
+  them before `setContent` returns its first frame (splash keeps until loaded, max 300 ms).
+- Edge-to-edge always on (`enableEdgeToEdge()`), system bar icon contrast follows `isDark`.
+
+## 2. Color (`m3-color`)
+
+- **Dynamic** (default, API 31+): `dynamicLight/DarkColorScheme(context)`. Below 31 falls back to Brand.
+- **Brand**: generated with Material Theme Builder from seed **`#4F46E5`** (indigo), scheme
+  variant **TonalSpot**, stored as `OcBrandLight/Dark/…MediumContrast/…HighContrast` in
+  `theme/BrandColors.kt` (all 49 roles, generated file; do not hand-edit).
+- **Seed(argb)**: user picks one of 8 swatches (08 §2) → `rememberDynamicColorScheme(seed, isDark, style = PaletteStyle.Expressive)` via `com.materialkolor:material-kolor` (add to catalog).
+- **Contrast**: on API 34+ read `UiModeManager.contrast`; user override wins.
+- **Pure black**: copy scheme with `surface`, `background`, `surfaceContainerLowest..Highest`
+  darkened: lowest = #000000, low = #0A0A0A, container = #121212, high = #1A1A1A, highest = #222222.
+- **Semantic extras** (`OcExtendedColors`, harmonized to primary with `MaterialColors.harmonize`):
+  `success` (#2E7D32 base), `onSuccess`, `successContainer`, `onSuccessContainer`;
+  `warning` (#B26A00), …; `diffAdded` (container green), `diffRemoved` (container red),
+  `diffAddedEmphasis`, `diffRemovedEmphasis`, `diffGutter`; `agentColor(Agent.Color)` maps the
+  server's agent color names to harmonized tones.
+- **Role usage rules** (enforced in review):
+  - Screen background: `surface`; grouped lists: `surfaceContainerLow` cards on `surface`.
+  - User message bubble: `primaryContainer`/`onPrimaryContainer`. Assistant text: no container.
+  - Tool rows: `surfaceContainer`; failed tool: `errorContainer` 12% overlay + `error` icon.
+  - Permission request dock: `tertiaryContainer`; form/question dock: `secondaryContainer`.
+  - Working indicator: `primary`. Destructive: `error`. Never use raw `Color(...)` in features.
+
+## 3. Typography (`m3-typography`)
+
+- Brand/UI family: **Google Sans Flex** (downloadable via `ui-text-google-fonts`, fallback
+  Roboto Flex → Roboto). Code family: **JetBrains Mono** (bundled `res/font/jetbrains_mono_*.ttf`,
+  OFL licence in `assets/licenses/`).
+- `OcTypography` = M3 baseline scale with brand family + all 15 emphasized styles.
+- Usage map:
+
+| Use | Style |
+| --- | --- |
+| Large top app bar title (Home, Settings) | `displaySmallEmphasized` collapsed→ `titleLargeEmphasized` (handled by `LargeFlexibleTopAppBar`) |
+| Session title (top bar) | `titleMediumEmphasized`, 1 line, ellipsis end |
+| Section headers in lists | `labelLargeEmphasized`, `primary` |
+| Assistant markdown body | `bodyLarge` (line height 24sp) |
+| User bubble text | `bodyLarge` |
+| Tool row title | `labelLarge` ; tool row subtitle `bodySmall` `onSurfaceVariant` |
+| Code blocks, diffs, terminal | `OcCode.body` = JetBrains Mono 13sp/20sp; small = 12sp/18sp |
+| Numbers (tokens, cost, counts) | any style + `fontFeatureSettings = "tnum"` |
+| Empty state title | `headlineSmallEmphasized`; body `bodyMedium` |
+| Hero (onboarding) | `displayMediumEmphasized` |
+
+- Markdown headings: h1 `titleLargeEmphasized`, h2 `titleMediumEmphasized`, h3 `titleSmallEmphasized`, h4–h6 `labelLargeEmphasized`.
+- Respect font scale up to 200%: no fixed heights on text containers; use `heightIn(min=)`.
+
+## 4. Shape (`m3-shape`)
+
+`OcShapes = Shapes(extraSmall=4, small=8, medium=12, large=16, extraLarge=28)` dp, plus
+`largeIncreased=20`, `extraLargeIncreased=32`, `extraExtraLarge=48` (Expressive scale).
+
+| Element | Shape |
+| --- | --- |
+| User bubble | 24dp all corners except bottom-end 6dp (sender tail side) |
+| Tool row / card | `large` (16dp); grouped consecutive tool rows: segmented list (outer 16, inner 4) |
+| Code block | `medium` (12dp) |
+| Composer surface | `extraLargeIncreased` (32dp) top corners when docked; 28dp all corners when floating (expanded windows) |
+| Bottom sheets | `extraLarge` top corners |
+| Request docks | `extraLarge` |
+| Avatar: project icon | `MaterialShapes.Cookie9Sided` (fallback letter tile) |
+| Avatar: agent | `MaterialShapes.Clover4Leaf` tinted `agentColor` |
+| Working indicator | `LoadingIndicator` (shape-morphing polygons: default sequence) |
+| Send button | `MaterialShapes.Cookie4Sided` ↔ `Circle` morph on press (see §5.4) |
+| Goal badge | `MaterialShapes.Sunny`; reached → morph to `VerySunny` + confetti-free scale 1→1.15→1 |
+| Selected nav item indicator | component default (pill) |
+
+## 5. Motion (`m3-motion`)
+
+### 5.1 Scheme
+`MotionScheme.expressive()` by default. Settings › Appearance › Motion: *Expressive* | *Standard*
+(`MotionScheme.standard()`) | *Reduced*. Reduced also auto-activates when
+`Settings.Global.ANIMATOR_DURATION_SCALE == 0f` (observe via `ContentObserver`).
+`LocalOcMotion.current.reduced == true` ⇒ replace slides/scales/morphs with fades using
+`fastEffectsSpec()`, drop shape morphs, stop decorative loops (working orb shows static shape).
+
+### 5.2 Tokens (copy from skill; do not invent springs)
+| Token | Expressive (damping/stiffness) | Use in app |
+| --- | --- | --- |
+| fastSpatial | 0.6 / 800 | button press scale, send morph, chip select, toggle thumbs |
+| defaultSpatial | 0.8 / 380 | sheets, docks expand/collapse, composer height, panels |
+| slowSpatial | 0.8 / 200 | container transforms (session row → session), hero onboarding |
+| fastEffects | 1.0 / 3800 | ripples/state layers, icon swaps |
+| defaultEffects | 1.0 / 1600 | color changes (status), fades of rows |
+| slowEffects | 1.0 / 800 | screen-level fades, skeleton → content |
+
+Screen transitions use **easing/duration** (not springs): forward/back = platform default via
+Nav3 `NavDisplay` transitionSpec = `slideInHorizontally(initialOffsetX = { it / 10 }) +
+fadeIn(tween(300, easing = EmphasizedDecelerate))` / pop mirrors; top-level = fade-through
+(`fadeIn(tween(210, 90)) togetherWith fadeOut(tween(90))`).
+
+### 5.3 Named motions (implement in `motion/OcMotions.kt`; each has a `@Preview` playground in the debug "Motion lab", 08 §22)
+| ID | Trigger | Spec |
+| --- | --- | --- |
+| M1 SessionOpen | tap session row | `SharedTransitionLayout` container transform: row card → session screen background (`sharedBounds`, `slowSpatial`, `resizeMode = RemeasureToBounds`), title text `sharedElement`. Back (incl. predictive) reverses. |
+| M2 Send | send tapped | Send button: scale 1→0.85→1 (`fastSpatial`) + Cookie4Sided→Circle morph; composer text collapses to height of 1 line (`defaultSpatial`); new user bubble enters with `slideInVertically { it/3 } + fadeIn` (`defaultSpatial`/`defaultEffects`), anchored bottom; list stays pinned to bottom. Haptic `CONFIRM`. |
+| M3 Streaming text | text.delta | Append text; new characters fade in per **word chunk** over 120 ms (`defaultEffects`), no layout jump: the row grows with `animateContentSize(defaultSpatial)` throttled to 1 layout per frame. Reduced: no fade. |
+| M4 Working | execution.started → ended | Header shows `LoadingIndicator` (contained, 24dp) morphing; composer send button turns into Stop button (icon cross-fade `fastEffects`, container color `errorContainer` via `defaultEffects`). On end: indicator shrinks out (`scaleOut + fadeOut`, `fastSpatial`). |
+| M5 Request arrives | permission.asked / form.created | Dock slides up from composer top edge (`slideInVertically { it }`, `defaultSpatial`) with tertiary container; composer dims to 38% alpha and is not focusable; haptic `GESTURE_START` (API 30+) / `LONG_PRESS` fallback. |
+| M6 Request answered | reply sent | Dock content cross-fades to "Allowed once"/"Rejected" chip for 600 ms then collapses (`defaultSpatial`), composer un-dims. |
+| M7 Tool row expand | tap tool row | `AnimatedContent` with `SizeTransform(clip=false)` (`defaultSpatial`), chevron rotates 0→180 (`fastSpatial`). |
+| M8 New messages pill | scrolled up + new content | Pill enters from bottom above composer (`slideInVertically + fadeIn`, `fastSpatial`), shows count with `AnimatedContent` rolling digits (slide up). |
+| M9 Panel open | panel trigger | Compact: `ModalBottomSheet` default motion. Medium/Expanded: supporting pane via `ThreePaneScaffold` default pane motion (`defaultSpatial`). |
+| M10 FAB menu | Home FAB | `FloatingActionButtonMenu` default expressive motion; FAB icon `+` rotates 45° to `×`. |
+| M11 Pull to refresh | lists | `PullToRefreshBox` with `LoadingIndicator` (expressive indicator). |
+| M12 Goal reached | goal.status → complete | Sunny→VerySunny morph + rotation 0→30° (`slowSpatial`), success container tint (`defaultEffects`), haptic `CONFIRM`. |
+| M13 Connection state | connection changes | Top status chip morphs width (`animateContentSize(fastSpatial)`) and color (`defaultEffects`); offline banner slides from top. |
+| M14 List item enter/exit | lists | `Modifier.animateItem(fadeInSpec = defaultEffects, placementSpec = defaultSpatial, fadeOutSpec = fastEffects)` on all LazyColumn items with stable keys. |
+| M15 Skeleton | initial load | Shimmer-free skeleton: `surfaceContainerHigh` blocks with alpha pulse 0.6↔1.0 (`slowEffects`, infinite), replaced via `Crossfade(slowEffects)`. Reduced: static. |
+
+### 5.4 Press feedback
+All custom clickables use `Modifier.ocPressScale()` = scale to 0.96 while pressed (`fastSpatial`),
+plus default ripple. Buttons/FABs use component built-in shape morph (Expressive buttons morph
+corners on press — keep defaults).
+
+### 5.5 Predictive back
+Every back-dismissable surface supports it: Nav3 scenes (built-in), `ModalBottomSheet`
+(built-in), search view (built-in), docks/panels (custom `PredictiveBackHandler`: scale
+1→0.9 and translate toward the edge by progress × 24dp, commit collapses).
+
+## 6. Elevation (`m3-elevation`)
+Tonal surfaces only; shadows only on FAB, floating toolbar, floating composer (expanded), menus
+(component defaults). Scrims: component defaults. Top app bars use `scrolledContainerColor`
+(`surfaceContainer`) on scroll.
+
+## 7. Icons (`m3-icons`)
+Material Symbols **Rounded**, weight 400, grade 0, optical size 24, unfilled; filled variant for
+selected nav items. Stored as vector drawables `ic_<name>_24.xml` / `ic_<name>_fill_24.xml` in
+`:core:designsystem/res/drawable`, generated by `scripts/fetch-symbols.py` from
+`scripts/symbols.txt` (one name per line). Exposed via `object OcIcons { val Add = R.drawable.ic_add_24 … }`.
+Initial set (symbols.txt): add, arrow_back, arrow_upward, stop, close, check, done_all, more_vert,
+search, settings, folder, folder_open, description, code, terminal, difference, history, undo,
+redo, fork_right, call_split, account_tree, commit, merge, sync, cloud, cloud_off, wifi_off, lan,
+qr_code_scanner, link, content_copy, share, download, upload, attach_file, image, mic, mic_off,
+graphic_eq, smart_toy, psychology, build, extension, hub, key, lock, lock_open, visibility,
+visibility_off, edit, delete, archive, unarchive, inventory_2, push_pin, keep, notifications,
+notifications_off, schedule, bolt, auto_awesome, flag, target, pause, play_arrow, replay,
+open_in_new, expand_more, expand_less, chevron_right, filter_list, sort, tune, info, warning,
+error, help, language, dns, memory, computer, devices, palette, dark_mode, light_mode, contrast,
+format_size, translate, speed, data_usage, payments, receipt_long, bug_report, science, apps,
+widgets, home, chat, forum, send, keyboard, keyboard_hide, wrap_text, find_in_page, travel_explore,
+public, policy, shield, vpn_key, password, badge, person, group, terminal, task_alt, cancel,
+pending, hourglass_top, timer, event_repeat, alarm, compress, summarize, account_circle.
+
+Agent/tool icon mapping (in `ToolIcons.kt`): `bash`/shell → terminal; `read` → description;
+`write`/`edit`/`patch` → edit; `glob`/`grep`/`list` → find_in_page; `webfetch` → public;
+`websearch` → travel_explore; `task`/subagent → smart_toy; `todowrite`/`todoread` → task_alt;
+`skill` → auto_awesome; MCP tool (`<server>_<tool>`) → hub; unknown → build.
+
+## 8. Spacing, layout tokens, haptics
+- `OcSpacing`: xxs 2, xs 4, s 8, m 12, l 16, xl 24, xxl 32, xxxl 48 (dp).
+- Screen horizontal margin: compact 16, medium 24, expanded 24 (pane padding 24, pane gap 24).
+- Transcript max line length: content width capped at 720dp, centered on wide panes.
+- List row min height 56dp (one line), 72dp (two lines), 88dp (three lines).
+- Haptics via `OcHaptics` (wraps `View.performHapticFeedback` constants): `confirm` (CONFIRM),
+  `reject` (REJECT), `tick` (CLOCK_TICK on scrubbing), `toggle` (TOGGLE_ON/OFF), `gestureStart`,
+  `longPress`. Rules: answer user presses only; no haptic on navigation; one per action.
+
+## 9. `Oc*` component catalog
+Each lives in `components/`, has a `@Preview` (light, dark, font 2.0, RTL) and a screenshot test
+(11 §2.4). Built on M3 components; never re-implement M3 primitives.
+
+| Component | Built on | Spec |
+| --- | --- | --- |
+| `OcTopBar` | `TopAppBar` / `MediumFlexibleTopAppBar` / `LargeFlexibleTopAppBar` | params: title, subtitle?, navigation (Back/Menu/None), actions (max 2 icons + overflow), scrollBehavior. Subtitle uses `titleSmall`/`onSurfaceVariant`. |
+| `OcListItem` | `ListItem` / segmented `ListItem` in `Card` groups | leading (icon/avatar/checkbox), headline, supporting, trailing (text/switch/chevron); `segment: Single/First/Middle/Last` → shape (16 outer/4 inner) |
+| `OcSectionHeader` | `Text` | labelLargeEmphasized, primary, 16dp start, 8dp bottom, semantics heading |
+| `OcEmptyState` | Column | 96dp `MaterialShapes.Cookie9Sided` container (primaryContainer) with 40dp icon, title, body, optional primary `Button` + text button |
+| `OcErrorState` | Column | same layout with `errorContainer` shape `SoftBurst`; actions Retry + Details (opens `OcErrorDetailsSheet`) |
+| `OcSkeleton` | Box | §5.3 M15; variants: ListRow, Message, Paragraph(lines) |
+| `OcStatusChip` | `AssistChip`-like `Surface` | states: Connected (success), Connecting (LoadingIndicator 16dp), Offline (error), Reconnecting; M13 |
+| `OcAvatar` | Box + shape | kinds: Project(icon url/letter), Agent(color), Provider(icon), Model(provider icon); sizes 24/32/40/56 |
+| `OcCodeBlock` | `SelectionContainer` + horizontal scroll | language label, copy `IconButton`, wrap toggle, syntax highlight (10 §8), line numbers optional, max collapsed height 320dp with "Show all" |
+| `OcDiffView` | LazyColumn | unified diff; gutter old/new numbers; hunks collapsible; word-level highlights; wrap toggle (08 Review setting); split view on width ≥ 840dp |
+| `OcMarkdown` | custom renderer (10 §8) | CommonMark + GFM tables, task lists, strikethrough, autolinks; code → OcCodeBlock; links open via `UriHandler` with confirm for non-https; images via Coil; math (KaTeX-subset via `jlatexmath`), mermaid shown as code with "Render" action (WebView, offline bundle) |
+| `OcToolRow` | `Surface` + `AnimatedContent` | 06 §3.5 |
+| `OcRequestDock` | `Surface` | 06 §5 |
+| `OcComposer` | custom | 06 §4 |
+| `OcModelChip` / `OcAgentChip` | `FilterChip`/`InputChip`-like `Button` (tonal, small) | 06 §4.4 |
+| `OcSearchBar` | `SearchBar` + `ExpandedFullScreenSearchBar` (compact) / `ExpandedDockedSearchBar` (medium+) | contained style, history suggestions |
+| `OcConfirmDialog` | `AlertDialog` | icon, title, body, confirm (destructive → `error` colors), dismiss |
+| `OcSheet` | `ModalBottomSheet` | drag handle, title row, `skipPartiallyExpanded` param, predictive back |
+| `OcSnackbars` | `SnackbarHost` | single global host in app scaffold; `OcSnackbarController.show(message, action?, duration)`; Undo pattern |
+| `OcSplitButton` | `SplitButtonLayout` | used for Send (send / queue / steer) 06 §4.8 |
+| `OcButtonGroup` | `ButtonGroup` (connected) | single-select toggles (diff mode, files view mode) |
+| `OcFloatingToolbar` | `HorizontalFloatingToolbar` | session actions on compact when composer collapsed (06 §2.4) |
+| `OcProgress` | `LinearWavyProgressIndicator` / `CircularWavyProgressIndicator` | known progress (uploads, context usage ring) |
+| `OcLoading` | `LoadingIndicator` / `ContainedLoadingIndicator` | < 5s indeterminate waits |
+| `OcKeyValueRow` | Row | label (bodyMedium, onSurfaceVariant) / value (bodyMedium tnum, end), copy on long-press |
+| `OcTokenRing` | `CircularWavyProgressIndicator` | context usage % with center label |
+| `OcTerminalView` | custom Canvas | 07 §5 |
