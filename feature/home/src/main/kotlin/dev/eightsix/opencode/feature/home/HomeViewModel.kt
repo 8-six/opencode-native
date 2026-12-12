@@ -26,6 +26,7 @@ data class SessionRow(
     val session: SessionInfo,
     val busy: Boolean,
     val needsInput: Boolean,
+    val pinned: Boolean = false,
 )
 
 data class HomeState(
@@ -41,6 +42,7 @@ class HomeViewModel
     constructor(
         @Assisted private val serverId: String,
         private val manager: ConnectionManager,
+        private val servers: dev.eightsix.opencode.core.data.connection.ServerRepository,
     ) : ViewModel() {
         @AssistedFactory
         interface Factory {
@@ -63,29 +65,38 @@ class HomeViewModel
                     if (conn == null) {
                         flowOf(HomeState())
                     } else {
-                        combine(conn.state, conn.live.sessions, conn.live.statuses, conn.live.permissions, conn.live.projects) {
-                            state,
-                            sessions,
-                            statuses,
-                            permissions,
-                            projects,
-                            ->
-                            val waiting = permissions.map { it.sessionID }.toSet()
-                            HomeState(
-                                connection = state,
-                                rows =
-                                    sessions.values
-                                        .filter { it.parentID == null && !it.isArchived }
-                                        .sortedByDescending { it.time.updated }
-                                        .map { SessionRow(it, statuses[it.id]?.isBusy == true, it.id in waiting) },
-                                projects = projects,
-                                serverName = conn.profile.name,
-                            )
+                        combine(base(conn), servers.pinnedSessions(serverId)) { home, pins ->
+                            home.copy(rows = home.rows.map { it.copy(pinned = it.session.id in pins) }.sortedByDescending { it.pinned })
                         }
                     }
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
 
+        private fun base(conn: ServerConnection): kotlinx.coroutines.flow.Flow<HomeState> =
+            combine(conn.state, conn.live.sessions, conn.live.statuses, conn.live.permissions, conn.live.projects) {
+                state,
+                sessions,
+                statuses,
+                permissions,
+                projects,
+                ->
+                val waiting = permissions.map { it.sessionID }.toSet()
+                HomeState(
+                    connection = state,
+                    rows =
+                        sessions.values
+                            .filter { it.parentID == null && !it.isArchived }
+                            .sortedByDescending { it.time.updated }
+                            .map { SessionRow(it, statuses[it.id]?.isBusy == true, it.id in waiting) },
+                    projects = projects,
+                    serverName = conn.profile.name,
+                )
+            }
+
         fun retry() = connection.value?.retryNow()
+
+        fun togglePin(sessionId: String) {
+            viewModelScope.launch { servers.togglePin(serverId, sessionId) }
+        }
 
         fun createSession(
             directory: String,

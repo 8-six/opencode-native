@@ -115,11 +115,24 @@ class SessionController(
     ): OcResult<Unit> =
         ocResult {
             val busy = _state.value.isBusy
-            connection.api.sessionPrompt(
-                sessionId,
-                PromptBody(text = text, delivery = if (busy) delivery else null),
-            )
+            val slash = SlashCommands.parse(text)
+            if (slash != null && commands().any { it.name == slash.first }) {
+                connection.api.sessionCommand(sessionId, slash.first, slash.second, if (busy) delivery else null)
+            } else {
+                connection.api.sessionPrompt(sessionId, PromptBody(text = text, delivery = if (busy) delivery else null))
+            }
             Unit
+        }
+
+    private var commandCache: List<dev.eightsix.opencode.core.model.CommandInfo>? = null
+
+    suspend fun commands(): List<dev.eightsix.opencode.core.model.CommandInfo> =
+        commandCache ?: connection.api.commandList(directory).also { commandCache = it }
+
+    suspend fun rename(title: String): OcResult<Unit> =
+        ocResult {
+            connection.api.sessionUpdate(sessionId, title = title.trim())
+            _state.update { s -> s.copy(session = s.session?.copy(title = title.trim())) }
         }
 
     suspend fun interrupt(): OcResult<Unit> =

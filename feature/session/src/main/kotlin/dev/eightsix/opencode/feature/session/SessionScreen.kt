@@ -1,5 +1,6 @@
 package dev.eightsix.opencode.feature.session
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -45,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import dev.eightsix.opencode.core.data.session.SlashCommands
 import dev.eightsix.opencode.core.data.session.TranscriptState
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.model.PermissionRequest
@@ -64,6 +67,8 @@ fun SessionScreen(
     val state by viewModel.state.collectAsState()
     val actionError by viewModel.actionError.collectAsState()
     val picker by viewModel.picker.collectAsState()
+    val commands by viewModel.commands.collectAsState()
+    var renaming by remember { mutableStateOf(false) }
     Scaffold(
         modifier = modifier.imePadding(),
         topBar = {
@@ -89,6 +94,13 @@ fun SessionScreen(
                             onClick = {
                                 menu = false
                                 viewModel.compact()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.session_rename)) },
+                            onClick = {
+                                menu = false
+                                renaming = true
                             },
                         )
                         DropdownMenuItem(
@@ -124,11 +136,23 @@ fun SessionScreen(
                     onSend = viewModel::send,
                     onStop = viewModel::stop,
                     onCancelQueue = viewModel::cancelQueued,
+                    commands = commands,
+                    onTypeSlash = viewModel::loadCommands,
                 )
             }
         },
     ) { padding ->
         picker?.let { PickerSheet(it, viewModel::choose, viewModel::closePicker) }
+        if (renaming) {
+            RenameDialog(
+                state.session?.title.orEmpty(),
+                onConfirm = {
+                    renaming = false
+                    viewModel.rename(it)
+                },
+                onDismiss = { renaming = false },
+            )
+        }
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
                 !state.loaded -> {
@@ -214,9 +238,23 @@ private fun Composer(
     onSend: (String) -> Unit,
     onStop: () -> Unit,
     onCancelQueue: (String) -> Unit,
+    commands: List<dev.eightsix.opencode.core.model.CommandInfo>,
+    onTypeSlash: () -> Unit,
 ) {
     var text by rememberSaveable { mutableStateOf("") }
+    val currentOnTypeSlash by rememberUpdatedState(onTypeSlash)
+    val query = SlashCommands.query(text)
+    LaunchedEffect(query != null) { if (query != null) currentOnTypeSlash() }
     Column {
+        if (query != null) {
+            commands.filter { it.name.startsWith(query, ignoreCase = true) }.take(MAX_SUGGESTIONS).forEach { cmd ->
+                ListItem(
+                    headlineContent = { Text("/" + cmd.name) },
+                    supportingContent = cmd.description?.let { d -> { Text(d, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                    modifier = Modifier.clickable { text = "/" + cmd.name + " " },
+                )
+            }
+        }
         state.inbox.forEach { item ->
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -256,6 +294,7 @@ private fun Composer(
 }
 
 private const val MAX_RESOURCES = 3
+private const val MAX_SUGGESTIONS = 5
 private const val MAX_LINES = 6
 
 @Composable
@@ -269,4 +308,22 @@ private fun ChipRow(
         AssistChip(onClick = onAgents, label = { Text(session.agent ?: stringResource(R.string.session_default_agent)) })
         AssistChip(onClick = onModels, label = { Text(session.model?.id ?: stringResource(R.string.session_default_model), maxLines = 1) })
     }
+}
+
+@Composable
+private fun RenameDialog(
+    initial: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var title by remember { mutableStateOf(initial) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.session_rename)) },
+        text = { OutlinedTextField(title, { title = it }, singleLine = true) },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(title) }, enabled = title.isNotBlank()) { Text(stringResource(R.string.session_rename_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_cancel)) } },
+    )
 }

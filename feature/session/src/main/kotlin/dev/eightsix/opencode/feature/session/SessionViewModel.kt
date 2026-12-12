@@ -140,6 +140,19 @@ class SessionViewModel
             picker.value = null
         }
 
+        fun rename(title: String) {
+            val c = controller.value ?: return
+            viewModelScope.launch { report(c.rename(title)) }
+        }
+
+        val commands = MutableStateFlow<List<dev.eightsix.opencode.core.model.CommandInfo>>(emptyList())
+
+        fun loadCommands() {
+            val c = controller.value ?: return
+            if (commands.value.isNotEmpty()) return
+            viewModelScope.launch { runCatching { c.commands() }.onSuccess { commands.value = it } }
+        }
+
         fun compact() {
             val c = controller.value ?: return
             viewModelScope.launch { report(c.compact()) }

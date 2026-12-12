@@ -13,6 +13,8 @@ import dev.eightsix.opencode.core.model.ServerProfile
 import dev.eightsix.opencode.core.model.ServersState
 import dev.eightsix.opencode.core.network.OpenCodeApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import okhttp3.OkHttpClient
 import java.util.UUID
 import javax.inject.Inject
@@ -96,4 +98,24 @@ class ServerRepository
         }
 
         suspend fun setActive(id: String) = store.setActive(id)
+
+        fun pinnedSessions(serverId: String): Flow<List<String>> =
+            store.state.map { it.prefs[serverId]?.pinnedSessionIds.orEmpty() }.distinctUntilChanged()
+
+        suspend fun togglePin(
+            serverId: String,
+            sessionId: String,
+        ) = store.updatePrefs(serverId) { p ->
+            p
+                .copy(
+                    pinnedSessionIds =
+                        if (sessionId in
+                            p.pinnedSessionIds
+                        ) {
+                            p.pinnedSessionIds - sessionId
+                        } else {
+                            listOf(sessionId) + p.pinnedSessionIds
+                        },
+                )
+        }
     }

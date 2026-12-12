@@ -1,6 +1,8 @@
 package dev.eightsix.opencode.feature.home
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -112,7 +114,7 @@ fun HomeScreen(
                     )
                 }
                 items(rows, key = { it.session.id }) { row ->
-                    SessionListItem(row, onClick = { onOpenSession(row.session.id) })
+                    SessionListItem(row, onClick = { onOpenSession(row.session.id) }, onLongClick = { viewModel.togglePin(row.session.id) })
                 }
             }
         }
@@ -161,10 +163,12 @@ private fun ConnectionLabel(state: ConnectionState) {
     Text(text)
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SessionListItem(
     row: SessionRow,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
     val session = row.session
     ListItem(
@@ -192,7 +196,16 @@ private fun SessionListItem(
             if (row.busy) {
                 CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
             } else {
-                OcIcon(if (row.needsInput) OcIcons.Pending else OcIcons.Chat, null)
+                OcIcon(
+                    if (row.needsInput) {
+                        OcIcons.Pending
+                    } else if (row.pinned) {
+                        OcIcons.PushPin
+                    } else {
+                        OcIcons.Chat
+                    },
+                    null,
+                )
             }
         },
         trailingContent = {
@@ -201,6 +214,6 @@ private fun SessionListItem(
         colors =
             androidx.compose.material3.ListItemDefaults
                 .colors(),
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
     )
 }
