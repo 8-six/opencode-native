@@ -7,3 +7,10 @@ experimental.persistentPty.shutdown
 experimental.generate.textLegacy
 experimental.integration.wellknown.add
 plugin.gui
+experimental.push.device.register
+experimental.push.device.update
+experimental.push.device.session.set
+experimental.push.device.session.remove
+experimental.push.session.set
+experimental.push.session.remove
+experimental.push.settings.set

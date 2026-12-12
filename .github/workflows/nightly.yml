@@ -1,0 +1,96 @@
+# Rolling nightly: at 03:17 UTC, if main moved since the last nightly, run the full check,
+# build the signed `nightly` variant (app id dev.eightsix.opencode.nightly, installs beside
+# stable) and replace the single `nightly` prerelease, retagged to that commit.
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Publish even if main hasn't changed since the last nightly
+        type: boolean
+        default: false
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  changed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      publish: ${{ steps.check.outputs.publish }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          head=$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)
+          last=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/nightly" --jq .object.sha 2>/dev/null || true)
+          if [[ "$FORCE" == "true" || "$head" != "$last" ]]; then echo publish=true >> "$GITHUB_OUTPUT"; fi
+          echo "main=$head last-nightly=${last:-none}"
+
+  nightly:
+    needs: changed
+    if: needs.changed.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Version
+        run: |
+          sha=$(git rev-parse --short=7 HEAD)
+          echo "SHORT_SHA=$sha" >> "$GITHUB_ENV"
+          echo "OC_VERSION_CODE=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+          echo "OC_VERSION_NAME=nightly-$(date -u +%Y%m%d)-$sha" >> "$GITHUB_ENV"
+      - name: Decode keystore
+        run: .github/scripts/decode-keystore.sh
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Check and build
+        run: ./gradlew formatCheck lintDebug testDebugUnitTest :app:assembleNightly
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Collect APK
+        run: |
+          apk="opencode-native-${OC_VERSION_NAME}.apk"
+          cp app/build/outputs/apk/nightly/app-nightly.apk "$apk"
+          sha256sum "$apk" > "$apk.sha256"
+          echo "APK=$apk" >> "$GITHUB_ENV"
+      - name: Publish rolling prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prev=$(git rev-parse -q --verify "refs/tags/nightly" || true)
+          range=${prev:+$prev..HEAD}
+          {
+            echo "Nightly build of \`main\` at ${GITHUB_SHA::7} ($OC_VERSION_NAME, code $OC_VERSION_CODE)."
+            echo
+            echo "Installs beside the stable app as **OpenCode Nightly** (\`dev.eightsix.opencode.nightly\`)."
+            echo
+            echo "### Changes"
+            git log --no-merges --format='- %s (%h)' ${range:--20} | head -100
+          } > notes.md
+          gh release delete nightly --yes --cleanup-tag 2>/dev/null || true
+          gh release create nightly "$APK" "$APK.sha256" \
+            --prerelease --latest=false --target "$(git rev-parse HEAD)" \
+            --title "Nightly · $OC_VERSION_NAME" --notes-file notes.md

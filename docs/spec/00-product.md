@@ -6,7 +6,7 @@ A phone-first, tablet-great, **fully native** opencode client. Everything you ca
 opencode desktop/web app against a server you can do from Android: start and steer coding agent
 sessions, answer permission/questions, review diffs, browse files, run terminals, manage
 providers/models/MCP/plugins/skills, automations and machines — with Material 3 Expressive
-craft, offline-tolerant caching and push notifications when work finishes or needs you.
+craft, offline-tolerant caching and notifications when work finishes or needs you.
 
 Non-goals (v1): running an opencode server on the phone; editing files with a full IDE editor
 (we provide view + quick edit of single files, see 07 §3.6); embedding a web view as app shell;
@@ -109,14 +109,14 @@ disabled).
 | Settings | Automations | experimental.automation.* | 08 §13 | Exp |
 | Settings | Worktrees | worktree.* | 08 §14 | Full |
 | Settings | Machines | experimental.machine.* | 08 §15 | Exp |
-| Settings | Push / notifications | experimental.push.* | 08 §16, 09 §1 | Core |
+| Settings | Notifications (on-device from SSE); server push devices read-only | experimental.push.get | 08 §16, 09 §1 | Core |
 | Settings | Config view & patch, shells | config.get, config.shells, experimental.config.update | 08 §18 | Full |
 | Settings | Usage limits & stats | experimental.usage.limits, experimental.session.stats | 08 §20 | Exp |
 | Settings | Web search providers | websearch.providers, websearch.query | 08 §21 | Full |
 | Settings | Spaces (sync KV) | experimental.space.* | — (used internally for app prefs sync, 10 §9) | Exp |
 | Generate | Image / speech / transcription / video / decisions | experimental.generate.* | 09 §5, 07 §9 | Exp |
 | Voice | Dictation (on-device / server transcription), realtime voice | experimental.generate.transcription, experimental.voice.* | 09 §5 | Full/Exp |
-| System | Push via relay, foreground sync, widget, QS tile, share, shortcuts | — | 09 | Core/Full |
+| System | Foreground sync notifications, widget, QS tile, share, shortcuts | — | 09 | Core/Full |
 | Debug | Heap dump, migration status | debug.heapDump, experimental.migration.v1.status | 08 §22 | Exp (dev only) |
 
 Coverage rule: CI test `ApiCoverageTest` (11 §2.5) parses `docs/spec/api/openapi.json` and fails

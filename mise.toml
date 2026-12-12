@@ -1,0 +1,38 @@
+# Local development toolchain (dev only; CI uses actions/setup-java + android-actions/setup-android).
+#   mise install          # JDK 21, Python (scripts), Android command-line tools
+#   mise trust            # once per clone
+#   mise run sdk          # install the Android SDK packages this project compiles against
+#   mise run check        # same checks as CI
+[tools]
+java = "temurin-21"
+python = "3.13"
+# Android command-line tools (sdkmanager); sets ANDROID_HOME/ANDROID_SDK_ROOT to the install dir.
+android-sdk = "19.0"
+
+[tasks.sdk]
+description = "Install Android SDK packages (platform 37.1, build-tools 37.0.0, platform-tools)"
+run = """
+set -e
+yes | sdkmanager --licenses > /dev/null || true
+sdkmanager "platforms;android-37.1" "build-tools;37.0.0" "platform-tools"
+echo "sdk.dir=$ANDROID_HOME" > local.properties
+"""
+
+[tasks.format]
+description = "Format Kotlin, Gradle KTS, XML, Markdown, YAML, TOML"
+run = "./gradlew format"
+
+[tasks.check]
+description = "formatCheck + assemble + lint + unit tests (what CI runs)"
+run = "scripts/check.sh"
+
+[tasks.install-debug]
+description = "Build and install the debug APK on a connected device"
+run = "./gradlew :app:installDebug"
+
+[tasks.api-docs]
+description = "Refresh openapi.json from opencode.ai and regenerate docs/spec/api"
+run = """
+curl -sSfo docs/spec/api/openapi.json https://opencode.ai/docs/openapi.json
+python3 scripts/gen_api_docs.py
+"""

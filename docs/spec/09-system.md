@@ -4,34 +4,22 @@ Module: `:feature:system` (+ `:feature:voice`). Skills: `m3-content-design` (not
 
 ## 1. Notifications
 
-### 1.1 Transports (flavors)
-- **`play` flavor** (default): push via a **relay** (FCM) + foreground SSE.
-- **`foss` flavor**: no Google services; foreground SSE service only (§2).
-`NotificationTransport` interface in `:core:data`; flavor-specific implementation in `:feature:system/src/<flavor>`.
+### 1.1 Transport (decided: no FCM)
+Distribution is GitHub Releases only and the official relay's FCM project can't serve a
+different app, so there is **no push service**: notifications are produced on-device from the
+server's SSE stream by the foreground sync service (§2). One build flavor, no Google Play services.
+Remote access (away from the LAN) works through **OpenTunnel**: `opencode pair --remote` prints an
+`https://<route>.<tunnel-host>` address inside the pairing payload; the app treats it like any other
+base URL (04 §1, 04 §3.1). No tunnel client runs on the phone.
 
-### 1.2 Relay & registration (play)
-The relay is our own deployment of the open-source notify relay
-(`anomalyco/opencode-mobile/relay`, Cloudflare Worker, MIT) configured with **our** Firebase
-project's FCM credentials. URL in `BuildConfig.RELAY_URL` (Gradle property `opencode.relayUrl`,
-default empty → push disabled with a settings notice). Deploying the relay is an ops task in 12 §Phase 6.
+### 1.2 Server push registration
+Not used. The app never calls `experimental.push.*` device registration. Those endpoints stay
+listed in `api/excluded-operations.txt` except the read-only `experimental.push.get` used in 08 §16.3.
 
-Registration per server (on pairing with "Notify me" on, on FCM token refresh, and every 7 days or when `expiresAt` < 3 days):
-1. Ensure device ECDH P-256 key pair for this server: generated in Android Keystore
-   (`KeyGenParameterSpec(PURPOSE_AGREE_KEY)`, API 31+; API 29–30: software key wrapped with a Keystore AES key). `deviceID` = random UUID per server (persisted).
-2. `POST {RELAY_URL}/v2/register` {token: <FCM token>, environment: "fcm", ref: <deviceID>} → {callbackURL, expiresAt}. 3 s timeout; failure → retry with WorkManager (exponential, network constraint).
-3. `PUT /api/experimental/push/device/{deviceID}` {callbackURL, expiresAt, publicKey: base64(standard, padded) of the 65-byte uncompressed X9.63 point, platform: "android", name: "<device model>", settings: {default: "all"}} → `Push.Registered {publicKey}` (server key) stored in SecretStore.
-4. Derive key: `secret = HKDF-SHA256(ikm = ECDH(devicePriv, serverPub), salt = UTF-8(deviceID), info = UTF-8("OpenCode mobile notifications v2"), L = 32)`.
-Unregister on server removal / notifications off: `DELETE /api/experimental/push/device/{deviceID}`.
-Server without `experimental.push` (404) → fall back to §2 and show settings notice.
-
-### 1.3 Receiving (play)
-`OpenCodeMessagingService : FirebaseMessagingService`. `data.opencode` = JSON `{"v":2,"ref":<deviceID>,"box":<base64>}`.
-- Find server by `ref` (= deviceID). Decrypt: box = nonce(12) ‖ ciphertext ‖ tag(16); AES-256-GCM with `secret`, AAD = UTF-8(`"OpenCode mobile notifications v2:" + deviceID`).
-- Parse the message per [api/push-format.md](api/push-format.md) (`v:1`, `type` permission|form|turn|plugin|clear). Unknown type/v → show `title`/`body`, open session, no actions.
-- No box or decrypt failure → generic "OpenCode · New activity" notification (must always show one for high-priority messages).
-- Ordering rules from push-format.md §Order: keep a `notification_ledger` table (serverId, id, time, clearedAt) for ≥ 1 h; replace only if newer; clears remove only if not newer.
-- Suppress showing if that session is currently visible in the foreground (still update ledger).
-
+### 1.3 Message format reuse
+Notifications built from SSE use the same fields and copy rules as
+[api/push-format.md](api/push-format.md) (types permission | form | turn; ids = request/form/session id; clear rules),
+so a future push transport could slot in behind `NotificationTransport` without UI changes.
 ### 1.4 Notification design
 Channels (created at startup, ids stable):
 | Channel id | Name | Importance | Used for |
@@ -68,7 +56,7 @@ explaining value: "Get notified when opencode needs you or finishes"), never on 
 `specialUse` with property `"Keeps the connection to your opencode server while agents run"` if dataSync time limits apply on API 35+ — implement time-limit handling `onTimeout`).
 - Starts when: setting "Background sync" = While sessions run AND any session on any server is busy and app goes to background; or = Always.
 - Holds one SSE connection per server with running sessions; produces the same local notifications as §1.4 from events
-  (`permission.asked`, `form.created` w/ kind question, `session.execution.succeeded/failed` for top-level sessions, applying the same text rules) when push is unavailable. De-dupe with relay pushes via the ledger (same ids).
+  (`permission.asked`, `form.created` w/ kind question, `session.execution.succeeded/failed` for top-level sessions, applying the same text rules from §1.4). The ledger (10 §7) de-dupes by id/time.
 - Ongoing notification (channel `sync`): "Watching 2 running sessions" + "Stop" action; updates live with step text of the most recent session (Android 16: `Notification.ProgressStyle` "live update" with segments = sessions).
 - Stops 60 s after no session is busy.
 

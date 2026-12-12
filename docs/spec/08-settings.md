@@ -160,14 +160,11 @@ Update → `POST …/{name}/update` {mode: drain|force}; Remove (confirm). File 
 ### 16.1 This device (local)
 Master switch; categories (Android channels, 09 §1.3) each with a link to system channel settings;
 "Notify when": Session finishes (all | only sessions I sent from this phone) · Needs permission/answer · Errors.
-Transport: Push via relay (Play flavor, default when server supports `experimental.push`) | Background connection only.
-Relay URL (advanced; default from `BuildConfig.RELAY_URL`), "Send test notification".
+Background connection: Off | While sessions run (default) | Always (09 §2). "Send test notification" (local).
 ### 16.2 Per session
-Session overflow → "Notifications: All | Only when it needs me | Off" (`PUT /api/experimental/push/device/{deviceID}/session/{sessionID}` {level: all|attention|none, until?}; Off with "for 1 h / 8 h / until I turn it on").
+Session overflow → "Notifications: All | Only when it needs me | Off" (local per-session pref; Off with "for 1 h / 8 h / until I turn it on").
 ### 16.3 Server-wide (Exp)
-`GET /api/experimental/push`: this server's devices (name, platform, paused); this device marked "This phone";
-Pause all phones (`PUT /api/experimental/push/settings` {paused, until?}); remove other devices (`DELETE …/device/{id}`);
-per-device default level (`PATCH …/device/{id}` {settings:{default}}).
+`GET /api/experimental/push`: read-only list of phones registered for push on this server (e.g. the official app), with a link to remove one (`DELETE /api/experimental/push/device/{id}`, confirm).
 
 ## 17. Experimental features (local)
 Master "Show experimental features" (default off) + per-feature switches (Files edit, Blobs/media,

@@ -6,7 +6,7 @@ Module: `:feature:connect`. Skills: `m3-components`, `m3-content-design`, `m3-ac
 
 `ServerProfile { id: UUID, name, baseUrls: List<String> (ordered candidates), username = "opencode",
 authKind: None | Password | PairingToken, createdAt, lastConnectedAt, color (seed for avatar),
-relayEnabled: Boolean }`. Secrets (`password` or pairing `token`) in `SecretStore` under
+notify: Boolean }`. Secrets (`password` or pairing `token`) in `SecretStore` under
 `server/<id>/secret`. Auth header for every HTTP/WS request:
 `Authorization: Basic base64(username:secret)` when a secret exists (pairing token is used as
 the password, per API docs).
@@ -54,12 +54,12 @@ pulse (`defaultEffects`) while searching and morph to a filled check `MaterialSh
 
 ### 3.3 Confirm (`PairConfirmSheet`, `OcSheet` skipPartiallyExpanded)
 Shows server name (payload `name` or first host), list of addresses (`OcListItem` with `lan`/`public`
-icons; LAN = private ranges/`.local`/Tailscale `100.64/10`/`*.ts.net`), editable "Name on this
+icons; LAN = private ranges/`.local`/Tailscale `100.64/10`/`*.ts.net`; Remote = https tunnel addresses from `opencode pair --remote` (OpenTunnel), icon `public`), editable "Name on this
 device" `OutlinedTextField`, toggle "Notify me on this phone" (default on; 09 §1).
 Primary `Button` "Connect". On tap: `GET {url}/auth/connect/{code}` with header
 `Accept: application/json` against each address (as §1) → `PairingSession {token}` → store
 token, profile with `authKind=PairingToken`, then `GET /api/info` to verify, then navigate
-`Home` (replaceAll) and, if notify on, run push registration (09 §1.2).
+`Home` (replaceAll) and, if notify on, enable background connection notifications (09 §2).
 Errors: 404/410 → "This code expired. Run `opencode pair` again."; network → "Couldn’t reach
 any address in this code" + per-address details expandable; 403 → "Pairing is turned off on
 this server".

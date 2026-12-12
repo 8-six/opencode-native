@@ -102,8 +102,7 @@ User copy (strings, `common_error_*`): "Couldn’t reach the server", "Sign in a
 - DataStore (proto via kotlinx.serialization): `AppPrefs` (appearance, behavior, experimental
   toggles), `ServersPrefs` (list of `ServerProfile`, last active id, per-server last project &
   session, notification levels).
-- `SecretStore`: per server password/token, relay keys, device ECDH private key (Android
-  Keystore, `KeyProperties.PURPOSE_AGREE_KEY` on API 31+; below: AES-GCM wrapped).
+- `SecretStore`: per server password/token (Android Keystore AES-GCM).
 - Room `AppDatabase` (10 §7). Cache is per server (column `serverId`); cleared on server removal.
 
 ## 8. Logging & diagnostics
@@ -124,9 +123,7 @@ v1 ships English; structure must be translation-ready (no concatenation).
 
 Room 2.8 (+ KSP), DataStore 1.3 (`datastore`), Coil 3 (`coil-compose`, `coil-network-okhttp`,
 `coil-svg`), `material-kolor` 3.x, CameraX 1.6 + ML Kit barcode (`com.google.mlkit:barcode-scanning`)
-for QR, Media3 1.11 (audio/video preview), Glance 1.2 (widgets), WorkManager 2.12, Firebase
-Messaging (relay push; in `:feature:system` behind `NotificationTransport` interface, flavor
-`play` vs `foss` — FOSS flavor uses foreground SSE only), `jlatexmath-android`,
+for QR, Media3 1.11 (audio/video preview), Glance 1.2 (widgets), WorkManager 2.12 (no Firebase: notifications come from the foreground SSE service, 09 §1), `jlatexmath-android`,
 `commonmark-java` 0.24 + GFM extensions, `androidx.browser` (Custom Tabs for OAuth),
 `kotlinx-datetime`, `kotlinx-collections-immutable`. Each addition gets a one-line
 justification comment in `libs.versions.toml`.

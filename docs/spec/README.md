@@ -24,7 +24,7 @@ wire is [`api/openapi.json`](api/openapi.json) (generated docs: [endpoints](api/
 | 06 | [06-session.md](06-session.md) | Session screen: header, transcript, every message/tool row, composer, requests (permission/form/question), queue, revert, fork, share/export |
 | 07 | [07-panels.md](07-panels.md) | Session side panels: Review (Git), Files, Context, Terminal, Shells & Jobs, /btw, Goal, Details/Extensions, Media, Artifacts, MCP apps |
 | 08 | [08-settings.md](08-settings.md) | Settings tree: appearance, providers/integrations/credentials, models, agents, commands, skills, MCP, plugins, permissions, secrets, automations, worktrees, machines, notifications, voice, config, usage, about |
-| 09 | [09-system.md](09-system.md) | Notifications & relay push, foreground sync service, widgets, quick settings tile, share target, app shortcuts, voice/dictation |
+| 09 | [09-system.md](09-system.md) | Notifications (on-device via foreground sync), OpenTunnel remote access, widgets, quick settings tile, share target, app shortcuts, voice/dictation |
 | 10 | [10-networking.md](10-networking.md) | HTTP client, auth, SSE event stream & reconciliation, WebSockets (PTY), file transfer, caching, retries, every repository's API mapping |
 | 11 | [11-quality.md](11-quality.md) | Testing strategy, accessibility, performance budgets, i18n, security, release, acceptance checklist |
 | 12 | [12-roadmap.md](12-roadmap.md) | Implementation phases, PR breakdown, definition of done |

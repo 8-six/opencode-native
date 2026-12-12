@@ -32,7 +32,7 @@ class SpotlessConventionPlugin : Plugin<Project> {
                 }
                 format("misc") {
                     target("**/*.md", "**/*.yml", "**/*.toml", ".gitignore", ".editorconfig")
-                    targetExclude("**/build/**", ".agents/**", ".claude/**")
+                    targetExclude("**/build/**", ".agents/**")
                     trimTrailingWhitespace()
                     endWithNewline()
                 }

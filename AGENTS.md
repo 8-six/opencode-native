@@ -10,7 +10,7 @@ Material 3 Expressive. `CLAUDE.md` is a symlink to this file; edit this one.
   and update the spec in the same PR.
 - **Skills:** `.agents/skills/` (Material 3 for Android: theming, color, typography, shape,
   elevation, icons, motion, interaction, layout, components, accessibility, content design).
-  Load the matching skill before designing or reviewing UI. `.claude/skills` is a symlink to it.
+  Load the matching skill before designing or reviewing UI.
 
 ## Toolchain
 
@@ -63,3 +63,29 @@ and `assembleDebug lintDebug testDebugUnitTest` on every PR and push to `main`.
 ## Git
 
 Feature branch → PR → squash merge into `main`. Keep CI green; never disable a test to pass.
+
+## Dev environment (mise, dev only)
+
+```bash
+mise trust && mise install   # JDK 21 (temurin), Python 3.13, Android cmdline-tools
+mise run sdk                 # SDK platform 37.1 + build-tools 37.0.0; writes local.properties
+mise run check               # same as CI
+mise tasks                   # format, install-debug, api-docs, …
+```
+
+CI does not use mise (it uses `.github/actions/setup`). Keep tool versions in `mise.toml` and
+`.github/actions/setup/action.yml` in step.
+
+## Releases (GitHub Releases only)
+
+| Workflow | Trigger | Output |
+| --- | --- | --- |
+| `ci.yml` | PRs, pushes to `main` | format + assemble + lint + unit tests; debug APK artifact |
+| `nightly.yml` | 03:17 UTC daily (skips if `main` unchanged) or manual (`force`) | rolling `nightly` prerelease: `opencode-native-nightly-YYYYMMDD-<sha>.apk` (`.nightly` app id) |
+| `release.yml` | push tag `vX.Y.Z` that is on `main` | GitHub Release `vX.Y.Z` with signed APK + `.sha256`, generated notes |
+
+Cut a release: `git tag v0.1.0 && git push origin v0.1.0`.
+Signing secrets (repository → Settings → Secrets and variables → Actions):
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+Never commit the keystore. Local signed build: export `ANDROID_KEYSTORE_PATH` + the three
+password/alias variables, then `./gradlew :app:assembleRelease`.

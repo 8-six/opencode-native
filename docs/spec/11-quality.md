@@ -31,7 +31,7 @@ Cold start to first frame < 600 ms (Pixel 6a, baseline profile); Home interactiv
 Session open (cached) < 300 ms to content; transcript scroll 0 janky frames over 1,000 messages (p95 frame < 12 ms).
 Streaming: ≤ 1 recomposition of the streaming row per frame; Room writes batched ≤ 10/s per session.
 Memory: < 200 MB with 5 watched sessions. APK < 20 MB (R8 full mode, resource shrinking).
-Battery: background sync off ⇒ zero wakeups except FCM; sync service only while sessions run.
+Battery: background sync off ⇒ zero background wakeups; sync service only while sessions run.
 
 ## 5. Error copy table (excerpt; full in `:core:ui/res/values/strings_errors.xml`)
 | AppError | Copy |
@@ -54,9 +54,9 @@ Battery: background sync off ⇒ zero wakeups except FCM; sync service only whil
 - Credentials page reveal gated by device credential.
 
 ## 7. Release
-- Flavors: `play` (FCM) and `foss` (no GMS); build types debug/release; `fake` demo flavor dimension for debug only.
-- Versioning: `versionCode` = CI run number; `versionName` = `0.x.y` from git tag.
-- CI additions (phase 6): release workflow on tag → signed AAB/APK (secrets), GitHub Release with APKs, optional Play internal track.
+- Distribution: **GitHub Releases only** (no Play Store). Build types: `debug` (`.debug` suffix), `nightly` (`.nightly` suffix, "OpenCode Nightly", R8, signed), `release`. A `fake` demo flavor may be added for debug only.
+- Versioning: `versionCode` = `git rev-list --count HEAD`; `versionName` = tag without `v` (release) or `nightly-YYYYMMDD-<sha>`.
+- Workflows: `ci.yml` (PRs + main), `nightly.yml` (03:17 UTC rolling `nightly` prerelease when main changed), `release.yml` (tag `vX.Y.Z` on main → GitHub Release with APK + SHA-256). Signing from repo secrets (AGENTS.md › Releases).
 - Dependency updates: Renovate config (`renovate.json`) grouping AndroidX/Compose/Kotlin.
 
 ## 8. Acceptance checklist (v1.0)
@@ -71,4 +71,4 @@ Battery: background sync off ⇒ zero wakeups except FCM; sync service only whil
 9. Goal set/pause/resume/clear; /btw answer; context usage ring + breakdown.
 10. Tablet: list-detail + supporting pane; foldable table-top; keyboard shortcuts.
 11. TalkBack walkthrough of Home → Session → Permission; font scale 200%; reduced motion.
-12. Background sync notifications in foss flavor; relay push in play flavor.
+12. Background sync notifications (permission, question, finished, failed) with actions; OpenTunnel remote address pairing.

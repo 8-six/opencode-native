@@ -23,11 +23,10 @@ permissions & forms docks, model/agent pickers, outbox; 05 §5 new session.
 07 §5–6; 08 §1–11, 14, 16.1–16.2, 17–19, 21–22.
 
 ## Phase 5 — System
-09 §1 (foss: foreground sync notifications), §2, §3, §4; notification actions; widgets; share target; shortcuts; QS tile.
+09 §1–2 (foreground sync notifications + actions), §3, §4; widgets; share target; shortcuts; QS tile.
 
-## Phase 6 — Push relay & voice
-Deploy relay (fork of opencode-mobile/relay with our FCM project; `wrangler deploy`), 09 §1.2–1.3 play flavor; 09 §5 dictation;
-release workflow (11 §7).
+## Phase 6 — Voice
+09 §5 dictation (release workflows already in place, 11 §7).
 
 ## Phase 7 — Experimental surface
 07 §7–11 (btw, goal, details, instructions, env, media, artifacts, MCP apps), 08 §12, 13, 15, 16.3, 20; realtime voice; spaces sync.
@@ -35,7 +34,7 @@ release workflow (11 §7).
 ## Phase 8 — Polish
 Motion lab sign-off (M1–M15), baseline profiles, macrobenchmarks, accessibility audit, translations scaffold, Play listing.
 
-## Open questions (owner to decide; defaults assumed until answered)
-1. Relay hosting: Cloudflare account & FCM project ownership (default: owner's Cloudflare + new Firebase project "opencode-native").
-2. Distribution: Play Store + GitHub Releases, or GitHub/F-Droid only (default: GitHub Releases for both flavors; Play later).
-3. Brand: name "OpenCode" vs distinct name to avoid confusion with the official app (default: "opencode native" label, own icon).
+## Decisions (2026-12-12)
+1. Notifications: no FCM/relay; on-device from the SSE foreground service. Remote access via OpenTunnel addresses from `opencode pair --remote`.
+2. Distribution: GitHub Releases only (rolling nightly prerelease + tagged releases).
+3. Name: "OpenCode" label is fine; nightly shows "OpenCode Nightly".
