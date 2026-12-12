@@ -1,6 +1,3 @@
-agent.get
-config.get
-config.shells
 credential.activate
 credential.create
 credential.list
@@ -108,7 +105,6 @@ plugin.update
 provider.get
 pty.connect
 pty.get
-reference.list
 session.form.create
 session.form.get
 session.permission.create

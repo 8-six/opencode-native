@@ -272,6 +272,21 @@ class OpenCodeApi(
     @Operation("permission.saved.remove")
     suspend fun savedPermissionRemove(id: String) = noContent("DELETE", "/api/permission/saved/${encodePathSegment(id)}")
 
+    @Operation("config.get")
+    suspend fun configGet(directory: String? = null): JsonElement = data("GET", "/api/config", directory)
+
+    @Operation("config.shells")
+    suspend fun configShells(): JsonElement = data("GET", "/api/config/shell")
+
+    @Operation("reference.list")
+    suspend fun referenceList(directory: String? = null): JsonElement = data("GET", "/api/reference", directory)
+
+    @Operation("agent.get")
+    suspend fun agentGet(
+        id: String,
+        directory: String? = null,
+    ): JsonElement = data("GET", "/api/agent/${encodePathSegment(id)}", directory)
+
     // endregion
 
     // region sessions
