@@ -16,7 +16,6 @@
     <string name="session_permission_once">Allow once</string>
     <string name="session_permission_always">Always</string>
     <string name="session_permission_reject">Reject</string>
-    <string name="session_form_waiting">The agent is asking a question. Answer it on your computer for now.</string>
     <string name="session_compaction">Context compacted</string>
     <string name="session_idle_failed">The run failed</string>
     <string name="session_idle_interrupted">Stopped</string>
@@ -24,4 +23,16 @@
     <string name="session_expand">Show details</string>
     <string name="session_collapse">Hide details</string>
     <string name="session_older">Loading earlier messages…</string>
+    <string name="form_submit">Submit</string>
+    <string name="form_dismiss">Dismiss</string>
+    <string name="form_invalid">Check this answer.</string>
+    <string name="form_open_link">Open</string>
+    <string name="picker_models">Choose a model</string>
+    <string name="picker_agents">Choose an agent</string>
+    <string name="session_default_agent">Agent</string>
+    <string name="session_default_model">Model</string>
+    <string name="session_menu">More options</string>
+    <string name="session_compact">Compact context</string>
+    <string name="session_archive">Archive</string>
+    <string name="session_delete">Delete</string>
 </resources>

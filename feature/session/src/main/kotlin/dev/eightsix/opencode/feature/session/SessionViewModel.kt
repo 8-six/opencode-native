@@ -23,6 +23,18 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+data class PickerItem(
+    val id: String,
+    val title: String,
+    val subtitle: String?,
+    val model: dev.eightsix.opencode.core.model.ModelRef?,
+)
+
+data class Picker(
+    val items: List<PickerItem>,
+    val isModels: Boolean,
+)
+
 @HiltViewModel(assistedFactory = SessionViewModel.Factory::class)
 class SessionViewModel
     @AssistedInject
@@ -76,6 +88,71 @@ class SessionViewModel
         ) {
             val c = controller.value ?: return
             viewModelScope.launch { report(c.replyPermission(requestId, decision)) }
+        }
+
+        fun replyForm(
+            formId: String,
+            answer: kotlinx.serialization.json.JsonObject,
+        ) {
+            val c = controller.value ?: return
+            viewModelScope.launch { report(c.replyForm(formId, answer)) }
+        }
+
+        fun dismissForm(formId: String) {
+            val c = controller.value ?: return
+            viewModelScope.launch { report(c.dismissForm(formId)) }
+        }
+
+        val picker = MutableStateFlow<Picker?>(null)
+
+        fun openAgents() =
+            openPicker { c ->
+                c.agents().let { r -> (r as? OcResult.Success)?.value?.map { PickerItem(it.id, it.name, it.description, null) } to r }
+            }
+
+        fun openModels() =
+            openPicker { c ->
+                c.models().let { r ->
+                    (r as? OcResult.Success)?.value?.map { PickerItem(it.providerID + "/" + it.id, it.name, it.providerID, it.ref) } to r
+                }
+            }
+
+        private fun openPicker(load: suspend (SessionController) -> Pair<List<PickerItem>?, OcResult<*>>) {
+            val c = controller.value ?: return
+            viewModelScope.launch {
+                val (items, result) = load(c)
+                if (items != null) picker.value = Picker(items, isModels = items.firstOrNull()?.model != null) else report(result.asUnit())
+            }
+        }
+
+        private fun OcResult<*>.asUnit(): OcResult<Unit> = if (this is OcResult.Failure) this else OcResult.Success(Unit)
+
+        fun choose(item: PickerItem) {
+            val c = controller.value ?: return
+            val isModels = picker.value?.isModels == true
+            picker.value = null
+            viewModelScope.launch {
+                report(if (isModels) c.switchModel(item.model!!) else c.switchAgent(item.id))
+            }
+        }
+
+        fun closePicker() {
+            picker.value = null
+        }
+
+        fun compact() {
+            val c = controller.value ?: return
+            viewModelScope.launch { report(c.compact()) }
+        }
+
+        fun archive(onDone: () -> Unit) {
+            val c = controller.value ?: return
+            viewModelScope.launch { if (c.archive() is OcResult.Success) onDone() else actionError.value = AppError.Unavailable }
+        }
+
+        fun delete(onDone: () -> Unit) {
+            val c = controller.value ?: return
+            viewModelScope.launch { if (c.delete() is OcResult.Success) onDone() else actionError.value = AppError.Unavailable }
         }
 
         fun cancelQueued(inboxId: String) {

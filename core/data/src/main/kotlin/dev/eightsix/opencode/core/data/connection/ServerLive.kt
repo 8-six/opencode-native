@@ -39,6 +39,8 @@ class ServerLive {
 
     fun putSessions(items: Collection<SessionInfo>) = _sessions.update { it + items.associateBy(SessionInfo::id) }
 
+    fun removeSession(id: String) = _sessions.update { it - id }
+
     fun putSession(item: SessionInfo) = putSessions(listOf(item))
 
     fun setActive(ids: Set<String>) =

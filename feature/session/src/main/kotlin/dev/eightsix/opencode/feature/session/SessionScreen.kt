@@ -13,8 +13,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButton
@@ -60,6 +63,7 @@ fun SessionScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val actionError by viewModel.actionError.collectAsState()
+    val picker by viewModel.picker.collectAsState()
     Scaffold(
         modifier = modifier.imePadding(),
         topBar = {
@@ -76,6 +80,33 @@ fun SessionScreen(
                         OcIcon(OcIcons.ArrowBack, stringResource(dev.eightsix.opencode.core.ui.R.string.action_back))
                     }
                 },
+                actions = {
+                    var menu by remember { mutableStateOf(false) }
+                    IconButton(onClick = { menu = true }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.session_menu)) }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.session_compact)) },
+                            onClick = {
+                                menu = false
+                                viewModel.compact()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.session_archive)) },
+                            onClick = {
+                                menu = false
+                                viewModel.archive(onBack)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.session_delete)) },
+                            onClick = {
+                                menu = false
+                                viewModel.delete(onBack)
+                            },
+                        )
+                    }
+                },
             )
         },
         bottomBar = {
@@ -84,13 +115,10 @@ fun SessionScreen(
                     Text(it.userMessage(), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
                 }
                 state.permissions.firstOrNull()?.let { PermissionDock(it, viewModel::reply) }
-                if (state.forms.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.session_form_waiting),
-                        Modifier.padding(16.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                state.forms.firstOrNull()?.let { form ->
+                    FormDock(form, onSubmit = { viewModel.replyForm(form.id, it) }, onDismiss = { viewModel.dismissForm(form.id) })
                 }
+                ChipRow(state, viewModel::openAgents, viewModel::openModels)
                 Composer(
                     state,
                     onSend = viewModel::send,
@@ -100,6 +128,7 @@ fun SessionScreen(
             }
         },
     ) { padding ->
+        picker?.let { PickerSheet(it, viewModel::choose, viewModel::closePicker) }
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
                 !state.loaded -> {
@@ -228,3 +257,16 @@ private fun Composer(
 
 private const val MAX_RESOURCES = 3
 private const val MAX_LINES = 6
+
+@Composable
+private fun ChipRow(
+    state: TranscriptState,
+    onAgents: () -> Unit,
+    onModels: () -> Unit,
+) {
+    val session = state.session ?: return
+    Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AssistChip(onClick = onAgents, label = { Text(session.agent ?: stringResource(R.string.session_default_agent)) })
+        AssistChip(onClick = onModels, label = { Text(session.model?.id ?: stringResource(R.string.session_default_model), maxLines = 1) })
+    }
+}

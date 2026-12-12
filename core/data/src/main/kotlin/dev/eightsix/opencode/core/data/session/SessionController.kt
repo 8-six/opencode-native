@@ -137,6 +137,59 @@ class SessionController(
             _state.update { s -> s.copy(permissions = s.permissions.filterNot { it.id == requestId }) }
         }
 
+    suspend fun replyForm(
+        formId: String,
+        answer: kotlinx.serialization.json.JsonObject,
+    ): OcResult<Unit> =
+        ocResult {
+            connection.api.sessionFormReply(sessionId, formId, answer)
+            _state.update { s -> s.copy(forms = s.forms.filterNot { it.id == formId }) }
+        }
+
+    suspend fun dismissForm(formId: String): OcResult<Unit> =
+        ocResult {
+            connection.api.sessionFormCancel(sessionId, formId)
+            _state.update { s -> s.copy(forms = s.forms.filterNot { it.id == formId }) }
+        }
+
+    private val directory: String? get() =
+        _state.value.session
+            ?.location
+            ?.directory
+            ?.takeIf { it.isNotEmpty() }
+
+    suspend fun agents(): OcResult<List<dev.eightsix.opencode.core.model.AgentInfo>> =
+        ocResult { connection.api.agentList(directory).filter { !it.hidden && it.isPrimary } }
+
+    suspend fun models(): OcResult<List<dev.eightsix.opencode.core.model.ModelInfo>> =
+        ocResult { connection.api.modelList(directory).filter { it.enabled } }
+
+    suspend fun switchAgent(id: String): OcResult<Unit> =
+        ocResult {
+            connection.api.sessionSwitchAgent(sessionId, id)
+            _state.update { s -> s.copy(session = s.session?.copy(agent = id)) }
+        }
+
+    suspend fun switchModel(ref: dev.eightsix.opencode.core.model.ModelRef): OcResult<Unit> =
+        ocResult {
+            connection.api.sessionSwitchModel(sessionId, ref)
+            _state.update { s -> s.copy(session = s.session?.copy(model = ref)) }
+        }
+
+    suspend fun compact(): OcResult<Unit> = ocResult { connection.api.sessionCompact(sessionId) }
+
+    suspend fun archive(): OcResult<Unit> =
+        ocResult {
+            connection.api.sessionUpdate(sessionId, archived = true)
+            connection.live.removeSession(sessionId)
+        }
+
+    suspend fun delete(): OcResult<Unit> =
+        ocResult {
+            connection.api.sessionRemove(sessionId)
+            connection.live.removeSession(sessionId)
+        }
+
     suspend fun cancelInbox(inboxId: String): OcResult<Unit> = ocResult { connection.api.sessionInboxCancel(sessionId, inboxId) }
 
     private companion object {
