@@ -16,7 +16,8 @@ runs:
         packages: platform-tools
     - name: Install SDK platform and build tools
       shell: bash
-      run: yes | sdkmanager "platforms;android-37.1" "build-tools;37.0.0" > /dev/null
+      # Licenses are already accepted by setup-android; piping `yes` would fail under pipefail (SIGPIPE).
+      run: sdkmanager "platforms;android-37.1" "build-tools;37.0.0" > /dev/null
     - uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
       with:
         cache-read-only: ${{ inputs.cache-read-only }}
