@@ -10,12 +10,14 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import dev.eightsix.opencode.core.ui.AddServerRoute
 import dev.eightsix.opencode.core.ui.HomeRoute
+import dev.eightsix.opencode.core.ui.McpRoute
 import dev.eightsix.opencode.core.ui.ServerListRoute
 import dev.eightsix.opencode.core.ui.SessionRoute
 import dev.eightsix.opencode.core.ui.SettingsRoute
 import dev.eightsix.opencode.feature.connect.AddServerScreen
 import dev.eightsix.opencode.feature.connect.ServerListScreen
 import dev.eightsix.opencode.feature.home.HomeScreen
+import dev.eightsix.opencode.feature.home.McpScreen
 import dev.eightsix.opencode.feature.session.SessionScreen
 import dev.eightsix.opencode.feature.settings.SettingsScreen
 
@@ -53,6 +55,13 @@ fun OpenCodeApp(
                         serverId = key.serverId,
                         onBack = { backStack.removeLastOrNull() },
                         onOpenSession = { backStack.add(SessionRoute(key.serverId, it)) },
+                        onOpenMcp = { backStack.add(McpRoute(key.serverId)) },
+                    )
+                }
+                entry<McpRoute> { key ->
+                    McpScreen(
+                        serverId = key.serverId,
+                        onBack = { backStack.removeLastOrNull() },
                     )
                 }
                 entry<SessionRoute> { key ->

@@ -1,7 +1,10 @@
 package dev.eightsix.opencode.core.model
 
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.json.JsonObject
 
 @Serializable
@@ -302,7 +305,10 @@ data class McpServer(
 )
 
 @Serializable
+@OptIn(ExperimentalSerializationApi::class)
 data class McpStatus(
+    @SerialName("status")
+    @JsonNames("type")
     val type: String = "pending",
     val error: String? = null,
     val tools: Int? = null,

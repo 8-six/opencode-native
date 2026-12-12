@@ -14,4 +14,19 @@
     <string name="home_offline">Offline</string>
     <string name="home_unauthorized">Sign-in rejected</string>
     <string name="home_search">Search sessions</string>
+    <string name="mcp_title">MCP servers</string>
+    <string name="mcp_empty">No MCP servers configured</string>
+    <string name="mcp_refresh">Refresh</string>
+    <string name="mcp_status_connected">Connected</string>
+    <string name="mcp_status_pending">Pending</string>
+    <string name="mcp_status_disabled">Disabled</string>
+    <string name="mcp_status_failed">Failed</string>
+    <string name="mcp_status_needs_auth">Needs sign-in</string>
+    <string name="mcp_status_unknown">Unknown status</string>
+    <string name="mcp_connection_switch">%1$s connection</string>
+    <string name="mcp_tool_count_unavailable">Tool count unavailable</string>
+    <plurals name="mcp_tool_count">
+        <item quantity="one">%1$d tool</item>
+        <item quantity="other">%1$d tools</item>
+    </plurals>
 </resources>

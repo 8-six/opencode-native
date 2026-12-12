@@ -22,10 +22,15 @@ import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,6 +57,7 @@ fun HomeScreen(
     serverId: String,
     onBack: () -> Unit,
     onOpenSession: (String) -> Unit,
+    onOpenMcp: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel<HomeViewModel, HomeViewModel.Factory>(creationCallback = { it.create(serverId) }),
 ) {
@@ -78,6 +84,16 @@ fun HomeScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         OcIcon(OcIcons.ArrowBack, stringResource(dev.eightsix.opencode.core.ui.R.string.action_back))
+                    }
+                },
+                actions = {
+                    val label = stringResource(R.string.mcp_title)
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+                        tooltip = { PlainTooltip { Text(label) } },
+                        state = rememberTooltipState(),
+                    ) {
+                        IconButton(onClick = onOpenMcp) { OcIcon(OcIcons.Hub, label) }
                     }
                 },
                 scrollBehavior = scroll,

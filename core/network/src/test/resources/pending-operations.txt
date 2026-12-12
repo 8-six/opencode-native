@@ -53,8 +53,6 @@ experimental.machine.update
 experimental.mcp.add
 experimental.mcp.app.call
 experimental.mcp.app.resource
-experimental.mcp.connect
-experimental.mcp.disconnect
 experimental.mcp.remove
 experimental.media.get
 experimental.migration.v1.status

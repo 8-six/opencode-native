@@ -60,6 +60,7 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
+import java.net.URLEncoder
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -76,6 +77,8 @@ class OpenCodeApi(
     // region transport
 
     private val jsonType = "application/json".toMediaType()
+
+    private fun encodePathSegment(segment: String): String = URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
 
     private fun url(
         path: String,
@@ -237,6 +240,18 @@ class OpenCodeApi(
 
     @Operation("mcp.list")
     suspend fun mcpList(directory: String? = null): List<McpServer> = data("GET", "/api/mcp", directory)
+
+    @Operation("experimental.mcp.connect")
+    suspend fun mcpConnect(
+        server: String,
+        directory: String? = null,
+    ) = noContent("POST", "/api/experimental/mcp/${encodePathSegment(server)}/connect", directory, experimental = true)
+
+    @Operation("experimental.mcp.disconnect")
+    suspend fun mcpDisconnect(
+        server: String,
+        directory: String? = null,
+    ) = noContent("POST", "/api/experimental/mcp/${encodePathSegment(server)}/disconnect", directory, experimental = true)
 
     // endregion
 
@@ -621,12 +636,7 @@ class OpenCodeApi(
         path: String,
         range: String? = null,
     ): ByteArray {
-        val encoded =
-            path.split('/').joinToString("/") {
-                java.net.URLEncoder
-                    .encode(it, "UTF-8")
-                    .replace("+", "%20")
-            }
+        val encoded = path.split('/').joinToString("/", transform = ::encodePathSegment)
         val response =
             execute(
                 "GET",

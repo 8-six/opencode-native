@@ -16,6 +16,11 @@ data class HomeRoute(
 ) : NavKey
 
 @Serializable
+data class McpRoute(
+    val serverId: String,
+) : NavKey
+
+@Serializable
 data class SessionRoute(
     val serverId: String,
     val sessionId: String,

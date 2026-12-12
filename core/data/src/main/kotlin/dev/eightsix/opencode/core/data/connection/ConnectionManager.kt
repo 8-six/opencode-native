@@ -9,6 +9,9 @@ import dev.eightsix.opencode.core.network.UserAgentInterceptor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -29,26 +32,58 @@ class ConnectionManager
         private val secrets: SecretStore,
         @ApplicationScope private val scope: CoroutineScope,
     ) {
-        private val connections = ConcurrentHashMap<String, ServerConnection>()
+        private val byId = ConcurrentHashMap<String, ServerConnection>()
+        private val _connections = MutableStateFlow<Map<String, ServerConnection>>(emptyMap())
         private var graceJob: Job? = null
         private var foreground = false
+        private var hold = false
+
+        /** Every connection created so far; changes when one is added or dropped. */
+        val connections: StateFlow<Map<String, ServerConnection>> = _connections.asStateFlow()
+
+        val isForeground: Boolean get() = foreground
+
+        /** While true (a sync service is running) the streams stay open in the background. */
+        fun holdInBackground(value: Boolean) {
+            hold = value
+            if (value) graceJob?.cancel()
+        }
+
+        /** Opens a connection to every saved server. */
+        suspend fun startAll() {
+            servers.state
+                .first()
+                .profiles
+                .forEach { connection(it.id)?.start() }
+        }
+
+        /** True when any session on any connection is running. */
+        fun anyBusy(): Boolean =
+            byId.values.any { c ->
+                c.live.statuses.value.values
+                    .any { it.isBusy }
+            }
 
         /** The connection for [serverId]; created on first use from the saved profile. */
         suspend fun connection(serverId: String): ServerConnection? {
-            connections[serverId]?.let { return it }
+            byId[serverId]?.let { return it }
             val profile =
                 servers.state
                     .first()
                     .profiles
                     .firstOrNull { it.id == serverId } ?: return null
-            return connections.getOrPut(serverId) { create(profile) }.also { if (foreground) it.start() }
+            return byId.getOrPut(serverId) { create(profile) }.also {
+                _connections.value = byId.toMap()
+                if (foreground || hold) it.start()
+            }
         }
 
         fun createFor(profile: ServerProfile): ServerConnection = create(profile)
 
         /** Drops the cached connection (profile edited or removed). */
         fun invalidate(serverId: String) {
-            connections.remove(serverId)?.stop()
+            byId.remove(serverId)?.stop()
+            _connections.value = byId.toMap()
         }
 
         /** Called from the process lifecycle: STOP closes streams after a 30 s grace period. */
@@ -56,17 +91,17 @@ class ConnectionManager
             foreground = value
             graceJob?.cancel()
             if (value) {
-                connections.values.forEach { it.start().also { _ -> it.retryNow() } }
+                byId.values.forEach { it.start().also { _ -> it.retryNow() } }
             } else {
                 graceJob =
                     scope.launch {
                         delay(GRACE_MS)
-                        connections.values.forEach(ServerConnection::stop)
+                        if (!hold) byId.values.forEach(ServerConnection::stop)
                     }
             }
         }
 
-        fun retryAll() = connections.values.forEach(ServerConnection::retryNow)
+        fun retryAll() = byId.values.forEach(ServerConnection::retryNow)
 
         private fun create(profile: ServerProfile): ServerConnection {
             val secret = secrets.get(SecretStore.serverKey(profile.id))
