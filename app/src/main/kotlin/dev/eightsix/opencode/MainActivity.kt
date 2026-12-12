@@ -45,10 +45,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
-        watcher.start()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Hilt injects `watcher` in super.onCreate(), so it can only be used from here on.
+        watcher.start()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         deepLink.value = parseDeepLink(intent)
         pairLink.value = parsePairLink(intent)
