@@ -3,6 +3,7 @@ plugins {
 }
 
 dependencies {
+    api(project(":core:common"))
     api(project(":core:model"))
     api(libs.okhttp)
     implementation(libs.okhttp.sse)
