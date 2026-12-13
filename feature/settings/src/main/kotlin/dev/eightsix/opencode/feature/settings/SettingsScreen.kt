@@ -126,11 +126,12 @@ fun SettingsScreen(
             }
             Group(R.string.settings_behavior) {
                 item {
-                    SwitchRow(OcIcons.Keyboard, R.string.settings_enter_to_send, R.string.settings_enter_to_send_desc, prefs.enterToSend) {
-                        v,
-                        ->
-                        viewModel.update { it.copy(enterToSend = v) }
-                    }
+                    SwitchRow(
+                        OcIcons.Keyboard,
+                        R.string.settings_enter_to_send,
+                        R.string.settings_enter_to_send_desc,
+                        prefs.enterToSend,
+                    ) { v -> viewModel.update { it.copy(enterToSend = v) } }
                 }
                 item {
                     SwitchRow(
