@@ -95,6 +95,7 @@ class SessionController(
             val forms = runCatching { api.sessionFormList(sessionId) }.getOrDefault(emptyList())
             val busy = connection.live.statuses.value[sessionId] ?: _state.value.status
             val wasLoaded = networkLoaded
+            OcLog.i(TAG, "session loaded: " + page.data.size + " messages")
             networkLoaded = true
             _state.update { current ->
                 current.copy(
@@ -110,6 +111,7 @@ class SessionController(
                 )
             }
         } catch (e: AppError) {
+            OcLog.w(TAG, "session load failed: " + e.javaClass.simpleName)
             _state.update { it.copy(loaded = true, error = e) }
         } catch (e: java.io.IOException) {
             _state.update { it.copy(loaded = true, error = AppError.Network(e)) }

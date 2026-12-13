@@ -470,8 +470,8 @@ private fun Composer(
     LaunchedEffect(popupOpen) { currentOnPopup(popupOpen) }
     Column {
         if (mention != null && files.isNotEmpty()) {
-            SuggestionList {
-                files.forEach { f ->
+            SuggestionList(mention) {
+                files.filter { it.path.contains(mention.orEmpty().substringAfterLast('/'), ignoreCase = true) }.forEach { f ->
                     ListItem(
                         headlineContent = { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent =
@@ -491,7 +491,7 @@ private fun Composer(
         if (query != null) {
             val matches = slashMatches
             if (matches.isNotEmpty()) {
-                SuggestionList {
+                SuggestionList(query) {
                     matches.forEach { cmd ->
                         ListItem(
                             headlineContent = { Text("/" + cmd.name) },
@@ -530,50 +530,71 @@ private fun Composer(
                 }
             }
         }
+        val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val field: @Composable (Modifier) -> Unit = { m ->
+            TextField(
+                value = value,
+                onValueChange = { value = it },
+                modifier = m,
+                placeholder = { Text(stringResource(R.string.session_composer_hint)) },
+                maxLines = if (landscape) 2 else MAX_LINES,
+                colors =
+                    TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
+            )
+        }
+        val attach: @Composable () -> Unit = {
+            AttachButton(onPick = { onAttachmentsChange(attachments + it) }, onTooLarge = onAttachTooLarge)
+        }
+        val send: @Composable () -> Unit = {
+            if (state.isBusy && text.isBlank()) {
+                FilledIconButton(onClick = onStop, modifier = Modifier.size(48.dp)) {
+                    OcIcon(OcIcons.Stop, stringResource(R.string.session_stop))
+                }
+            } else {
+                FilledIconButton(
+                    modifier = Modifier.size(48.dp),
+                    onClick = {
+                        onSend(text, attachments)
+                        setText("")
+                        onAttachmentsChange(emptyList())
+                    },
+                    enabled = text.isNotBlank() || attachments.isNotEmpty(),
+                ) { OcIcon(OcIcons.ArrowUpward, stringResource(R.string.session_send)) }
+            }
+        }
         Surface(
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
-            Column(Modifier.padding(bottom = 4.dp)) {
-                TextField(
-                    value = value,
-                    onValueChange = { value = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(stringResource(R.string.session_composer_hint)) },
-                    maxLines = MAX_LINES,
-                    colors =
-                        TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent,
-                        ),
-                )
+            if (landscape) {
+                // One row: the keyboard leaves little height in landscape, and the text must stay visible.
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    AttachButton(
-                        onPick = { onAttachmentsChange(attachments + it) },
-                        onTooLarge = onAttachTooLarge,
-                    )
-                    ModelChip(modelLabel, variantLabel, onModels, Modifier.weight(1f))
-                    if (state.isBusy && text.isBlank()) {
-                        FilledIconButton(onClick = onStop, modifier = Modifier.size(48.dp)) {
-                            OcIcon(OcIcons.Stop, stringResource(R.string.session_stop))
-                        }
-                    } else {
-                        FilledIconButton(
-                            modifier = Modifier.size(48.dp),
-                            onClick = {
-                                onSend(text, attachments)
-                                setText("")
-                                onAttachmentsChange(emptyList())
-                            },
-                            enabled = text.isNotBlank() || attachments.isNotEmpty(),
-                        ) { OcIcon(OcIcons.ArrowUpward, stringResource(R.string.session_send)) }
+                    attach()
+                    field(Modifier.weight(1f))
+                    ModelChip(modelLabel, variantLabel, onModels, Modifier.widthIn(max = 200.dp))
+                    send()
+                }
+            } else {
+                Column(Modifier.padding(bottom = 4.dp)) {
+                    field(Modifier.fillMaxWidth())
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        attach()
+                        ModelChip(modelLabel, variantLabel, onModels, Modifier.weight(1f))
+                        send()
                     }
                 }
             }
@@ -582,13 +603,16 @@ private fun Composer(
 }
 
 @Composable
-private fun SuggestionList(content: @Composable () -> Unit) {
+private fun SuggestionList(
+    resetKey: Any?,
+    content: @Composable () -> Unit,
+) {
     val maxHeight = (LocalConfiguration.current.screenHeightDp * SUGGESTION_MAX_SCREEN_FRACTION).dp
     Surface(
         Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().heightIn(max = maxHeight),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
-    ) { Column(Modifier.verticalScroll(rememberScrollState())) { content() } }
+    ) { androidx.compose.runtime.key(resetKey) { Column(Modifier.verticalScroll(rememberScrollState())) { content() } } }
 }
 
 private const val SCRIM_ALPHA = 0.32f
@@ -677,7 +701,7 @@ private fun ModelChip(
                 style = MaterialTheme.typography.labelLarge,
             )
             val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-            if (variant != null && cfg.screenWidthDp >= 400 && cfg.fontScale <= 1.15f) {
+            if (variant != null && cfg.screenWidthDp >= 320) {
                 Text(variant, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
             }
         }

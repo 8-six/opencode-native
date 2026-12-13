@@ -86,4 +86,22 @@ class MessageDecodingTest {
         assertEquals(true, s.isUnread)
         assertEquals("/w", s.location.directory)
     }
+
+    @Test
+    fun encodedMessagesDecodeBackToTheSameTypes() {
+        val src =
+            """[{"id":"msg_1","type":"user","text":"hi"},{"id":"msg_2","type":"assistant","agent":"build","content":[
+            {"type":"text","text":"done"},{"type":"reasoning","text":"hm"},
+            {"type":"tool","id":"t1","name":"bash","state":{"status":"completed","input":{"command":"ls"},
+              "content":[{"type":"text","text":"a"}]}}]}]"""
+        val ser = kotlinx.serialization.builtins.ListSerializer(MessageSerializer)
+        val back = OcJson.decodeFromString(ser, OcJson.encodeToString(ser, OcJson.decodeFromString(ser, src)))
+        assertIs(UserMessage::class.java, back[0])
+        val a = back[1] as AssistantMessage
+        assertIs(TextPart::class.java, a.content[0])
+        assertIs(ReasoningPart::class.java, a.content[1])
+        val state = (a.content[2] as ToolPart).state
+        assertIs(ToolState.Completed::class.java, state)
+        assertIs(ToolContent.Text::class.java, (state as ToolState.Completed).content[0])
+    }
 }

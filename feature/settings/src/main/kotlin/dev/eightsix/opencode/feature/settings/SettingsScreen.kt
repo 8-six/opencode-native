@@ -261,7 +261,7 @@ fun SettingsScreen(
                             val send =
                                 Intent(Intent.ACTION_SEND)
                                     .setType("text/plain")
-                                    .putExtra(Intent.EXTRA_TEXT, OcLog.snapshot().takeLast(LOG_LINES).joinToString("\n"))
+                                    .putExtra(Intent.EXTRA_TEXT, logText())
                             context.startActivity(Intent.createChooser(send, shareTitle))
                         },
                     )
@@ -272,6 +272,14 @@ fun SettingsScreen(
 }
 
 private const val LOG_LINES = 500
+
+private fun logText(): String {
+    val os = "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})"
+    val header = "opencode-native, " + os + ", " + java.time.Instant.now()
+    val lines = OcLog.snapshot().takeLast(LOG_LINES)
+    return header + "\n" + (if (lines.isEmpty()) "No log entries since the app started." else lines.joinToString("\n"))
+}
+
 private const val NARROW_DP = 400
 private const val LARGE_FONT_SCALE = 1.15f
 

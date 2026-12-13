@@ -60,6 +60,19 @@ sealed interface Message {
 object MessageSerializer : DiscriminatedSerializer<Message>(
     Message::class,
     "type",
+    listOf(
+        "user",
+        "assistant",
+        "synthetic",
+        "system",
+        "skill",
+        "shell",
+        "compaction",
+        "idle",
+        "agent-switched",
+        "model-switched",
+        "location-switched",
+    ),
     { tag, _ ->
         when (tag) {
             "user" -> UserMessage.serializer()
@@ -208,6 +221,7 @@ sealed interface AssistantContent
 object AssistantContentSerializer : DiscriminatedSerializer<AssistantContent>(
     AssistantContent::class,
     "type",
+    listOf("text", "reasoning", "tool"),
     { tag, _ ->
         when (tag) {
             "text" -> TextPart.serializer()
@@ -293,6 +307,7 @@ sealed interface ToolState {
 object ToolStateSerializer : DiscriminatedSerializer<ToolState>(
     ToolState::class,
     "status",
+    listOf("streaming", "running", "completed", "error"),
     { tag, _ ->
         when (tag) {
             "streaming" -> ToolState.Streaming.serializer()
@@ -327,6 +342,7 @@ sealed interface ToolContent {
 object ToolContentSerializer : DiscriminatedSerializer<ToolContent>(
     ToolContent::class,
     "type",
+    listOf("text", "file"),
     { tag, _ ->
         when (tag) {
             "text" -> ToolContent.Text.serializer()

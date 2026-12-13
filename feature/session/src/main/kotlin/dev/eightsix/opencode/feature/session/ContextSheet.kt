@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
@@ -166,12 +168,6 @@ fun ContextSheet(
                                     " · " + stringResource(R.string.ctx_cached, usage.cachePercent),
                                 style = MaterialTheme.typography.headlineSmall,
                             )
-                            if (usage.limit > 0) {
-                                LinearProgressIndicator(
-                                    progress = { (usage.measured.toFloat() / usage.limit).coerceIn(0f, 1f) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
                             Row(Modifier.fillMaxWidth().height(10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                 usage.buckets.forEachIndexed { i, b ->
                                     Box(
@@ -220,12 +216,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.bucketRows(
             shape = groupedShape(i, rows.size),
         ) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.padding(end = 12.dp).size(12.dp).background(bucketColor(usage.buckets.indexOf(b)), CircleShape))
                 Column(Modifier.weight(1f)) {
                     Text(bucketLabel(b.id), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-                    LinearProgressIndicator(
-                        progress = { (b.tokens.toFloat() / usage.total).coerceIn(0f, 1f) },
-                        Modifier.padding(top = 6.dp).fillMaxWidth(),
-                    )
                 }
                 Column(Modifier.width(72.dp), horizontalAlignment = Alignment.End) {
                     Text(compactTokens(b.tokens), style = MaterialTheme.typography.titleMedium)

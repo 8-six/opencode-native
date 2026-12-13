@@ -3,7 +3,6 @@ package dev.eightsix.opencode.core.model
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonContentPolymorphicSerializer
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -79,16 +78,54 @@ data class PageCursor(
     val next: String? = null,
 )
 
-/** Helper for discriminated unions: pick a serializer from a string field, with a fallback. */
+/**
+ * Helper for discriminated unions: pick a serializer from a string field, with a fallback. [tags] lists the known tags so a
+ * value can be written back with its tag (the offline cache reads what it wrote).
+ */
 abstract class DiscriminatedSerializer<T : Any>(
     baseClass: kotlin.reflect.KClass<T>,
     private val field: String,
+    private val tags: List<String>,
     private val choose: (String?, JsonObject) -> KSerializer<out T>,
-) : JsonContentPolymorphicSerializer<T>(baseClass) {
-    override fun selectDeserializer(element: JsonElement): KSerializer<out T> {
+) : KSerializer<T> {
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class, kotlinx.serialization.InternalSerializationApi::class)
+    override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
+        kotlinx.serialization.descriptors.buildSerialDescriptor(
+            baseClass.qualifiedName ?: "union",
+            kotlinx.serialization.descriptors.PolymorphicKind.SEALED,
+        )
+
+    @Suppress("UNCHECKED_CAST")
+    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): T {
+        val input = decoder as kotlinx.serialization.json.JsonDecoder
+        val element = input.decodeJsonElement()
+        return input.json.decodeFromJsonElement(selectDeserializer(element) as KSerializer<T>, element)
+    }
+
+    private fun selectDeserializer(element: JsonElement): KSerializer<out T> {
         val obj = element as? JsonObject ?: JsonObject(emptyMap())
         val tag = (obj[field] as? JsonPrimitive)?.contentOrNull
         return choose(tag, obj)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    override fun serialize(
+        encoder: kotlinx.serialization.encoding.Encoder,
+        value: T,
+    ) {
+        val json = (encoder as kotlinx.serialization.json.JsonEncoder).json
+        val empty = JsonObject(emptyMap())
+        for (tag in tags) {
+            val encoded =
+                try {
+                    json.encodeToJsonElement(choose(tag, empty) as KSerializer<T>, value)
+                } catch (_: kotlinx.serialization.SerializationException) {
+                    continue
+                }
+            encoder.encodeJsonElement(JsonObject(mapOf(field to JsonPrimitive(tag)) + (encoded as? JsonObject).orEmpty()))
+            return
+        }
+        encoder.encodeJsonElement(json.encodeToJsonElement(choose(null, empty) as KSerializer<T>, value))
     }
 }
 

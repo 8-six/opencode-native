@@ -41,18 +41,18 @@ class JsonCache
         suspend fun messages(
             serverId: String,
             sessionId: String,
-        ): List<Message> = read("messages/$serverId/$sessionId", ListSerializer(MessageSerializer))
+        ): List<Message> = read("messages2/$serverId/$sessionId", ListSerializer(MessageSerializer))
 
         suspend fun putMessages(
             serverId: String,
             sessionId: String,
             items: List<Message>,
-        ) = write("messages/$serverId/$sessionId", ListSerializer(MessageSerializer), items)
+        ) = write("messages2/$serverId/$sessionId", ListSerializer(MessageSerializer), items)
 
         suspend fun clearServer(serverId: String) {
             runCatching {
                 dao.deletePrefix("sessions/$serverId")
-                dao.deletePrefix("messages/$serverId/")
+                dao.deletePrefix("messages2/$serverId/")
             }
         }
 
