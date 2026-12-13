@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -171,28 +172,36 @@ private fun AssistantBlock(
                     else -> false
                 }
             }
+        val grouping = LocalToolDisplay.current.group
         var index = 0
         while (index < visible.size) {
-            when (val part = visible[index]) {
-                is TextPart -> {
-                    OcMarkdown(part.text)
-                }
-
-                is ReasoningPart -> {
-                    Reasoning(part)
-                }
-
-                is ToolPart -> {
-                    val run = visible.drop(index).takeWhile { it is ToolPart }.filterIsInstance<ToolPart>()
-                    ToolRun(run)
-                    index += run.size - 1
-                }
-
-                else -> {
-                    Unit
+            val part = visible[index]
+            if (part is TextPart) {
+                OcMarkdown(part.text)
+                index++
+                continue
+            }
+            // Reasoning and tool calls in a row connect like a button group.
+            val segment = visible.drop(index).takeWhile { it !is TextPart }
+            val total = segment.sumOf { p -> if (p is ReasoningPart) 1 else 0 } + toolEntries(segment, grouping)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                var at = 0
+                var i = 0
+                while (i < segment.size) {
+                    val p = segment[i]
+                    if (p is ReasoningPart) {
+                        Reasoning(p, groupedShape(at, total))
+                        at++
+                        i++
+                    } else {
+                        val run = segment.drop(i).takeWhile { it is ToolPart }.filterIsInstance<ToolPart>()
+                        ToolRun(run, at, total)
+                        at += if (grouping && run.size >= 2) 1 else run.size
+                        i += run.size
+                    }
                 }
             }
-            index++
+            index += segment.size
         }
         message.error?.let { Note(it.message, error = true) }
     }
@@ -200,30 +209,33 @@ private fun AssistantBlock(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Reasoning(part: ReasoningPart) {
+private fun Reasoning(
+    part: ReasoningPart,
+    shape: Shape,
+) {
     var open by rememberSaveable { mutableStateOf(false) }
     val running = part.time?.completed == null
     val stateText = stringResource(if (open) R.string.session_tool_expanded else R.string.session_tool_collapsed)
     val actionLabel = stringResource(if (open) R.string.session_collapse else R.string.session_expand)
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = shape, modifier = Modifier.fillMaxWidth()) {
         Column(
             Modifier
                 .clickable(role = Role.Button, onClickLabel = actionLabel) { open = !open }
                 .semantics { stateDescription = stateText }
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (running) {
                     LoadingIndicator(Modifier.size(24.dp))
                 } else {
-                    OcIcon(OcIcons.Psychology, null, Modifier.size(24.dp))
+                    OcIcon(OcIcons.Psychology, null, Modifier.size(20.dp))
                 }
                 Text(
                     stringResource(if (running) R.string.session_thinking else R.string.session_thought),
                     Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
-                OcIcon(if (open) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(24.dp))
+                OcIcon(if (open) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(20.dp))
             }
             AnimatedVisibility(open) {
                 Text(part.text, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium)
@@ -235,21 +247,25 @@ private fun Reasoning(part: ReasoningPart) {
 /** A run of consecutive tool calls. With grouping on, two or more fold into one expandable summary row. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ToolRun(run: List<ToolPart>) {
+private fun ToolRun(
+    run: List<ToolPart>,
+    start: Int,
+    total: Int,
+) {
     val display = LocalToolDisplay.current
     val live = run.any { it.state is ToolState.Streaming || it.state is ToolState.Running }
     val failed = run.any { it.state is ToolState.Error }
     var open by rememberSaveable(run.first().id) { mutableStateOf(false) }
     if (!display.group || run.size < 2) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            run.forEachIndexed { i, tool -> ToolCard(tool, shape = groupedShape(i, run.size)) }
+            run.forEachIndexed { i, tool -> ToolCard(tool, shape = groupedShape(start + i, total)) }
         }
         return
     }
     val shown = open
     val stateText = stringResource(if (shown) R.string.session_tool_expanded else R.string.session_tool_collapsed)
     val actionLabel = stringResource(if (shown) R.string.session_collapse else R.string.session_expand)
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = groupedShape(start, total), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.animateContentSize()) {
             Row(
                 Modifier
@@ -263,7 +279,7 @@ private fun ToolRun(run: List<ToolPart>) {
                 Text(
                     pluralStringResource(R.plurals.tools_group, run.size, run.size),
                     Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                 )
                 OcIcon(if (shown) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(20.dp))
@@ -275,4 +291,23 @@ private fun ToolRun(run: List<ToolPart>) {
             }
         }
     }
+}
+
+private fun toolEntries(
+    segment: List<Any>,
+    grouping: Boolean,
+): Int {
+    var n = 0
+    var i = 0
+    while (i < segment.size) {
+        if (segment[i] is ToolPart) {
+            var len = 0
+            while (i + len < segment.size && segment[i + len] is ToolPart) len++
+            n += if (grouping && len >= 2) 1 else len
+            i += len
+        } else {
+            i++
+        }
+    }
+    return n
 }

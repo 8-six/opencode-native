@@ -41,7 +41,7 @@ object OcLog {
         message: String,
         cause: Throwable?,
     ) {
-        val line = "${System.currentTimeMillis()} $level/$tag: $message${cause?.let { " (${it.javaClass.simpleName})" } ?: ""}"
+        val line = "${java.time.Instant.now()} $level/$tag: $message${cause?.let { " (${it.javaClass.simpleName})" } ?: ""}"
         buffer.addLast(line)
         while (buffer.size > CAPACITY) buffer.pollFirst()
         runCatching {

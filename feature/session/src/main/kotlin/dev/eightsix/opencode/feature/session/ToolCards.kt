@@ -188,7 +188,7 @@ fun ToolCard(
                     ) {
                         Text(
                             titleOf(kind, tool.name),
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -196,7 +196,7 @@ fun ToolCard(
                             Text(
                                 it,
                                 Modifier.weight(1f, fill = false),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -216,7 +216,7 @@ fun ToolCard(
                     Column(Modifier.weight(1f)) {
                         Text(
                             titleOf(kind, tool.name),
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -297,7 +297,7 @@ private fun ToolBody(
         }
     }
     (state as? ToolState.Error)?.error?.message?.takeIf { it.isNotBlank() }?.let {
-        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     }
 }
 
@@ -311,7 +311,7 @@ private fun Mono(
         Text(
             text.take(MAX_BODY),
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(10.dp),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             fontFamily = FontFamily.Monospace,
             color = color,
             softWrap = false,
@@ -335,7 +335,7 @@ private fun DiffLines(lines: List<String>) {
                             .fillMaxWidth()
                             .background(if (line.startsWith("+")) add else del)
                             .padding(horizontal = 12.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontFamily = FontFamily.Monospace,
                         softWrap = false,
                     )

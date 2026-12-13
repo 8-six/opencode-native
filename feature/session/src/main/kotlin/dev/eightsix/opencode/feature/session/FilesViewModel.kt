@@ -136,7 +136,9 @@ class FilesViewModel
                 viewModelScope.launch {
                     delay(SEARCH_DEBOUNCE_MS)
                     val found = runCatching { api().fsFind(directory, query.trim(), "file", SEARCH_LIMIT) }.getOrDefault(emptyList())
-                    _state.update { it.copy(results = found) }
+                    // The server matches fuzzily; keep only paths that contain the query.
+                    val exact = found.filter { it.path.contains(query.trim(), ignoreCase = true) }
+                    _state.update { it.copy(results = exact) }
                 }
         }
 
