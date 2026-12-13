@@ -1,0 +1,146 @@
+package dev.eightsix.opencode.feature.session
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.eightsix.opencode.core.common.AppError
+import dev.eightsix.opencode.core.data.connection.ConnectionManager
+import dev.eightsix.opencode.core.model.FsEntry
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Key of the project root in [FilesState.children]. */
+internal const val ROOT = ""
+
+/** An open file: its first 64 KiB as text, or a reason there is no text. */
+data class FilePreview(
+    val entry: FsEntry,
+    val text: String? = null,
+    val truncated: Boolean = false,
+    val binary: Boolean = false,
+    val loading: Boolean = true,
+    val error: AppError? = null,
+)
+
+/** Lazily loaded project tree plus the open file and the search results (06 §10). */
+data class FilesState(
+    val directory: String,
+    val children: Map<String, List<FsEntry>> = emptyMap(),
+    val expanded: Set<String> = emptySet(),
+    val loading: Set<String> = setOf(ROOT),
+    val error: AppError? = null,
+    val preview: FilePreview? = null,
+    val query: String = "",
+    val results: List<FsEntry>? = null,
+)
+
+@HiltViewModel(assistedFactory = FilesViewModel.Factory::class)
+class FilesViewModel
+    @AssistedInject
+    constructor(
+        @Assisted("serverId") private val serverId: String,
+        @Assisted("directory") private val directory: String,
+        private val manager: ConnectionManager,
+    ) : ViewModel() {
+        @AssistedFactory
+        interface Factory {
+            fun create(
+                @Assisted("serverId") serverId: String,
+                @Assisted("directory") directory: String,
+            ): FilesViewModel
+        }
+
+        private val _state = MutableStateFlow(FilesState(directory))
+        val state: StateFlow<FilesState> = _state.asStateFlow()
+        private var searchJob: Job? = null
+
+        init {
+            load(ROOT)
+        }
+
+        private suspend fun api() = manager.connections.value[serverId]?.api ?: manager.connection(serverId)?.api ?: error("Not connected")
+
+        private fun Throwable.asAppError(): AppError = this as? AppError ?: AppError.Network(java.io.IOException(message))
+
+        fun load(dir: String) {
+            viewModelScope.launch {
+                _state.update { it.copy(loading = it.loading + dir, error = null) }
+                val result =
+                    runCatching {
+                        api().fsList(directory, dir.ifEmpty { null }).sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
+                    }
+                _state.update { s ->
+                    result.fold(
+                        { list -> s.copy(children = s.children + (dir to list), loading = s.loading - dir) },
+                        { e -> s.copy(loading = s.loading - dir, error = e.asAppError(), expanded = s.expanded - dir) },
+                    )
+                }
+            }
+        }
+
+        fun refresh() {
+            _state.update { it.copy(children = emptyMap()) }
+            load(ROOT)
+            _state.value.expanded.forEach(::load)
+        }
+
+        fun toggle(entry: FsEntry) {
+            val open = entry.path in _state.value.expanded
+            _state.update { it.copy(expanded = if (open) it.expanded - entry.path else it.expanded + entry.path) }
+            if (!open && entry.path !in _state.value.children) load(entry.path)
+        }
+
+        fun open(entry: FsEntry) {
+            _state.update { it.copy(preview = FilePreview(entry)) }
+            viewModelScope.launch {
+                val result = runCatching { api().fsRead(directory, entry.path, "bytes=0-$PREVIEW_LAST_BYTE") }
+                _state.update { s ->
+                    if (s.preview?.entry?.path != entry.path) return@update s
+                    s.copy(
+                        preview =
+                            result.fold(
+                                { bytes ->
+                                    val binary = bytes.any { it == 0.toByte() }
+                                    FilePreview(
+                                        entry,
+                                        text = if (binary) null else String(bytes, Charsets.UTF_8),
+                                        truncated = bytes.size > PREVIEW_LAST_BYTE,
+                                        binary = binary,
+                                        loading = false,
+                                    )
+                                },
+                                { e -> FilePreview(entry, loading = false, error = e.asAppError()) },
+                            ),
+                    )
+                }
+            }
+        }
+
+        fun closePreview() = _state.update { it.copy(preview = null) }
+
+        fun search(query: String) {
+            _state.update { it.copy(query = query, results = if (query.isBlank()) null else it.results) }
+            searchJob?.cancel()
+            if (query.isBlank()) return
+            searchJob =
+                viewModelScope.launch {
+                    delay(SEARCH_DEBOUNCE_MS)
+                    val found = runCatching { api().fsFind(directory, query.trim(), "file", SEARCH_LIMIT) }.getOrDefault(emptyList())
+                    _state.update { it.copy(results = found) }
+                }
+        }
+
+        private companion object {
+            const val PREVIEW_LAST_BYTE = 65_535
+            const val SEARCH_DEBOUNCE_MS = 250L
+            const val SEARCH_LIMIT = 50
+        }
+    }

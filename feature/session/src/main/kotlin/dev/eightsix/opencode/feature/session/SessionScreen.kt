@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -30,6 +31,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -56,6 +58,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -75,6 +79,7 @@ fun SessionScreen(
     onBack: () -> Unit,
     onOpenSession: (String) -> Unit,
     onOpenTerminal: () -> Unit,
+    onOpenFiles: (String) -> Unit,
     modifier: Modifier = Modifier,
     key: String? = null,
     viewModel: SessionViewModel =
@@ -91,7 +96,6 @@ fun SessionScreen(
     val commands by viewModel.commands.collectAsState()
     val files by viewModel.files.collectAsState()
     val diff by viewModel.diff.collectAsState()
-    val browser by viewModel.browser.collectAsState()
     var renaming by remember { mutableStateOf(false) }
     Scaffold(
         modifier = modifier.imePadding().nestedScroll(scroll.nestedScrollConnection),
@@ -127,7 +131,10 @@ fun SessionScreen(
                             text = { Text(stringResource(R.string.session_files)) },
                             onClick = {
                                 menu = false
-                                viewModel.openBrowser()
+                                state.session
+                                    ?.location
+                                    ?.directory
+                                    ?.let(onOpenFiles)
                             },
                         )
                         DropdownMenuItem(
@@ -163,7 +170,7 @@ fun SessionScreen(
             )
         },
         bottomBar = {
-            Column(Modifier.navigationBarsPadding()) {
+            Column(Modifier.navigationBarsPadding().displayCutoutPadding()) {
                 actionError?.let {
                     Text(it.userMessage(), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
                 }
@@ -195,7 +202,6 @@ fun SessionScreen(
             }
         },
     ) { padding ->
-        browser?.let { FilesSheet(it, viewModel::openEntry, viewModel::browserUp, viewModel::closeBrowser) }
         diff?.let { ChangesSheet(it, viewModel::closeDiff) }
         picker?.let { PickerSheet(it, viewModel::choose, viewModel::closePicker) }
         if (renaming) {
@@ -305,12 +311,15 @@ private fun Composer(
     onTypeMention: (String) -> Unit,
     onClearMention: () -> Unit,
 ) {
-    var text by rememberSaveable { mutableStateOf("") }
+    var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
+    val text = value.text
+    val head = text.take(value.selection.end)
+    val setText = { s: String -> value = TextFieldValue(s, TextRange(s.length)) }
     val currentOnTypeSlash by rememberUpdatedState(onTypeSlash)
     val query = SlashCommands.query(text)
     LaunchedEffect(query != null) { if (query != null) currentOnTypeSlash() }
     var attachments by remember { mutableStateOf(emptyList<dev.eightsix.opencode.core.network.PromptFileInput>()) }
-    val mention = Mentions.query(text)
+    val mention = Mentions.query(head)
     val currentOnMention by rememberUpdatedState(onTypeMention)
     val currentOnClear by rememberUpdatedState(onClearMention)
     LaunchedEffect(mention) {
@@ -322,22 +331,35 @@ private fun Composer(
         }
     }
     Column {
-        if (mention != null) {
-            files.forEach { f ->
-                ListItem(
-                    headlineContent = { Text(f.name, maxLines = 1) },
-                    supportingContent = { Text(f.path, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    modifier = Modifier.clickable { text = Mentions.insert(text, f.path) },
-                )
+        if (mention != null && files.isNotEmpty()) {
+            SuggestionList {
+                files.forEach { f ->
+                    ListItem(
+                        headlineContent = { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = { Text(f.path, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier =
+                            Modifier.clickable {
+                                val inserted = Mentions.insert(head, f.path)
+                                value = TextFieldValue(inserted + text.drop(head.length), TextRange(inserted.length))
+                            },
+                    )
+                }
             }
         }
         if (query != null) {
-            commands.filter { it.name.startsWith(query, ignoreCase = true) }.take(MAX_SUGGESTIONS).forEach { cmd ->
-                ListItem(
-                    headlineContent = { Text("/" + cmd.name) },
-                    supportingContent = cmd.description?.let { d -> { Text(d, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-                    modifier = Modifier.clickable { text = "/" + cmd.name + " " },
-                )
+            val matches = commands.filter { it.name.startsWith(query, ignoreCase = true) }.take(MAX_SUGGESTIONS)
+            if (matches.isNotEmpty()) {
+                SuggestionList {
+                    matches.forEach { cmd ->
+                        ListItem(
+                            headlineContent = { Text("/" + cmd.name) },
+                            supportingContent = cmd.description?.let { d -> { Text(d, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            modifier = Modifier.clickable { setText("/" + cmd.name + " ") },
+                        )
+                    }
+                }
             }
         }
         state.inbox.forEach { item ->
@@ -374,8 +396,8 @@ private fun Composer(
         ) {
             Column(Modifier.padding(bottom = 4.dp)) {
                 TextField(
-                    value = text,
-                    onValueChange = { text = it },
+                    value = value,
+                    onValueChange = { value = it },
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text(stringResource(R.string.session_composer_hint)) },
                     maxLines = MAX_LINES,
@@ -403,7 +425,7 @@ private fun Composer(
                         FilledIconButton(
                             onClick = {
                                 onSend(text, attachments)
-                                text = ""
+                                setText("")
                                 attachments = emptyList()
                             },
                             enabled = text.isNotBlank(),
@@ -413,6 +435,15 @@ private fun Composer(
             }
         }
     }
+}
+
+@Composable
+private fun SuggestionList(content: @Composable () -> Unit) {
+    Surface(
+        Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) { Column { content() } }
 }
 
 private const val MAX_RESOURCES = 3

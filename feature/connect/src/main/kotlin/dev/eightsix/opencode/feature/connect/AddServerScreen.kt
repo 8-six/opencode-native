@@ -94,6 +94,10 @@ fun AddServerScreen(
         )
     }
     val connect = { viewModel.connect(name, url, username, password) }
+    val urlInvalid = url.isNotBlank() && !URL_PATTERN.matches(url.trim())
+    val formScroll = rememberScrollState()
+    LaunchedEffect(state.error) { if (state.error != null) formScroll.animateScrollTo(formScroll.maxValue) }
+    val edited = { if (!state.busy) viewModel.consumed() }
 
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
@@ -114,7 +118,7 @@ fun AddServerScreen(
             Modifier
                 .padding(padding)
                 .imePadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(formScroll)
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -134,7 +138,10 @@ fun AddServerScreen(
                     }
                     OutlinedTextField(
                         value = link,
-                        onValueChange = { link = it },
+                        onValueChange = {
+                            link = it
+                            edited()
+                        },
                         label = { Text(stringResource(R.string.add_pair_or_paste)) },
                         isError = state.invalidLink,
                         supportingText = if (state.invalidLink) ({ Text(stringResource(R.string.add_pair_invalid)) }) else null,
@@ -158,7 +165,10 @@ fun AddServerScreen(
             )
             OutlinedTextField(
                 name,
-                { name = it },
+                {
+                    name = it
+                    edited()
+                },
                 Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.add_name)) },
                 singleLine = true,
@@ -167,8 +177,13 @@ fun AddServerScreen(
             )
             OutlinedTextField(
                 url,
-                { url = it },
+                {
+                    url = it
+                    edited()
+                },
                 Modifier.fillMaxWidth(),
+                isError = urlInvalid,
+                supportingText = if (urlInvalid) ({ Text(stringResource(R.string.add_url_invalid)) }) else null,
                 label = { Text(stringResource(R.string.add_url)) },
                 placeholder = { Text(stringResource(R.string.add_url_hint)) },
                 singleLine = true,
@@ -177,7 +192,10 @@ fun AddServerScreen(
             )
             OutlinedTextField(
                 username,
-                { username = it },
+                {
+                    username = it
+                    edited()
+                },
                 Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.add_username)) },
                 singleLine = true,
@@ -186,7 +204,10 @@ fun AddServerScreen(
             )
             OutlinedTextField(
                 password,
-                { password = it },
+                {
+                    password = it
+                    edited()
+                },
                 Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.add_password)) },
                 singleLine = true,
@@ -206,7 +227,7 @@ fun AddServerScreen(
             }
             Button(
                 onClick = { connect() },
-                enabled = url.isNotBlank() && !state.busy,
+                enabled = url.isNotBlank() && !urlInvalid && !state.busy,
                 modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
             ) {
                 if (state.busy) {
@@ -218,3 +239,5 @@ fun AddServerScreen(
         }
     }
 }
+
+private val URL_PATTERN = Regex("^(https?://)?[^\\s/:]+(:\\d+)?(/\\S*)?$")

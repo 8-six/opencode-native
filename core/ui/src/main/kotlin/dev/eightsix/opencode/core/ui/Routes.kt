@@ -46,6 +46,12 @@ data class ServerSettingsRoute(
 ) : NavKey
 
 @Serializable
+data class FilesRoute(
+    val serverId: String,
+    val directory: String,
+) : NavKey
+
+@Serializable
 data class TerminalRoute(
     val serverId: String,
     val sessionId: String,

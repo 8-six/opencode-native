@@ -84,11 +84,12 @@ fun HomeScreen(
     onBack: () -> Unit,
     onOpenSession: (String) -> Unit,
     onOpenServerSettings: () -> Unit,
+    onOpenFiles: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel<HomeViewModel, HomeViewModel.Factory>(creationCallback = { it.create(serverId) }),
 ) {
     val state by viewModel.state.collectAsState()
-    var picking by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf<ProjectPick?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(HomeFilter.All) }
     val rows =
@@ -126,6 +127,10 @@ fun HomeScreen(
                     }
                 },
                 actions = {
+                    val filesLabel = stringResource(R.string.home_browse_files)
+                    IconButton(onClick = {
+                        if (state.projects.size == 1) onOpenFiles(state.projects[0].canonical) else picking = ProjectPick.Files
+                    }) { OcIcon(OcIcons.FolderOpen, filesLabel) }
                     val label = stringResource(R.string.server_settings_title)
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
@@ -141,7 +146,13 @@ fun HomeScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = {
-                    if (state.projects.size == 1) viewModel.createSession(state.projects[0].canonical, onOpenSession) else picking = true
+                    if (state.projects.size ==
+                        1
+                    ) {
+                        viewModel.createSession(state.projects[0].canonical, onOpenSession)
+                    } else {
+                        picking = ProjectPick.NewSession
+                    }
                 },
                 icon = { OcIcon(OcIcons.Add, null) },
                 text = { Text(stringResource(R.string.home_new_session)) },
@@ -234,10 +245,10 @@ fun HomeScreen(
             }
         }
     }
-    if (picking) {
-        ModalBottomSheet(onDismissRequest = { picking = false }) {
+    picking?.let { mode ->
+        ModalBottomSheet(onDismissRequest = { picking = null }) {
             Text(
-                stringResource(R.string.home_choose_project),
+                stringResource(if (mode == ProjectPick.Files) R.string.home_browse_files else R.string.home_choose_project),
                 Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.titleLarge,
             )
@@ -252,8 +263,14 @@ fun HomeScreen(
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier =
                         Modifier.fillMaxWidth().clickable(role = Role.Button) {
-                            picking = false
-                            viewModel.createSession(project.canonical, onOpenSession)
+                            picking = null
+                            if (mode ==
+                                ProjectPick.Files
+                            ) {
+                                onOpenFiles(project.canonical)
+                            } else {
+                                viewModel.createSession(project.canonical, onOpenSession)
+                            }
                         },
                 )
             }
@@ -336,3 +353,5 @@ private enum class HomeFilter(
     Running(R.string.home_filter_running),
     NeedsInput(R.string.home_filter_needs_input),
 }
+
+private enum class ProjectPick { NewSession, Files }

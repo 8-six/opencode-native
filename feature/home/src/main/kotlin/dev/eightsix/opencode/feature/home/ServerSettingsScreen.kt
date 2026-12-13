@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -92,13 +93,20 @@ fun ServerSettingsScreen(
                 }
                 section(R.string.server_settings_providers)
                 items(state.providers, key = { "p" + it.id }) { p ->
-                    ListItem(headlineContent = { Text(p.name) }, supportingContent = { Text(p.activation) })
+                    ListItem(
+                        headlineContent = { Text(p.name) },
+                        supportingContent = { Text(p.activation) },
+                        leadingContent = { OcIcon(OcIcons.SmartToy, null) },
+                    )
                 }
                 section(R.string.server_settings_integrations)
-                items(state.integrations, key = { "i" + it.id }) { i ->
+                items(state.integrations.sortedByDescending { it.connections.isNotEmpty() }, key = { "i" + it.id }) { i ->
                     ListItem(
                         headlineContent = { Text(i.name) },
-                        supportingContent = { Text(stringResource(R.string.server_settings_connections, i.connections.size)) },
+                        leadingContent = { OcIcon(if (i.connections.isEmpty()) OcIcons.LockOpen else OcIcons.Key, null) },
+                        supportingContent = {
+                            Text(pluralStringResource(R.plurals.server_settings_connections, i.connections.size, i.connections.size))
+                        },
                         trailingContent = {
                             if (i.methods.any { it.type != "env" }) {
                                 TextButton(onClick = { connecting = i }) { Text(stringResource(R.string.integration_connect)) }
@@ -107,11 +115,14 @@ fun ServerSettingsScreen(
                     )
                 }
                 section(R.string.server_settings_plugins)
-                items(state.plugins, key = { "g" + it.id }) { p -> ListItem(headlineContent = { Text(p.id) }) }
+                items(state.plugins, key = { "g" + it.id }) { p ->
+                    ListItem(headlineContent = { Text(p.id) }, leadingContent = { OcIcon(OcIcons.Extension, null) })
+                }
                 section(R.string.server_settings_saved)
                 items(state.saved, key = { "s" + it.id }) { s ->
                     ListItem(
                         headlineContent = { Text(s.action) },
+                        leadingContent = { OcIcon(OcIcons.Shield, null) },
                         supportingContent = { Text(s.resource, maxLines = 2) },
                         trailingContent = {
                             IconButton(onClick = { viewModel.removeSaved(s.id) }) {
@@ -221,7 +232,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(title: Int) {
     item(key = "h" + title) {
         Text(
             stringResource(title),
-            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
         )

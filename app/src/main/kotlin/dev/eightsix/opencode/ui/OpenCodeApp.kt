@@ -37,6 +37,7 @@ import androidx.navigation3.ui.NavDisplay
 import dev.eightsix.opencode.R
 import dev.eightsix.opencode.core.ui.AddServerRoute
 import dev.eightsix.opencode.core.ui.EditServerRoute
+import dev.eightsix.opencode.core.ui.FilesRoute
 import dev.eightsix.opencode.core.ui.HomeRoute
 import dev.eightsix.opencode.core.ui.McpRoute
 import dev.eightsix.opencode.core.ui.OnboardingRoute
@@ -52,6 +53,7 @@ import dev.eightsix.opencode.feature.connect.ServerListScreen
 import dev.eightsix.opencode.feature.home.HomeScreen
 import dev.eightsix.opencode.feature.home.McpScreen
 import dev.eightsix.opencode.feature.home.ServerSettingsScreen
+import dev.eightsix.opencode.feature.session.FilesScreen
 import dev.eightsix.opencode.feature.session.SessionScreen
 import dev.eightsix.opencode.feature.session.TerminalScreen
 import dev.eightsix.opencode.feature.settings.SettingsScreen
@@ -137,6 +139,7 @@ fun OpenCodeApp(
                         onOpenSession = { backStack.add(SessionRoute(key.serverId, it)) },
                         onOpenServerSettings = { backStack.add(ServerSettingsRoute(key.serverId)) },
                         onOpenTerminal = { backStack.add(TerminalRoute(key.serverId, it)) },
+                        onOpenFiles = { backStack.add(FilesRoute(key.serverId, it)) },
                     )
                 }
                 entry<ServerSettingsRoute> { key ->
@@ -159,7 +162,11 @@ fun OpenCodeApp(
                         onBack = { backStack.removeLastOrNull() },
                         onOpenSession = { backStack.add(SessionRoute(key.serverId, it)) },
                         onOpenTerminal = { backStack.add(TerminalRoute(key.serverId, key.sessionId)) },
+                        onOpenFiles = { backStack.add(FilesRoute(key.serverId, it)) },
                     )
+                }
+                entry<FilesRoute> { key ->
+                    FilesScreen(key.serverId, key.directory, onBack = { backStack.removeLastOrNull() })
                 }
                 entry<TerminalRoute> { key ->
                     TerminalScreen(key.serverId, key.sessionId, onBack = { backStack.removeLastOrNull() })
@@ -211,14 +218,15 @@ private fun HomeEntry(
     onOpenSession: (String) -> Unit,
     onOpenServerSettings: () -> Unit,
     onOpenTerminal: (String) -> Unit,
+    onOpenFiles: (String) -> Unit,
 ) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth < ExpandedWidth) {
-            HomeScreen(serverId, onBack, onOpenSession, onOpenServerSettings)
+            HomeScreen(serverId, onBack, onOpenSession, onOpenServerSettings, onOpenFiles)
         } else {
             Row(Modifier.fillMaxSize()) {
-                HomeScreen(serverId, onBack, { selected = it }, onOpenServerSettings, Modifier.weight(LIST_WEIGHT))
+                HomeScreen(serverId, onBack, { selected = it }, onOpenServerSettings, onOpenFiles, Modifier.weight(LIST_WEIGHT))
                 VerticalDivider()
                 val open = selected
                 if (open == null) {
@@ -232,6 +240,7 @@ private fun HomeEntry(
                         onBack = { selected = null },
                         onOpenSession = { selected = it },
                         onOpenTerminal = { onOpenTerminal(open) },
+                        onOpenFiles = onOpenFiles,
                         modifier = Modifier.weight(DETAIL_WEIGHT),
                         key = open,
                     )

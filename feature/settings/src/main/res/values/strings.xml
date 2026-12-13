@@ -6,13 +6,13 @@
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
-    <string name="settings_color">Colour</string>
+    <string name="settings_color">Color</string>
     <string name="settings_color_dynamic">Dynamic</string>
     <string name="settings_color_brand">Brand</string>
     <string name="settings_color_seed">Custom accent</string>
     <string name="settings_pure_black">Pure black in dark theme</string>
     <string name="settings_reduce_motion">Reduce motion</string>
-    <string name="settings_behavior">Behaviour</string>
+    <string name="settings_behavior">Behavior</string>
     <string name="settings_enter_to_send">Enter sends the message</string>
     <string name="settings_keep_screen_on">Keep screen on while the agent works</string>
     <string name="settings_busy_delivery">When the agent is busy</string>

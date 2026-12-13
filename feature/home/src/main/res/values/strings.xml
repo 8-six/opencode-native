@@ -2,6 +2,7 @@
 <resources>
     <string name="home_empty_title">No sessions yet</string>
     <string name="home_new_session">New session</string>
+    <string name="home_browse_files">Browse files</string>
     <string name="home_choose_project">Choose a project</string>
     <string name="home_no_projects">This server has no projects yet. Open one on your computer first.</string>
     <string name="home_untitled">Untitled session</string>
@@ -37,7 +38,11 @@
     <string name="server_settings_integrations">Integrations</string>
     <string name="server_settings_plugins">Plugins</string>
     <string name="server_settings_saved">Saved permissions</string>
-    <string name="server_settings_connections">%1$d connections</string>
+    <plurals name="server_settings_connections">
+        <item quantity="zero">Not connected</item>
+        <item quantity="one">%1$d connection</item>
+        <item quantity="other">%1$d connections</item>
+    </plurals>
     <string name="server_settings_remove">Forget this rule</string>
     <string name="server_settings_partial">Some sections failed to load. Tap to retry.</string>
     <string name="integration_connect">Connect</string>

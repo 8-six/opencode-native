@@ -32,6 +32,7 @@
     <string name="add_scan_body">Point the camera at the QR code.</string>
     <string name="add_scan_open">Scan code</string>
     <string name="add_pair_or_paste">Pairing link</string>
+    <string name="add_url_invalid">Enter a host, such as 192.168.1.5:4096, or a full http(s) address.</string>
     <string name="add_url_hint">https://host:4096</string>
     <string name="add_show_password">Show password</string>
     <string name="add_hide_password">Hide password</string>

@@ -21,6 +21,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -59,7 +60,7 @@ fun SettingsScreen(
         },
     ) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            Section(R.string.settings_appearance)
+            Section(R.string.settings_appearance, OcIcons.Palette)
             Label(R.string.settings_theme)
             Chips(
                 listOf(
@@ -78,22 +79,32 @@ fun SettingsScreen(
                 ),
                 prefs.colorSource,
             ) { v -> viewModel.update { it.copy(colorSource = v) } }
-            Toggle(R.string.settings_pure_black, prefs.pureBlack) { v -> viewModel.update { it.copy(pureBlack = v) } }
-            Toggle(R.string.settings_reduce_motion, prefs.motion == MotionPreference.Reduced) { v ->
+            Toggle(R.string.settings_pure_black, OcIcons.Contrast, prefs.pureBlack) { v -> viewModel.update { it.copy(pureBlack = v) } }
+            Toggle(R.string.settings_reduce_motion, OcIcons.Speed, prefs.motion == MotionPreference.Reduced) { v ->
                 viewModel.update { it.copy(motion = if (v) MotionPreference.Reduced else MotionPreference.Expressive) }
             }
-            Section(R.string.settings_behavior)
-            Toggle(R.string.settings_enter_to_send, prefs.enterToSend) { v -> viewModel.update { it.copy(enterToSend = v) } }
-            Toggle(R.string.settings_keep_screen_on, prefs.keepScreenOn) { v -> viewModel.update { it.copy(keepScreenOn = v) } }
+            Section(R.string.settings_behavior, OcIcons.Tune)
+            Toggle(R.string.settings_enter_to_send, OcIcons.Keyboard, prefs.enterToSend) { v ->
+                viewModel.update { it.copy(enterToSend = v) }
+            }
+            Toggle(R.string.settings_keep_screen_on, OcIcons.Visibility, prefs.keepScreenOn) { v ->
+                viewModel.update { it.copy(keepScreenOn = v) }
+            }
             Label(R.string.settings_busy_delivery)
             Chips(
                 listOf(Delivery.Steer to R.string.settings_delivery_steer, Delivery.Queue to R.string.settings_delivery_queue),
                 prefs.busyDelivery,
             ) { v -> viewModel.update { it.copy(busyDelivery = v) } }
-            Section(R.string.settings_notify_section)
-            Toggle(R.string.settings_notify_needs_you, prefs.notifyNeedsYou) { v -> viewModel.update { it.copy(notifyNeedsYou = v) } }
-            Toggle(R.string.settings_notify_finished, prefs.notifyFinished) { v -> viewModel.update { it.copy(notifyFinished = v) } }
-            Toggle(R.string.settings_notify_errors, prefs.notifyErrors) { v -> viewModel.update { it.copy(notifyErrors = v) } }
+            Section(R.string.settings_notify_section, OcIcons.Notifications)
+            Toggle(R.string.settings_notify_needs_you, OcIcons.Bolt, prefs.notifyNeedsYou) { v ->
+                viewModel.update { it.copy(notifyNeedsYou = v) }
+            }
+            Toggle(R.string.settings_notify_finished, OcIcons.TaskAlt, prefs.notifyFinished) { v ->
+                viewModel.update { it.copy(notifyFinished = v) }
+            }
+            Toggle(R.string.settings_notify_errors, OcIcons.Warning, prefs.notifyErrors) { v ->
+                viewModel.update { it.copy(notifyErrors = v) }
+            }
             Label(R.string.settings_sync_label)
             Chips(
                 listOf(
@@ -103,12 +114,18 @@ fun SettingsScreen(
                 ),
                 prefs.backgroundSync,
             ) { v -> viewModel.update { it.copy(backgroundSync = v) } }
-            Section(R.string.settings_about)
-            ListItem(headlineContent = { Text(stringResource(R.string.settings_version, versionName)) })
-            Toggle(R.string.settings_auto_update, prefs.autoUpdateCheck) { v -> viewModel.update { it.copy(autoUpdateCheck = v) } }
+            Section(R.string.settings_about, OcIcons.Info)
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_version, versionName)) },
+                leadingContent = { OcIcon(OcIcons.Apps, null) },
+            )
+            Toggle(R.string.settings_auto_update, OcIcons.Download, prefs.autoUpdateCheck) { v ->
+                viewModel.update { it.copy(autoUpdateCheck = v) }
+            }
             val update by viewModel.updateState.collectAsState()
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_check_updates)) },
+                leadingContent = { OcIcon(OcIcons.Sync, null) },
                 supportingContent = {
                     Text(
                         stringResource(
@@ -128,6 +145,7 @@ fun SettingsScreen(
             val shareTitle = stringResource(R.string.settings_share_logs)
             ListItem(
                 headlineContent = { Text(shareTitle) },
+                leadingContent = { OcIcon(OcIcons.BugReport, null) },
                 modifier =
                     Modifier.clickable {
                         val send =
@@ -144,8 +162,18 @@ fun SettingsScreen(
 private const val LOG_LINES = 500
 
 @Composable
-private fun Section(title: Int) {
-    Text(stringResource(title), Modifier.padding(top = 24.dp, bottom = 8.dp), style = MaterialTheme.typography.titleMedium)
+private fun Section(
+    title: Int,
+    icon: Int,
+) {
+    Row(
+        Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        OcIcon(icon, null)
+        Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+    }
 }
 
 @Composable
@@ -169,11 +197,13 @@ private fun <T> Chips(
 @Composable
 private fun Toggle(
     label: Int,
+    icon: Int,
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
     ListItem(
         headlineContent = { Text(stringResource(label)) },
+        leadingContent = { OcIcon(icon, null) },
         trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
         modifier = Modifier.clickable { onChange(!checked) },
     )

@@ -24,13 +24,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class BrowserState(
-    val path: String? = null,
-    val entries: List<dev.eightsix.opencode.core.model.FsEntry> = emptyList(),
-    val previewName: String? = null,
-    val preview: String? = null,
-)
-
 data class PickerItem(
     val id: String,
     val title: String,
@@ -214,47 +207,6 @@ class SessionViewModel
                     is OcResult.Failure -> report(OcResult.Failure(r.error))
                 }
             }
-        }
-
-        val browser = MutableStateFlow<BrowserState?>(null)
-
-        fun openBrowser(path: String? = null) {
-            val c = controller.value ?: return
-            viewModelScope.launch {
-                when (val r = c.listDir(path)) {
-                    is OcResult.Success -> browser.value = BrowserState(path, r.value)
-                    is OcResult.Failure -> actionError.value = r.error
-                }
-            }
-        }
-
-        fun openEntry(entry: dev.eightsix.opencode.core.model.FsEntry) {
-            val c = controller.value ?: return
-            if (entry.isDirectory) return openBrowser(entry.path)
-            viewModelScope.launch {
-                when (val r = c.readFile(entry.path)) {
-                    is OcResult.Success -> browser.update { it?.copy(previewName = entry.name, preview = r.value) }
-                    is OcResult.Failure -> actionError.value = r.error
-                }
-            }
-        }
-
-        fun browserUp() {
-            val cur = browser.value ?: return
-            if (cur.preview != null) {
-                browser.value = cur.copy(previewName = null, preview = null)
-            } else {
-                val parent =
-                    cur.path
-                        ?.trimEnd('/')
-                        ?.substringBeforeLast('/', "")
-                        ?.takeIf { it.isNotEmpty() }
-                if (cur.path == null) browser.value = null else openBrowser(parent)
-            }
-        }
-
-        fun closeBrowser() {
-            browser.value = null
         }
 
         fun revertTo(messageId: String) {

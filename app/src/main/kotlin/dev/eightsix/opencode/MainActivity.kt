@@ -60,9 +60,11 @@ class MainActivity : ComponentActivity() {
         // Hilt injects `watcher` in super.onCreate(), so it can only be used from here on.
         watcher.start()
         // Ask for notifications only once there is a server to notify about, not on the first screen.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val asked = getSharedPreferences("permissions", MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !asked.getBoolean(KEY_ASKED_NOTIFICATIONS, false)) {
             lifecycleScope.launch {
                 serverStore.state.first { it.profiles.isNotEmpty() }
+                asked.edit().putBoolean(KEY_ASKED_NOTIFICATIONS, true).apply()
                 askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
@@ -138,3 +140,5 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 }
+
+private const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
