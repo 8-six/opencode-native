@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -39,13 +41,17 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.ClipEntry
@@ -78,11 +84,14 @@ fun FilesScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val preview = state.preview
+    var searching by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
     BackHandler(enabled = preview != null) { viewModel.closePreview() }
     if (preview != null) {
         PreviewPane(preview, onBack = viewModel::closePreview, onRetry = { viewModel.open(preview.entry) }, modifier = modifier)
     } else {
-        TreePane(state, TreeActions(viewModel::search, viewModel::refresh, viewModel::toggle, viewModel::open), onBack, modifier)
+        val actions = TreeActions(viewModel::search, viewModel::refresh, viewModel::toggle, viewModel::open)
+        TreePane(state, actions, TreeUi(searching, { searching = it }, listState), onBack, modifier)
     }
 }
 
@@ -91,10 +100,13 @@ fun FilesScreen(
 private fun TreePane(
     state: FilesState,
     actions: TreeActions,
+    ui: TreeUi,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var searching by rememberSaveable { mutableStateOf(false) }
+    val searching = ui.searching
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(searching) { if (searching && state.query.isEmpty()) focus.requestFocus() }
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -120,21 +132,25 @@ private fun TreePane(
                 },
                 actions = {
                     IconButton(onClick = {
-                        searching = !searching
-                        if (!searching) actions.search("")
+                        ui.onSearching(!searching)
+                        if (searching) actions.search("")
                     }) { OcIcon(if (searching) OcIcons.Close else OcIcons.Search, stringResource(R.string.files_search)) }
                     IconButton(onClick = actions.refresh) { OcIcon(OcIcons.Sync, stringResource(R.string.files_refresh)) }
                 },
             )
         },
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp)) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            state = ui.listState,
+            contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp),
+        ) {
             if (searching) {
                 item(key = "search") {
                     OutlinedTextField(
                         value = state.query,
                         onValueChange = actions.search,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(focus),
                         placeholder = { Text(stringResource(R.string.files_search_hint)) },
                         leadingIcon = { OcIcon(OcIcons.Search, null) },
                         singleLine = true,
@@ -151,7 +167,10 @@ private fun TreePane(
                     items(results.orEmpty(), key = { "r" + it.path }) { e ->
                         ListItem(
                             headlineContent = { Text(e.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
-                            supportingContent = { Text(e.path, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
+                            supportingContent =
+                                e.path.takeIf { it != e.name }?.let { p ->
+                                    { Text(p, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) }
+                                },
                             leadingContent = { OcIcon(fileIcon(e), null) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier.clickable(role = Role.Button) { actions.open(e) },
@@ -219,6 +238,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.treeItems(
         }
     }
 }
+
+internal class TreeUi(
+    val searching: Boolean,
+    val onSearching: (Boolean) -> Unit,
+    val listState: LazyListState,
+)
 
 internal class TreeActions(
     val search: (String) -> Unit,

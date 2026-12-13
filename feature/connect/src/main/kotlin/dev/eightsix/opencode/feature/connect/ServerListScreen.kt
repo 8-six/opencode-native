@@ -93,7 +93,7 @@ fun ServerListScreen(
                     TextButton(onClick = {
                         viewModel.remove(target.id)
                         removing = null
-                    }) { Text(stringResource(R.string.servers_remove)) }
+                    }) { Text(stringResource(R.string.servers_remove), color = MaterialTheme.colorScheme.error) }
                 },
                 dismissButton = {
                     TextButton(onClick = { removing = null }) { Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_cancel)) }
@@ -158,7 +158,7 @@ fun ServerListScreen(
                                         },
                                     )
                                     DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.servers_remove)) },
+                                        text = { Text(stringResource(R.string.servers_remove), color = MaterialTheme.colorScheme.error) },
                                         onClick = {
                                             menu = false
                                             removing = profile

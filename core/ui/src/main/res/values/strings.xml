@@ -3,6 +3,7 @@
     <string name="action_back">Back</string>
     <string name="action_retry">Retry</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_dismiss">Dismiss</string>
     <string name="action_copy">Copy</string>
     <string name="error_network">Can\'t reach the server.</string>
     <string name="error_unauthorized">Sign-in was rejected. Check the password or pair again.</string>

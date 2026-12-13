@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
@@ -66,7 +67,11 @@ fun EditServerScreen(
         },
     ) { padding ->
         if (profile == null) return@Scaffold
-        var name by rememberSaveable(profile.id) { mutableStateOf(profile.name) }
+        var name by rememberSaveable(profile.id) {
+            // A server saved without a name shows its address as the name; keep the optional field empty in that case.
+            mutableStateOf(profile.name.takeUnless { n -> profile.baseUrls.any { it.contains(n) } }.orEmpty())
+        }
+        var showPassword by rememberSaveable { mutableStateOf(false) }
         var urls by rememberSaveable(profile.id) { mutableStateOf(profile.baseUrls.joinToString("\n")) }
         var username by rememberSaveable(profile.id) { mutableStateOf(profile.username) }
         var password by rememberSaveable(profile.id) { mutableStateOf("") }
@@ -108,11 +113,15 @@ fun EditServerScreen(
                 supportingText = { Text(stringResource(R.string.edit_password_hint)) },
                 singleLine = true,
                 shape = MaterialTheme.shapes.large,
-                visualTransformation = PasswordVisualTransformation(),
+                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    val label = stringResource(if (showPassword) R.string.add_hide_password else R.string.add_show_password)
+                    IconButton(onClick = { showPassword = !showPassword }) {
+                        OcIcon(if (showPassword) OcIcons.VisibilityOff else OcIcons.Visibility, label)
+                    }
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             )
-            state.testVersion?.let { Text(stringResource(R.string.edit_test_ok, it), color = MaterialTheme.colorScheme.primary) }
-            state.error?.let { Text(it.userMessage(), color = MaterialTheme.colorScheme.error) }
             Button(
                 onClick = { viewModel.saveEdit(name, urls, username, password) },
                 enabled = !state.busy && urls.isNotBlank(),
@@ -127,6 +136,8 @@ fun EditServerScreen(
             ) {
                 Text(stringResource(R.string.edit_test))
             }
+            state.testVersion?.let { Text(stringResource(R.string.edit_test_ok, it), color = MaterialTheme.colorScheme.primary) }
+            state.error?.let { Text(it.userMessage(), color = MaterialTheme.colorScheme.error) }
         }
     }
 }

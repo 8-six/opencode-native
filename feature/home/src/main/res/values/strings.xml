@@ -44,6 +44,8 @@
         <item quantity="other">%1$d connections</item>
     </plurals>
     <string name="server_settings_remove">Forget this rule</string>
+    <string name="server_settings_search">Search integrations</string>
+    <string name="server_settings_no_match">No integrations match</string>
     <string name="server_settings_partial">Some sections failed to load. Tap to retry.</string>
     <string name="integration_connect">Connect</string>
     <string name="integration_signing_in">Signing in</string>

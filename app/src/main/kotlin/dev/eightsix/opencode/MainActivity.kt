@@ -2,16 +2,20 @@ package dev.eightsix.opencode
 
 import android.Manifest
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,6 +35,7 @@ import dev.eightsix.opencode.core.designsystem.theme.OpenCodeTheme
 import dev.eightsix.opencode.core.model.AppPrefs
 import dev.eightsix.opencode.core.model.BackgroundSync
 import dev.eightsix.opencode.core.model.MotionPreference
+import dev.eightsix.opencode.core.model.ThemeMode
 import dev.eightsix.opencode.feature.settings.UpdatePrompt
 import dev.eightsix.opencode.ui.DeepLink
 import dev.eightsix.opencode.ui.OpenCodeApp
@@ -74,6 +79,17 @@ class MainActivity : ComponentActivity() {
         setContent {
             val loaded by prefsStore.prefs.collectAsState(initial = null)
             val prefs = loaded ?: AppPrefs()
+            val dark =
+                when (prefs.themeMode) {
+                    ThemeMode.System -> isSystemInDarkTheme()
+                    ThemeMode.Light -> false
+                    ThemeMode.Dark -> true
+                }
+            DisposableEffect(dark) {
+                val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+                onDispose {}
+            }
             OpenCodeTheme(prefs) {
                 val background = MaterialTheme.colorScheme.background
                 SideEffect { window.setBackgroundDrawable(ColorDrawable(background.toArgb())) }

@@ -101,7 +101,9 @@ class FilesViewModel
         fun open(entry: FsEntry) {
             _state.update { it.copy(preview = FilePreview(entry)) }
             viewModelScope.launch {
-                val result = runCatching { api().fsRead(directory, entry.path, "bytes=0-$PREVIEW_LAST_BYTE") }
+                val result =
+                    runCatching { api().fsRead(directory, entry.path, "bytes=0-$PREVIEW_BYTES") }
+                        .recoverCatching { if ((it as? AppError.Server)?.status == RANGE_NOT_SATISFIABLE) ByteArray(0) else throw it }
                 _state.update { s ->
                     if (s.preview?.entry?.path != entry.path) return@update s
                     s.copy(
@@ -111,8 +113,8 @@ class FilesViewModel
                                     val binary = bytes.any { it == 0.toByte() }
                                     FilePreview(
                                         entry,
-                                        text = if (binary) null else String(bytes, Charsets.UTF_8),
-                                        truncated = bytes.size > PREVIEW_LAST_BYTE,
+                                        text = if (binary) null else String(bytes, 0, minOf(bytes.size, PREVIEW_BYTES), Charsets.UTF_8),
+                                        truncated = bytes.size > PREVIEW_BYTES,
                                         binary = binary,
                                         loading = false,
                                     )
@@ -139,7 +141,9 @@ class FilesViewModel
         }
 
         private companion object {
-            const val PREVIEW_LAST_BYTE = 65_535
+            /** Preview size; one extra byte is requested to tell a file of exactly this size from a longer one. */
+            const val PREVIEW_BYTES = 65_536
+            const val RANGE_NOT_SATISFIABLE = 416
             const val SEARCH_DEBOUNCE_MS = 250L
             const val SEARCH_LIMIT = 50
         }

@@ -19,8 +19,8 @@
     <string name="add_connect_button">Connect</string>
     <string name="servers_edit">Edit</string>
     <string name="edit_title">Edit server</string>
-    <string name="edit_urls">Server URLs</string>
-    <string name="edit_urls_hint">One per line. They are tried in order.</string>
+    <string name="edit_urls">Server URL</string>
+    <string name="edit_urls_hint">Add more on new lines. They are tried in order.</string>
     <string name="edit_password">New password</string>
     <string name="edit_password_hint">Leave blank to keep the saved one.</string>
     <string name="edit_test">Test connection</string>

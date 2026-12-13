@@ -6,11 +6,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -33,10 +39,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -49,6 +60,8 @@ import dev.eightsix.opencode.core.model.Delivery
 import dev.eightsix.opencode.core.model.MotionPreference
 import dev.eightsix.opencode.core.model.ThemeMode
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcIconBadge
+import dev.eightsix.opencode.core.ui.OcSettingRow
 import dev.eightsix.opencode.core.ui.groupedShape
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -109,6 +122,9 @@ fun SettingsScreen(
                         ),
                         prefs.colorSource,
                     ) { v -> viewModel.update { it.copy(colorSource = v) } }
+                }
+                if (prefs.colorSource == ColorSourceKind.Seed) {
+                    item { AccentRow(prefs.seedColor) { v -> viewModel.update { it.copy(seedColor = v) } } }
                 }
                 item {
                     SwitchRow(OcIcons.Contrast, R.string.settings_pure_black, R.string.settings_pure_black_desc, prefs.pureBlack) { v ->
@@ -182,7 +198,7 @@ fun SettingsScreen(
                 }
             }
             Group(R.string.settings_about) {
-                item { SettingRow(OcIcons.Info, stringResource(R.string.settings_version, versionName), null) }
+                item { OcSettingRow(OcIcons.Info, stringResource(R.string.settings_version, versionName), null) }
                 item {
                     SwitchRow(OcIcons.Download, R.string.settings_auto_update, null, prefs.autoUpdateCheck) { v ->
                         viewModel.update { it.copy(autoUpdateCheck = v) }
@@ -197,7 +213,7 @@ fun SettingsScreen(
                             update is UpdateState.Failed -> R.string.settings_update_failed
                             else -> null
                         }
-                    SettingRow(
+                    OcSettingRow(
                         OcIcons.Sync,
                         stringResource(R.string.settings_check_updates),
                         status?.let { stringResource(it) },
@@ -205,7 +221,7 @@ fun SettingsScreen(
                     )
                 }
                 item {
-                    SettingRow(
+                    OcSettingRow(
                         OcIcons.BugReport,
                         shareTitle,
                         null,
@@ -224,6 +240,57 @@ fun SettingsScreen(
 }
 
 private const val LOG_LINES = 500
+private const val NARROW_DP = 400
+private const val LARGE_FONT_SCALE = 1.15f
+
+private val ACCENTS =
+    listOf(
+        0xFF4F46E5.toInt() to R.string.settings_accent_indigo,
+        0xFF1E6FD9.toInt() to R.string.settings_accent_blue,
+        0xFF00796B.toInt() to R.string.settings_accent_teal,
+        0xFF2E7D32.toInt() to R.string.settings_accent_green,
+        0xFFEF6C00.toInt() to R.string.settings_accent_orange,
+        0xFFC62828.toInt() to R.string.settings_accent_red,
+        0xFFC2185B.toInt() to R.string.settings_accent_pink,
+        0xFF7B1FA2.toInt() to R.string.settings_accent_purple,
+    )
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AccentRow(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            OcIconBadge(OcIcons.Palette)
+            Text(stringResource(R.string.settings_accent), style = MaterialTheme.typography.bodyLarge)
+        }
+        FlowRow(
+            Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ACCENTS.forEach { (argb, name) ->
+                val color = Color(argb)
+                val label = stringResource(name)
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(color)
+                        .selectable(selected = argb == selected, role = Role.RadioButton, onClick = { onSelect(argb) })
+                        .semantics { contentDescription = label },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (argb == selected) {
+                        CompositionLocalProvider(LocalContentColor provides Color.White) { OcIcon(OcIcons.Check, null) }
+                    }
+                }
+            }
+        }
+    }
+}
 
 private class GroupScope {
     val rows = mutableListOf<@Composable () -> Unit>()
@@ -254,40 +321,6 @@ private fun Group(
 }
 
 @Composable
-private fun IconBadge(icon: Int) {
-    Box(
-        Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSecondaryContainer) { OcIcon(icon, null) }
-    }
-}
-
-@Composable
-private fun SettingRow(
-    icon: Int,
-    title: String,
-    supporting: String?,
-    modifier: Modifier = Modifier,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    Row(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        IconBadge(icon)
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (supporting != null) {
-                Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        trailing?.invoke()
-    }
-}
-
-@Composable
 private fun SwitchRow(
     icon: Int,
     title: Int,
@@ -295,7 +328,7 @@ private fun SwitchRow(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    SettingRow(
+    OcSettingRow(
         icon,
         stringResource(title),
         supporting?.let { stringResource(it) },
@@ -313,17 +346,36 @@ private fun <T> ChoiceRow(
 ) {
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            IconBadge(icon)
+            OcIconBadge(icon)
             Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
         }
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            options.forEachIndexed { i, (value, label) ->
-                SegmentedButton(
-                    selected = value == selected,
-                    onClick = { onSelect(value) },
-                    shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                    label = { Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                )
+        val config = LocalConfiguration.current
+        if (config.screenWidthDp < NARROW_DP || config.fontScale > LARGE_FONT_SCALE) {
+            Column(Modifier.selectableGroup()) {
+                options.forEach { (value, label) ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .selectable(selected = value == selected, role = Role.RadioButton, onClick = { onSelect(value) }),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        RadioButton(selected = value == selected, onClick = null)
+                        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        } else {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                options.forEachIndexed { i, (value, label) ->
+                    SegmentedButton(
+                        selected = value == selected,
+                        onClick = { onSelect(value) },
+                        shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                        label = { Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    )
+                }
             }
         }
     }

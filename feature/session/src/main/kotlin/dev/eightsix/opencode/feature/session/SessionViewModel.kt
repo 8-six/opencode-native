@@ -9,11 +9,15 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.eightsix.opencode.core.common.AppError
 import dev.eightsix.opencode.core.common.OcResult
 import dev.eightsix.opencode.core.data.connection.ConnectionManager
+import dev.eightsix.opencode.core.data.session.FreshSessions
 import dev.eightsix.opencode.core.data.session.SessionController
 import dev.eightsix.opencode.core.data.session.TranscriptState
 import dev.eightsix.opencode.core.datastore.AppPrefsStore
 import dev.eightsix.opencode.core.model.AppPrefs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -57,6 +61,13 @@ class SessionViewModel
         private val controller = MutableStateFlow<SessionController?>(null)
         val actionError = MutableStateFlow<AppError?>(null)
 
+        /** Draft attachments live here so they survive rotation. */
+        val attachments = MutableStateFlow<List<dev.eightsix.opencode.core.network.PromptFileInput>>(emptyList())
+
+        fun setAttachments(list: List<dev.eightsix.opencode.core.network.PromptFileInput>) {
+            attachments.value = list
+        }
+
         init {
             viewModelScope.launch {
                 val conn = manager.connection(serverId) ?: return@launch
@@ -76,6 +87,7 @@ class SessionViewModel
             files: List<dev.eightsix.opencode.core.network.PromptFileInput> = emptyList(),
         ) {
             val c = controller.value ?: return
+            FreshSessions.take(sessionId)
             viewModelScope.launch {
                 val prefs: AppPrefs = prefsStore.prefs.first()
                 report(c.send(text.trim(), prefs.busyDelivery.wire, files))
@@ -262,7 +274,22 @@ class SessionViewModel
             actionError.value = (result as? OcResult.Failure)?.error
         }
 
+        fun dismissActionError() {
+            actionError.value = null
+        }
+
         override fun onCleared() {
             controller.value?.stop()
+            val empty = state.value.loaded && state.value.messages.isEmpty()
+            val conn = manager.connections.value[serverId]
+            if (FreshSessions.take(sessionId) && empty && conn != null) {
+                // viewModelScope is already cancelled here, so the cleanup runs on its own scope.
+                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                    runCatching {
+                        conn.api.sessionRemove(sessionId)
+                        conn.live.removeSession(sessionId)
+                    }
+                }
+            }
         }
     }

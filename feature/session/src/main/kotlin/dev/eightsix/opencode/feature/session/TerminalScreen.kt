@@ -53,6 +53,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.model.PtyInfo
 import dev.eightsix.opencode.core.model.ShellInfo
+import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.userMessage
 
@@ -121,9 +122,23 @@ fun TerminalScreen(
                         Tab(tab == 2, { tab = 2 }, text = { Text(stringResource(R.string.jobs_tab)) })
                     }
                     when (tab) {
-                        0 -> PtyList(state.ptys, viewModel::openTerminal, viewModel::renameTerminal, viewModel::closeTerminal)
-                        1 -> ShellList(state.shells, viewModel::openShell, viewModel::killShell)
-                        else -> JobList(state.jobs, viewModel::cancelJob)
+                        0 -> {
+                            PtyList(
+                                state.ptys,
+                                viewModel::openTerminal,
+                                viewModel::renameTerminal,
+                                viewModel::closeTerminal,
+                                viewModel::newTerminal,
+                            )
+                        }
+
+                        1 -> {
+                            ShellList(state.shells, viewModel::openShell, viewModel::killShell) { running = true }
+                        }
+
+                        else -> {
+                            JobList(state.jobs, viewModel::cancelJob)
+                        }
                     }
                 }
             }
@@ -157,10 +172,18 @@ private fun PtyList(
     onOpen: (PtyInfo) -> Unit,
     onRename: (PtyInfo, String) -> Unit,
     onClose: (PtyInfo) -> Unit,
+    onNew: () -> Unit,
 ) {
     var renaming by remember { mutableStateOf<PtyInfo?>(null) }
     Column {
-        if (ptys.isEmpty()) EmptyHint(stringResource(R.string.terminal_empty))
+        if (ptys.isEmpty()) {
+            EmptyHint(
+                OcIcons.Terminal,
+                stringResource(R.string.terminal_empty),
+                stringResource(R.string.terminal_new),
+                onNew,
+            )
+        }
         LazyColumn {
             items(ptys, key = { it.id }) { pty ->
                 var menu by remember { mutableStateOf(false) }
@@ -216,9 +239,10 @@ private fun ShellList(
     shells: List<ShellInfo>,
     onOpen: (ShellInfo) -> Unit,
     onKill: (ShellInfo) -> Unit,
+    onRun: () -> Unit,
 ) {
     Column {
-        if (shells.isEmpty()) EmptyHint(stringResource(R.string.shells_empty))
+        if (shells.isEmpty()) EmptyHint(OcIcons.Code, stringResource(R.string.shells_empty), stringResource(R.string.shell_run), onRun)
         LazyColumn {
             items(shells, key = { it.id }) { shell ->
                 ListItem(
@@ -242,7 +266,7 @@ private fun JobList(
     onCancel: (JobRow) -> Unit,
 ) {
     Column {
-        if (jobs.isEmpty()) EmptyHint(stringResource(R.string.jobs_empty))
+        if (jobs.isEmpty()) EmptyHint(OcIcons.Schedule, stringResource(R.string.jobs_empty), null, null)
         LazyColumn {
             items(jobs, key = { it.id }) { job ->
                 ListItem(
@@ -342,8 +366,11 @@ private fun TerminalView(
 private fun Modifier.clickableRow(onClick: () -> Unit): Modifier = this.then(Modifier.clickable(onClick = onClick))
 
 @Composable
-private fun EmptyHint(text: String) {
-    Box(Modifier.fillMaxWidth().padding(top = 96.dp), contentAlignment = Alignment.Center) {
-        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+private fun EmptyHint(
+    icon: Int,
+    text: String,
+    actionLabel: String?,
+    onAction: (() -> Unit)?,
+) {
+    OcEmptyState(icon, text, Modifier.padding(top = 48.dp), actionLabel, onAction)
 }

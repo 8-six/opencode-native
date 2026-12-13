@@ -16,6 +16,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -39,6 +40,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.model.McpServer
+import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.userMessage
 import dev.eightsix.opencode.core.ui.R as UiR
@@ -85,7 +87,7 @@ internal fun McpContent(
                     IconButton(onClick = onBack) { OcIcon(OcIcons.ArrowBack, stringResource(UiR.string.action_back)) }
                 },
                 actions = {
-                    TextButton(onClick = onRefresh, enabled = !state.loading) { Text(stringResource(R.string.mcp_refresh)) }
+                    IconButton(onClick = onRefresh, enabled = !state.loading) { OcIcon(OcIcons.Sync, stringResource(R.string.mcp_refresh)) }
                 },
             )
         },
@@ -115,7 +117,12 @@ internal fun McpContent(
                             }
 
                             else -> {
-                                Text(stringResource(R.string.mcp_empty), textAlign = TextAlign.Center)
+                                OcEmptyState(
+                                    OcIcons.Hub,
+                                    stringResource(R.string.mcp_empty),
+                                    actionLabel = stringResource(R.string.mcp_add),
+                                    onAction = { adding = true },
+                                )
                             }
                         }
                     }
@@ -164,7 +171,11 @@ private fun McpServerItem(
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onRemove, enabled = enabled) { OcIcon(OcIcons.Delete, stringResource(R.string.mcp_remove)) }
+                IconButton(onClick = onRemove, enabled = enabled) {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.error,
+                    ) { OcIcon(OcIcons.Delete, stringResource(R.string.mcp_remove)) }
+                }
                 Switch(
                     checked = status.type == "connected",
                     onCheckedChange = onToggle,

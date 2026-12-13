@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,10 +30,12 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -43,7 +47,9 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -68,6 +75,7 @@ import dev.eightsix.opencode.core.data.session.SlashCommands
 import dev.eightsix.opencode.core.data.session.TranscriptState
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.model.PermissionRequest
+import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.userMessage
 
@@ -88,6 +96,8 @@ fun SessionScreen(
     val state by viewModel.state.collectAsState()
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     val actionError by viewModel.actionError.collectAsState()
+    val attachments by viewModel.attachments.collectAsState()
+    var confirmDelete by remember { mutableStateOf(false) }
     val picker by viewModel.picker.collectAsState()
     val modelNames by viewModel.modelNames.collectAsState()
     val agentNames by viewModel.agentNames.collectAsState()
@@ -120,51 +130,34 @@ fun SessionScreen(
                     var menu by remember { mutableStateOf(false) }
                     IconButton(onClick = { menu = true }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.session_menu)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.session_compact)) },
-                            onClick = {
-                                menu = false
-                                viewModel.compact()
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.session_files)) },
-                            onClick = {
-                                menu = false
-                                state.session
-                                    ?.location
-                                    ?.directory
-                                    ?.let(onOpenFiles)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.session_fork)) },
-                            onClick = {
-                                menu = false
-                                viewModel.fork(onOpenSession)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.session_rename)) },
-                            onClick = {
-                                menu = false
-                                renaming = true
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.session_archive)) },
-                            onClick = {
-                                menu = false
-                                viewModel.archive(onBack)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.session_delete)) },
-                            onClick = {
-                                menu = false
-                                viewModel.delete(onBack)
-                            },
-                        )
+                        MenuRow(OcIcons.FolderOpen, R.string.session_files) {
+                            menu = false
+                            state.session
+                                ?.location
+                                ?.directory
+                                ?.let(onOpenFiles)
+                        }
+                        MenuRow(OcIcons.Edit, R.string.session_rename) {
+                            menu = false
+                            renaming = true
+                        }
+                        MenuRow(OcIcons.ForkRight, R.string.session_fork) {
+                            menu = false
+                            viewModel.fork(onOpenSession)
+                        }
+                        MenuRow(OcIcons.Compress, R.string.session_compact) {
+                            menu = false
+                            viewModel.compact()
+                        }
+                        MenuRow(OcIcons.Archive, R.string.session_archive) {
+                            menu = false
+                            viewModel.archive(onBack)
+                        }
+                        HorizontalDivider()
+                        MenuRow(OcIcons.Delete, R.string.session_delete, destructive = true) {
+                            menu = false
+                            confirmDelete = true
+                        }
                     }
                 },
             )
@@ -172,7 +165,12 @@ fun SessionScreen(
         bottomBar = {
             Column(Modifier.navigationBarsPadding().displayCutoutPadding()) {
                 actionError?.let {
-                    Text(it.userMessage(), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
+                    Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(it.userMessage(), Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
+                        IconButton(onClick = viewModel::dismissActionError) {
+                            OcIcon(OcIcons.Close, stringResource(dev.eightsix.opencode.core.ui.R.string.action_dismiss))
+                        }
+                    }
                 }
                 state.permissions.firstOrNull()?.let { PermissionDock(it, viewModel::reply) }
                 state.forms.firstOrNull()?.let { form ->
@@ -186,10 +184,19 @@ fun SessionScreen(
                         state.session
                             ?.model
                             ?.id
-                            ?.let { modelNames[it] ?: modelLabel(it) } ?: stringResource(R.string.session_default_model),
+                            ?.let { modelNames[it] ?: modelLabel(it) }
+                            ?: state.messages
+                                .filterIsInstance<dev.eightsix.opencode.core.model.AssistantMessage>()
+                                .lastOrNull { it.model != null }
+                                ?.model
+                                ?.id
+                                ?.let { modelNames[it] ?: modelLabel(it) }
+                            ?: stringResource(R.string.session_default_model),
                     onAgents = viewModel::openAgents,
                     onModels = viewModel::openModels,
                     onSend = viewModel::send,
+                    attachments = attachments,
+                    onAttachmentsChange = viewModel::setAttachments,
                     onAttachTooLarge = viewModel::attachmentTooLarge,
                     onStop = viewModel::stop,
                     onCancelQueue = viewModel::cancelQueued,
@@ -204,6 +211,24 @@ fun SessionScreen(
     ) { padding ->
         diff?.let { ChangesSheet(it, viewModel::closeDiff) }
         picker?.let { PickerSheet(it, viewModel::choose, viewModel::closePicker) }
+        if (confirmDelete) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { confirmDelete = false },
+                title = { Text(stringResource(R.string.session_delete_title)) },
+                text = { Text(stringResource(R.string.session_delete_body)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmDelete = false
+                        viewModel.delete(onBack)
+                    }) { Text(stringResource(R.string.session_delete), color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmDelete = false }) {
+                        Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_cancel))
+                    }
+                },
+            )
+        }
         if (renaming) {
             RenameDialog(
                 state.session?.title.orEmpty(),
@@ -228,7 +253,11 @@ fun SessionScreen(
                 }
 
                 state.messages.isEmpty() -> {
-                    Unit
+                    OcEmptyState(
+                        OcIcons.Chat,
+                        stringResource(R.string.session_empty),
+                        Modifier.align(Alignment.Center),
+                    )
                 }
 
                 else -> {
@@ -302,6 +331,8 @@ private fun Composer(
     onAgents: () -> Unit,
     onModels: () -> Unit,
     onSend: (String, List<dev.eightsix.opencode.core.network.PromptFileInput>) -> Unit,
+    attachments: List<dev.eightsix.opencode.core.network.PromptFileInput>,
+    onAttachmentsChange: (List<dev.eightsix.opencode.core.network.PromptFileInput>) -> Unit,
     onAttachTooLarge: () -> Unit,
     onStop: () -> Unit,
     onCancelQueue: (String) -> Unit,
@@ -318,7 +349,6 @@ private fun Composer(
     val currentOnTypeSlash by rememberUpdatedState(onTypeSlash)
     val query = SlashCommands.query(text)
     LaunchedEffect(query != null) { if (query != null) currentOnTypeSlash() }
-    var attachments by remember { mutableStateOf(emptyList<dev.eightsix.opencode.core.network.PromptFileInput>()) }
     val mention = Mentions.query(head)
     val currentOnMention by rememberUpdatedState(onTypeMention)
     val currentOnClear by rememberUpdatedState(onClearMention)
@@ -336,7 +366,10 @@ private fun Composer(
                 files.forEach { f ->
                     ListItem(
                         headlineContent = { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = { Text(f.path, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
+                        supportingContent =
+                            f.path.takeIf { it != f.name }?.let { p ->
+                                { Text(p, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) }
+                            },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier =
                             Modifier.clickable {
@@ -384,7 +417,7 @@ private fun Composer(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                IconButton(onClick = { attachments = attachments - a }) {
+                IconButton(onClick = { onAttachmentsChange(attachments - a) }) {
                     OcIcon(OcIcons.Close, stringResource(R.string.session_queued_cancel))
                 }
             }
@@ -410,7 +443,7 @@ private fun Composer(
                         ),
                 )
                 Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AttachButton(onPick = { attachments = attachments + it }, onTooLarge = onAttachTooLarge)
+                    AttachButton(onPick = { onAttachmentsChange(attachments + it) }, onTooLarge = onAttachTooLarge)
                     Row(
                         Modifier.weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -426,7 +459,7 @@ private fun Composer(
                             onClick = {
                                 onSend(text, attachments)
                                 setText("")
-                                attachments = emptyList()
+                                onAttachmentsChange(emptyList())
                             },
                             enabled = text.isNotBlank(),
                         ) { OcIcon(OcIcons.ArrowUpward, stringResource(R.string.session_send)) }
@@ -439,15 +472,17 @@ private fun Composer(
 
 @Composable
 private fun SuggestionList(content: @Composable () -> Unit) {
+    val maxHeight = (LocalConfiguration.current.screenHeightDp * SUGGESTION_MAX_SCREEN_FRACTION).dp
     Surface(
-        Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth(),
+        Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().heightIn(max = maxHeight),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
-    ) { Column { content() } }
+    ) { Column(Modifier.verticalScroll(rememberScrollState())) { content() } }
 }
 
 private const val MAX_RESOURCES = 3
 private const val MAX_SUGGESTIONS = 5
+private const val SUGGESTION_MAX_SCREEN_FRACTION = 0.4f
 private const val MENTION_DEBOUNCE_MS = 150L
 private const val MAX_LINES = 6
 
@@ -499,6 +534,21 @@ private fun PickerChip(
         onClick = onClick,
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         trailingIcon = { OcIcon(OcIcons.ArrowDropDown, null, Modifier.size(18.dp)) },
-        modifier = modifier,
+        modifier = modifier.minimumInteractiveComponentSize(),
+    )
+}
+
+@Composable
+private fun MenuRow(
+    icon: Int,
+    label: Int,
+    destructive: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    DropdownMenuItem(
+        text = { Text(stringResource(label), color = color) },
+        leadingIcon = { CompositionLocalProvider(LocalContentColor provides color) { OcIcon(icon, null) } },
+        onClick = onClick,
     )
 }

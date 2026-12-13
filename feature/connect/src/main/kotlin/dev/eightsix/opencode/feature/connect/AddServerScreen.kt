@@ -98,6 +98,9 @@ fun AddServerScreen(
     val formScroll = rememberScrollState()
     LaunchedEffect(state.error) { if (state.error != null) formScroll.animateScrollTo(formScroll.maxValue) }
     val edited = { if (!state.busy) viewModel.consumed() }
+    val authFailed = state.error is dev.eightsix.opencode.core.common.AppError.Unauthorized
+    val errorText = state.error?.userMessage()
+    val urlError = if (urlInvalid) stringResource(R.string.add_url_invalid) else errorText.takeIf { !authFailed }
 
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
@@ -182,8 +185,8 @@ fun AddServerScreen(
                     edited()
                 },
                 Modifier.fillMaxWidth(),
-                isError = urlInvalid,
-                supportingText = if (urlInvalid) ({ Text(stringResource(R.string.add_url_invalid)) }) else null,
+                isError = urlError != null,
+                supportingText = urlError?.let { e -> { Text(e, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } },
                 label = { Text(stringResource(R.string.add_url)) },
                 placeholder = { Text(stringResource(R.string.add_url_hint)) },
                 singleLine = true,
@@ -210,6 +213,11 @@ fun AddServerScreen(
                 },
                 Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.add_password)) },
+                isError = authFailed,
+                supportingText =
+                    errorText.takeIf { authFailed }?.let { e ->
+                        { Text(e, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                    },
                 singleLine = true,
                 shape = MaterialTheme.shapes.large,
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
@@ -222,9 +230,6 @@ fun AddServerScreen(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (url.isNotBlank()) connect() }),
             )
-            state.error?.let {
-                Text(it.userMessage(), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
-            }
             Button(
                 onClick = { connect() },
                 enabled = url.isNotBlank() && !urlInvalid && !state.busy,

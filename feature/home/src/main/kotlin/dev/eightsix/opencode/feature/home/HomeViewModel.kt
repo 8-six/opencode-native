@@ -107,6 +107,8 @@ class HomeViewModel
                 try {
                     val created = conn.api.sessionCreate(directory)
                     conn.live.putSession(created)
+                    dev.eightsix.opencode.core.data.session.FreshSessions
+                        .add(created.id)
                     onCreate(created.id)
                 } catch (e: AppError) {
                     error.value = e

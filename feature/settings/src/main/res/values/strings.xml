@@ -10,6 +10,15 @@
     <string name="settings_color_dynamic">Dynamic</string>
     <string name="settings_color_brand">Brand</string>
     <string name="settings_color_seed">Custom</string>
+    <string name="settings_accent">Accent color</string>
+    <string name="settings_accent_indigo">Indigo</string>
+    <string name="settings_accent_blue">Blue</string>
+    <string name="settings_accent_teal">Teal</string>
+    <string name="settings_accent_green">Green</string>
+    <string name="settings_accent_orange">Orange</string>
+    <string name="settings_accent_red">Red</string>
+    <string name="settings_accent_pink">Pink</string>
+    <string name="settings_accent_purple">Purple</string>
     <string name="settings_pure_black">Pure black</string>
     <string name="settings_pure_black_desc">Dark theme uses true black, which saves power on OLED screens</string>
     <string name="settings_reduce_motion">Reduce motion</string>
