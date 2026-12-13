@@ -40,7 +40,9 @@
     <string name="sheet_model">Model</string>
     <string name="sheet_effort">Effort</string>
     <string name="sheet_agent">Agent</string>
-    <string name="sheet_more">More models</string>
+    <string name="sheet_search">Search models</string>
+    <string name="sheet_no_match">No models match</string>
+    <string name="sheet_current">Current</string>
     <string name="sheet_default">Default</string>
     <string name="sheet_close">Close</string>
     <string name="sheet_effort_hint">More effort gives fuller answers but takes longer.</string>
@@ -97,6 +99,8 @@
     <string name="jobs_tab">Jobs</string>
     <string name="jobs_empty">No background jobs.</string>
     <string name="job_cancel">Cancel job</string>
+    <string name="job_cancel_named">Cancel %1$s</string>
+    <string name="session_attachment_remove">Remove attachment</string>
     <plurals name="dock_agents">
         <item quantity="one">%d sub-agent</item>
         <item quantity="other">%d sub-agents</item>

@@ -433,7 +433,7 @@ private fun Composer(
                     overflow = TextOverflow.Ellipsis,
                 )
                 IconButton(onClick = { onAttachmentsChange(attachments - a) }) {
-                    OcIcon(OcIcons.Close, stringResource(R.string.session_queued_cancel))
+                    OcIcon(OcIcons.Close, stringResource(R.string.session_attachment_remove))
                 }
             }
         }
@@ -458,7 +458,7 @@ private fun Composer(
                         ),
                 )
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -476,7 +476,7 @@ private fun Composer(
                                 setText("")
                                 onAttachmentsChange(emptyList())
                             },
-                            enabled = text.isNotBlank(),
+                            enabled = text.isNotBlank() || attachments.isNotEmpty(),
                         ) { OcIcon(OcIcons.ArrowUpward, stringResource(R.string.session_send)) }
                     }
                 }
@@ -579,7 +579,8 @@ private fun ModelChip(
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.labelLarge,
             )
-            if (variant != null) {
+            val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+            if (variant != null && cfg.screenWidthDp >= 400 && cfg.fontScale <= 1.15f) {
                 Text(variant, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
             }
         }

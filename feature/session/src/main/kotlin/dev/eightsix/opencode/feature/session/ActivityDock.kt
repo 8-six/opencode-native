@@ -5,7 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -64,14 +66,22 @@ fun ActivityDock(
             }
             if (open) {
                 jobs.forEach { job ->
-                    Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.padding(start = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        OcIcon(if (job.kind == "subagent") OcIcons.AccountTree else OcIcons.Terminal, null, Modifier.size(20.dp))
                         Column(Modifier.weight(1f)) {
                             Text(job.title.ifBlank { job.kind }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(job.kind, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        IconButton(onClick = { onCancel(job) }) { OcIcon(OcIcons.Close, stringResource(R.string.job_cancel)) }
+                        IconButton(onClick = { onCancel(job) }) {
+                            OcIcon(OcIcons.Close, stringResource(R.string.job_cancel_named, job.title.ifBlank { job.kind }))
+                        }
                     }
                 }
+                Spacer(Modifier.height(8.dp))
             }
         }
     }

@@ -69,7 +69,7 @@ private fun kindOf(name: String): ToolKind =
         "edit", "patch", "apply_patch", "multiedit" -> ToolKind.Edit
         "grep", "glob", "codesearch", "websearch" -> ToolKind.Search
         "webfetch" -> ToolKind.Fetch
-        "task", "agent" -> ToolKind.Task
+        "task", "agent", "subagent" -> ToolKind.Task
         "todowrite", "todoread", "todo" -> ToolKind.Todo
         else -> ToolKind.Other
     }

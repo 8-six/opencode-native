@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -16,12 +18,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,11 +49,9 @@ data class ModelSheetData(
     val agents: List<AgentInfo>,
 )
 
-private enum class Page { Main, Effort, More, Agent }
+private enum class Page { Main, Effort, Agent }
 
-private const val TOP_MODELS = 4
-
-/** Model chooser in the style of the Claude app: models, then Effort and Agent rows, then the rest of the models. */
+/** Model chooser built for servers with hundreds of models: search, current model first, then models grouped by provider. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModelSheet(
@@ -61,96 +63,136 @@ fun ModelSheet(
     onDismiss: () -> Unit,
 ) {
     var page by rememberSaveable { mutableStateOf(Page.Main) }
+    var query by rememberSaveable { mutableStateOf("") }
     val selected = data.models.firstOrNull { it.id == current?.id && it.providerID == current.providerID }
-    val top = (listOfNotNull(selected) + data.models.filter { it != selected }).take(TOP_MODELS)
-    val rest = data.models - top.toSet()
+    val q = query.trim()
+    val matches =
+        remember(data.models, q) {
+            data.models.filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) || it.providerID.contains(q, ignoreCase = true) }
+        }
+    val groups =
+        remember(matches, selected) {
+            matches
+                .filter { it !== selected }
+                .groupBy { it.providerID }
+                .toSortedMap()
+                .toList()
+        }
+    val showHeaders =
+        data.models
+            .map { it.providerID }
+            .distinct()
+            .size > 1
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        val showProvider =
-            data.models
-                .map { it.providerID }
-                .distinct()
-                .size > 1
-        Column(
-            Modifier
-                .heightIn(max = SHEET_MAX_HEIGHT)
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp),
-        ) {
+        Column(Modifier.heightIn(max = SHEET_MAX_HEIGHT).navigationBarsPadding().padding(horizontal = 16.dp)) {
             when (page) {
                 Page.Main -> {
                     SheetBar(R.string.sheet_model, close = true) { onDismiss() }
-                    Card(top.size) { i ->
-                        val m = top[i]
-                        ChoiceRow(m.name, m.providerID.takeIf { showProvider }, m === selected) {
-                            onModel(m.ref.copy(variant = current?.variant.takeIf { m === selected }))
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        placeholder = { Text(stringResource(R.string.sheet_search)) },
+                        leadingIcon = { OcIcon(OcIcons.Search, null) },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.large,
+                    )
+                    LazyColumn(Modifier.weight(1f, fill = false)) {
+                        if (q.isEmpty()) {
+                            if (selected != null && selected.variants.isNotEmpty()) {
+                                item(key = "effort") {
+                                    Card(1) {
+                                        NavRow(stringResource(R.string.sheet_effort), effortLabel(current?.variant)) { page = Page.Effort }
+                                    }
+                                }
+                            }
+                            if (data.agents.size > 1) {
+                                item(key = "agent") {
+                                    val name = data.agents.firstOrNull { it.id == currentAgent }?.name ?: currentAgent.orEmpty()
+                                    Card(1, Modifier.padding(top = 8.dp)) {
+                                        NavRow(stringResource(R.string.sheet_agent), name) { page = Page.Agent }
+                                    }
+                                }
+                            }
                         }
-                    }
-                    if (selected != null && selected.variants.isNotEmpty()) {
-                        Spacer()
-                        Card(1) {
-                            NavRow(stringResource(R.string.sheet_effort), effortLabel(current?.variant)) { page = Page.Effort }
+                        if (selected != null && selected in matches) {
+                            item(key = "cur") {
+                                Header(R.string.sheet_current)
+                                Card(1) { ChoiceRow(selected.name, null, true) { onModel(selected.ref.copy(variant = current?.variant)) } }
+                            }
                         }
-                    }
-                    if (data.agents.size > 1) {
-                        Spacer()
-                        Card(1) {
-                            val name = data.agents.firstOrNull { it.id == currentAgent }?.name ?: currentAgent.orEmpty()
-                            NavRow(stringResource(R.string.sheet_agent), name) { page = Page.Agent }
+                        groups.forEach { (provider, models) ->
+                            if (showHeaders) item(key = "h-$provider") { HeaderText(provider.replaceFirstChar { it.uppercase() }) }
+                            items(models.size, key = { "m-" + models[it].providerID + "/" + models[it].id }) { i ->
+                                Surface(
+                                    Modifier.padding(top = if (i == 0) 0.dp else 2.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    shape = groupedShape(i, models.size),
+                                ) { ChoiceRow(models[i].name, null, false) { onModel(models[i].ref) } }
+                            }
                         }
-                    }
-                    if (rest.isNotEmpty()) {
-                        Spacer()
-                        Card(1) { NavRow(stringResource(R.string.sheet_more), null) { page = Page.More } }
+                        if (matches.isEmpty()) {
+                            item(key = "none") {
+                                Text(
+                                    stringResource(R.string.sheet_no_match),
+                                    Modifier.padding(16.dp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                 }
 
                 Page.Effort -> {
                     SheetBar(R.string.sheet_effort, close = false) { page = Page.Main }
-                    val options = listOf<String?>(null) + selected?.variants?.map { it.id }.orEmpty()
-                    Card(options.size) { i ->
-                        ChoiceRow(effortLabel(options[i]), null, options[i] == current?.variant) {
-                            if (selected != null) onModel(selected.ref.copy(variant = options[i]))
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        val options = listOf<String?>(null) + selected?.variants?.map { it.id }.orEmpty()
+                        Card(options.size) { i ->
+                            ChoiceRow(effortLabel(options[i]), null, options[i] == current?.variant) {
+                                if (selected != null) onModel(selected.ref.copy(variant = options[i]))
+                            }
                         }
-                    }
-                    Text(
-                        stringResource(R.string.sheet_effort_hint),
-                        Modifier.padding(16.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                Page.More -> {
-                    SheetBar(R.string.sheet_more, close = false) { page = Page.Main }
-                    Card(rest.size) { i ->
-                        val m = rest[i]
-                        ChoiceRow(m.name, m.providerID.takeIf { showProvider }, false) { onModel(m.ref) }
+                        Text(
+                            stringResource(R.string.sheet_effort_hint),
+                            Modifier.padding(16.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
 
                 Page.Agent -> {
                     SheetBar(R.string.sheet_agent, close = false) { page = Page.Main }
-                    Card(data.agents.size) { i ->
-                        val a = data.agents[i]
-                        ChoiceRow(a.name, a.description, a.id == currentAgent) { onAgent(a.id) }
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        Card(data.agents.size) { i ->
+                            val a = data.agents[i]
+                            ChoiceRow(a.name, a.description, a.id == currentAgent) { onAgent(a.id) }
+                        }
                     }
                 }
             }
-            Spacer()
+            Box(Modifier.padding(top = 12.dp))
         }
     }
+}
+
+@Composable
+private fun Header(title: Int) = HeaderText(stringResource(title))
+
+@Composable
+private fun HeaderText(text: String) {
+    Text(
+        text,
+        Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+    )
 }
 
 private val SHEET_MAX_HEIGHT = 640.dp
 
 @Composable
 private fun effortLabel(variant: String?): String = variant?.replaceFirstChar { it.uppercase() } ?: stringResource(R.string.sheet_default)
-
-@Composable
-private fun Spacer() {
-    Box(Modifier.padding(top = 12.dp))
-}
 
 @Composable
 private fun SheetBar(
@@ -178,9 +220,10 @@ private fun SheetBar(
 @Composable
 private fun Card(
     count: Int,
+    modifier: Modifier = Modifier,
     row: @Composable (Int) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         for (i in 0 until count) {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = groupedShape(i, count)) { row(i) }
         }
