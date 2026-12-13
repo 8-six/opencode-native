@@ -20,6 +20,10 @@ enum class ReasoningMode { Collapsed, Expanded, Hidden }
 @Serializable
 enum class ToolRowMode { Compact, Detailed }
 
+/** How reasoning shows: open and standalone (default), collapsed and standalone, or folded into the tool group. */
+@Serializable
+enum class ThinkingMode { Expanded, Collapsed, Grouped }
+
 @Serializable
 enum class BackgroundSync { Off, WhileRunning, Always }
 
@@ -48,6 +52,7 @@ data class AppPrefs(
     val toolRows: ToolRowMode = ToolRowMode.Compact,
     /** Fold a run of consecutive tool calls into one expandable row. */
     val groupTools: Boolean = true,
+    val thinking: ThinkingMode = ThinkingMode.Expanded,
     val showFooters: Boolean = true,
     val enterToSend: Boolean = false,
     val busyDelivery: Delivery = Delivery.Steer,

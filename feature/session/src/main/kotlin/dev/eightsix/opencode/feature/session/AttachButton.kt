@@ -48,7 +48,7 @@ fun AttachButton(
         }
     FilledTonalIconButton(
         onClick = { launcher.launch("image/*") },
-        modifier = modifier.size(width = 56.dp, height = 48.dp),
+        modifier = modifier.size(48.dp),
         shape = shape,
     ) {
         OcIcon(OcIcons.Add, stringResource(R.string.session_attach))

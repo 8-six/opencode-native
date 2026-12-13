@@ -59,6 +59,7 @@ import dev.eightsix.opencode.core.model.ColorSourceKind
 import dev.eightsix.opencode.core.model.Delivery
 import dev.eightsix.opencode.core.model.MotionPreference
 import dev.eightsix.opencode.core.model.ThemeMode
+import dev.eightsix.opencode.core.model.ThinkingMode
 import dev.eightsix.opencode.core.model.ToolRowMode
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcIconBadge
@@ -149,6 +150,18 @@ fun SettingsScreen(
                         listOf(ToolRowMode.Compact to R.string.settings_tool_slim, ToolRowMode.Detailed to R.string.settings_tool_detailed),
                         prefs.toolRows,
                     ) { v -> viewModel.update { it.copy(toolRows = v) } }
+                }
+                item {
+                    ChoiceRow(
+                        OcIcons.Psychology,
+                        R.string.settings_thinking,
+                        listOf(
+                            ThinkingMode.Expanded to R.string.settings_thinking_expanded,
+                            ThinkingMode.Collapsed to R.string.settings_thinking_collapsed,
+                            ThinkingMode.Grouped to R.string.settings_thinking_grouped,
+                        ),
+                        prefs.thinking,
+                    ) { v -> viewModel.update { it.copy(thinking = v) } }
                 }
                 item {
                     SwitchRow(

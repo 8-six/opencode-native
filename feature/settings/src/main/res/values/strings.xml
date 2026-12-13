@@ -27,6 +27,10 @@
     <string name="settings_tool_rows">Tool calls</string>
     <string name="settings_tool_slim">Slim</string>
     <string name="settings_tool_detailed">Detailed</string>
+    <string name="settings_thinking">Thinking</string>
+    <string name="settings_thinking_expanded">Expanded</string>
+    <string name="settings_thinking_collapsed">Collapsed</string>
+    <string name="settings_thinking_grouped">Grouped</string>
     <string name="settings_group_tools">Group tool calls</string>
     <string name="settings_group_tools_desc">Fold consecutive tool calls into one row</string>
     <string name="settings_behavior">Behavior</string>

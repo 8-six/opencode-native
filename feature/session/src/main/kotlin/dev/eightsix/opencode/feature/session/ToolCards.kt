@@ -132,6 +132,7 @@ private fun titleOf(
 data class ToolDisplay(
     val slim: Boolean = true,
     val group: Boolean = true,
+    val thinking: dev.eightsix.opencode.core.model.ThinkingMode = dev.eightsix.opencode.core.model.ThinkingMode.Expanded,
 )
 
 val LocalToolDisplay = androidx.compose.runtime.compositionLocalOf { ToolDisplay() }
@@ -156,13 +157,23 @@ fun ToolCard(
             else -> emptyList()
         }.filterIsInstance<ToolContent.Text>().joinToString("\n") { it.text }
     val hasBody = kind == ToolKind.Todo || output.isNotBlank() || input.isNotEmpty() || failed
-    val container = if (failed) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer
     val clipboard = LocalClipboardManager.current
     val slim = LocalToolDisplay.current.slim
+    // Slim rows sit inside the run's container; only failures and detailed cards paint their own background.
+    val container =
+        when {
+            failed -> MaterialTheme.colorScheme.errorContainer
+            slim -> androidx.compose.ui.graphics.Color.Transparent
+            else -> MaterialTheme.colorScheme.surfaceContainer
+        }
     val expandedText = stringResource(R.string.session_tool_expanded)
     val collapsedText = stringResource(R.string.session_tool_collapsed)
     val actionLabel = stringResource(if (open) R.string.session_collapse else R.string.session_expand)
-    Surface(color = container, shape = shape, modifier = modifier.fillMaxWidth().animateContentSize()) {
+    Surface(
+        color = container,
+        shape = if (slim) MaterialTheme.shapes.small else shape,
+        modifier = modifier.fillMaxWidth().animateContentSize(),
+    ) {
         Column {
             Row(
                 Modifier
@@ -197,6 +208,7 @@ fun ToolCard(
                                 it,
                                 Modifier.weight(1f, fill = false),
                                 style = MaterialTheme.typography.bodyMedium,
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

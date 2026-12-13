@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,6 +59,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,6 +72,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -118,6 +121,7 @@ fun SessionScreen(
     var work by remember { mutableStateOf<WorkKind?>(null) }
     var popup by remember { mutableStateOf(false) }
     val todos = remember(state.messages) { todosOf(state.messages) }
+    val workActive = jobs.isNotEmpty() || todos.any { it.open }
     val modelNames by viewModel.modelNames.collectAsState()
     val agentNames by viewModel.agentNames.collectAsState()
     val defaultAgent by viewModel.defaultAgent.collectAsState()
@@ -135,8 +139,46 @@ fun SessionScreen(
     val modelName =
         effectiveModel?.id?.let { modelNames[it] ?: modelLabel(it) } ?: stringResource(R.string.session_default_model)
     val defaultAgentId = agentNames.entries.firstOrNull { it.value == defaultAgent }?.key
+    var barPx by remember { mutableIntStateOf(0) }
+    val barDp = with(androidx.compose.ui.platform.LocalDensity.current) { barPx.toDp() }
+    val bottomContent: @Composable () -> Unit = {
+        Column(Modifier.navigationBarsPadding().displayCutoutPadding()) {
+            actionError?.let {
+                Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(it.userMessage(), Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
+                    IconButton(onClick = viewModel::dismissActionError) {
+                        OcIcon(OcIcons.Close, stringResource(dev.eightsix.opencode.core.ui.R.string.action_dismiss))
+                    }
+                }
+            }
+            state.permissions.firstOrNull()?.let { PermissionDock(it, viewModel::reply) }
+            state.forms.firstOrNull()?.let { form ->
+                FormDock(form, onSubmit = { viewModel.replyForm(form.id, it) }, onDismiss = { viewModel.dismissForm(form.id) })
+            }
+            state.session?.revert?.let { RevertBar(viewModel::revertClear, viewModel::revertCommit) }
+            Composer(
+                state,
+                modelLabel = modelName,
+                variantLabel = effectiveModel?.variant?.replaceFirstChar { it.uppercase() },
+                onModels = viewModel::openSheet,
+                onSend = viewModel::send,
+                attachments = attachments,
+                onAttachmentsChange = viewModel::setAttachments,
+                onAttachTooLarge = viewModel::attachmentTooLarge,
+                onStop = viewModel::stop,
+                onCancelQueue = viewModel::cancelQueued,
+                commands = commands,
+                onTypeSlash = viewModel::loadCommands,
+                files = files,
+                onTypeMention = viewModel::searchFiles,
+                onClearMention = viewModel::clearFiles,
+                onPopupChange = { popup = it },
+            )
+        }
+    }
     Scaffold(
         modifier = modifier.imePadding().nestedScroll(scroll.nestedScrollConnection),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 scrollBehavior = scroll,
@@ -198,41 +240,6 @@ fun SessionScreen(
                 },
             )
         },
-        bottomBar = {
-            Column(Modifier.navigationBarsPadding().displayCutoutPadding()) {
-                actionError?.let {
-                    Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(it.userMessage(), Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
-                        IconButton(onClick = viewModel::dismissActionError) {
-                            OcIcon(OcIcons.Close, stringResource(dev.eightsix.opencode.core.ui.R.string.action_dismiss))
-                        }
-                    }
-                }
-                state.permissions.firstOrNull()?.let { PermissionDock(it, viewModel::reply) }
-                state.forms.firstOrNull()?.let { form ->
-                    FormDock(form, onSubmit = { viewModel.replyForm(form.id, it) }, onDismiss = { viewModel.dismissForm(form.id) })
-                }
-                state.session?.revert?.let { RevertBar(viewModel::revertClear, viewModel::revertCommit) }
-                Composer(
-                    state,
-                    modelLabel = modelName,
-                    variantLabel = effectiveModel?.variant?.replaceFirstChar { it.uppercase() },
-                    onModels = viewModel::openSheet,
-                    onSend = viewModel::send,
-                    attachments = attachments,
-                    onAttachmentsChange = viewModel::setAttachments,
-                    onAttachTooLarge = viewModel::attachmentTooLarge,
-                    onStop = viewModel::stop,
-                    onCancelQueue = viewModel::cancelQueued,
-                    commands = commands,
-                    onTypeSlash = viewModel::loadCommands,
-                    files = files,
-                    onTypeMention = viewModel::searchFiles,
-                    onClearMention = viewModel::clearFiles,
-                    onPopupChange = { popup = it },
-                )
-            }
-        },
     ) { padding ->
         diff?.let { ChangesSheet(it, viewModel::closeDiff) }
         if (contextState.open) ContextSheet(contextState, viewModel::closeContext)
@@ -246,7 +253,18 @@ fun SessionScreen(
                 onDismiss = { timeline = false },
             )
         }
-        work?.let { WorkSheet(it, jobs, todos, viewModel::cancelJob) { work = null } }
+        work?.let { kind ->
+            val empty =
+                if (kind ==
+                    WorkKind.Todos
+                ) {
+                    todos.none { it.open }
+                } else {
+                    jobs.none { (it.kind == "subagent") == (kind == WorkKind.Agents) }
+                }
+            LaunchedEffect(empty) { if (empty) work = null }
+            WorkSheet(kind, jobs, todos, viewModel::cancelJob) { work = null }
+        }
         sheet?.let {
             ModelSheet(
                 it,
@@ -285,14 +303,14 @@ fun SessionScreen(
                 onDismiss = { renaming = false },
             )
         }
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
             when {
                 !state.loaded -> {
-                    CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    CircularProgressIndicator(Modifier.align(Alignment.Center).padding(bottom = barDp))
                 }
 
                 state.error != null && state.messages.isEmpty() -> {
-                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.align(Alignment.Center).padding(bottom = barDp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(state.error!!.userMessage(), color = MaterialTheme.colorScheme.error)
                         TextButton(onClick = viewModel::retry) { Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_retry)) }
                     }
@@ -302,14 +320,23 @@ fun SessionScreen(
                     OcEmptyState(
                         OcIcons.Chat,
                         stringResource(R.string.session_empty),
-                        Modifier.align(Alignment.Center),
+                        Modifier.align(Alignment.Center).padding(bottom = barDp),
                     )
                 }
 
                 else -> {
                     CompositionLocalProvider(
-                        LocalToolDisplay provides ToolDisplay(appPrefs.toolRows == ToolRowMode.Compact, appPrefs.groupTools),
-                    ) { Transcript(state, listState, viewModel::loadOlder, viewModel::revertTo) }
+                        LocalToolDisplay provides
+                            ToolDisplay(appPrefs.toolRows == ToolRowMode.Compact, appPrefs.groupTools, appPrefs.thinking),
+                    ) {
+                        Transcript(
+                            state,
+                            listState,
+                            barDp + (if (workActive) FAB_CLEARANCE else 0.dp),
+                            viewModel::loadOlder,
+                            viewModel::revertTo,
+                        )
+                    }
                 }
             }
             val dim = fabOpen || popup
@@ -332,8 +359,15 @@ fun SessionScreen(
                     fabOpen = false
                     work = it
                 },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = barDp + 16.dp),
             )
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
+                    .onSizeChanged { barPx = it.height },
+            ) { bottomContent() }
         }
     }
 }
@@ -342,6 +376,7 @@ fun SessionScreen(
 private fun Transcript(
     state: TranscriptState,
     list: androidx.compose.foundation.lazy.LazyListState,
+    bottomInset: androidx.compose.ui.unit.Dp,
     onLoadOlder: () -> Unit,
     onRevert: (String) -> Unit,
 ) {
@@ -362,7 +397,7 @@ private fun Transcript(
         Modifier.fillMaxSize(),
         state = list,
         reverseLayout = true,
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottomInset + 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(items, key = { it.id }) { MessageItem(it, onRevert) }
@@ -526,24 +561,22 @@ private fun Composer(
                         ),
                 )
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                    Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     AttachButton(
                         onPick = { onAttachmentsChange(attachments + it) },
                         onTooLarge = onAttachTooLarge,
-                        shape = GroupStart,
                     )
                     ModelChip(modelLabel, variantLabel, onModels, Modifier.weight(1f))
                     if (state.isBusy && text.isBlank()) {
-                        FilledIconButton(onClick = onStop, modifier = Modifier.size(width = 56.dp, height = 48.dp), shape = GroupEnd) {
+                        FilledIconButton(onClick = onStop, modifier = Modifier.size(48.dp)) {
                             OcIcon(OcIcons.Stop, stringResource(R.string.session_stop))
                         }
                     } else {
                         FilledIconButton(
-                            modifier = Modifier.size(width = 56.dp, height = 48.dp),
-                            shape = GroupEnd,
+                            modifier = Modifier.size(48.dp),
                             onClick = {
                                 onSend(text, attachments)
                                 setText("")
@@ -568,10 +601,8 @@ private fun SuggestionList(content: @Composable () -> Unit) {
     ) { Column(Modifier.verticalScroll(rememberScrollState())) { content() } }
 }
 
-private val GroupStart = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 8.dp, bottomEnd = 8.dp)
-private val GroupMiddle = RoundedCornerShape(8.dp)
-private val GroupEnd = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 24.dp, bottomEnd = 24.dp)
 private const val SCRIM_ALPHA = 0.32f
+private val FAB_CLEARANCE = 88.dp
 private const val MAX_RESOURCES = 3
 private const val MAX_SUGGESTIONS = 5
 private const val SUGGESTION_MAX_SCREEN_FRACTION = 0.4f
@@ -641,7 +672,7 @@ private fun ModelChip(
     Surface(
         onClick = onClick,
         modifier = modifier.height(48.dp),
-        shape = GroupMiddle,
+        shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
     ) {
         Row(

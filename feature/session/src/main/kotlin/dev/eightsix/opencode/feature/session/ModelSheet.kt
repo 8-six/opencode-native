@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
@@ -35,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.model.AgentInfo
@@ -101,16 +105,33 @@ fun ModelSheet(
                         if (q.isEmpty()) {
                             if (selected != null && selected.variants.isNotEmpty()) {
                                 item(key = "effort") {
-                                    Card(1) {
-                                        NavRow(stringResource(R.string.sheet_effort), effortLabel(current?.variant)) { page = Page.Effort }
+                                    val options = listOf<String?>(null) + selected.variants.map { it.id }
+                                    if (options.size <= INLINE_MAX) {
+                                        HeaderText(stringResource(R.string.sheet_effort))
+                                        ConnectedChoices(options.map { effortLabel(it) }, options.indexOf(current?.variant)) {
+                                            onModel(selected.ref.copy(variant = options[it]))
+                                        }
+                                    } else {
+                                        Card(1) {
+                                            NavRow(stringResource(R.string.sheet_effort), effortLabel(current?.variant)) {
+                                                page = Page.Effort
+                                            }
+                                        }
                                     }
                                 }
                             }
                             if (data.agents.size > 1) {
                                 item(key = "agent") {
                                     val name = data.agents.firstOrNull { it.id == currentAgent }?.name ?: currentAgent.orEmpty()
-                                    Card(1, Modifier.padding(top = 8.dp)) {
-                                        NavRow(stringResource(R.string.sheet_agent), name) { page = Page.Agent }
+                                    if (data.agents.size <= INLINE_MAX) {
+                                        HeaderText(stringResource(R.string.sheet_agent))
+                                        ConnectedChoices(data.agents.map { it.name }, data.agents.indexOfFirst { it.id == currentAgent }) {
+                                            onAgent(data.agents[it].id)
+                                        }
+                                    } else {
+                                        Card(1, Modifier.padding(top = 8.dp)) {
+                                            NavRow(stringResource(R.string.sheet_agent), name) { page = Page.Agent }
+                                        }
                                     }
                                 }
                             }
@@ -190,6 +211,44 @@ private fun HeaderText(text: String) {
 }
 
 private val SHEET_MAX_HEIGHT = 640.dp
+private const val INLINE_MAX = 4
+
+/** Mutually exclusive choices joined like a connected button group; the selected one is fully rounded and filled. */
+@Composable
+private fun ConnectedChoices(
+    labels: List<String>,
+    selected: Int,
+    onPick: (Int) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        labels.forEachIndexed { i, label ->
+            val on = i == selected
+            val outer = 24.dp
+            val inner = 8.dp
+            val shape =
+                if (on) {
+                    RoundedCornerShape(24.dp)
+                } else {
+                    RoundedCornerShape(
+                        topStart = if (i == 0) outer else inner,
+                        bottomStart = if (i == 0) outer else inner,
+                        topEnd = if (i == labels.lastIndex) outer else inner,
+                        bottomEnd = if (i == labels.lastIndex) outer else inner,
+                    )
+                }
+            Surface(
+                Modifier.weight(1f).heightIn(min = 48.dp).selectable(selected = on, role = Role.RadioButton, onClick = { onPick(i) }),
+                shape = shape,
+                color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+            ) {
+                Box(Modifier.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                    Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun effortLabel(variant: String?): String = variant?.replaceFirstChar { it.uppercase() } ?: stringResource(R.string.sheet_default)
