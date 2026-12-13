@@ -46,6 +46,8 @@ data class AppPrefs(
     val codeFontSp: Int = 13,
     val showReasoning: ReasoningMode = ReasoningMode.Collapsed,
     val toolRows: ToolRowMode = ToolRowMode.Compact,
+    /** Fold a run of consecutive tool calls into one expandable row. */
+    val groupTools: Boolean = true,
     val showFooters: Boolean = true,
     val enterToSend: Boolean = false,
     val busyDelivery: Delivery = Delivery.Steer,

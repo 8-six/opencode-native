@@ -97,4 +97,20 @@
     <string name="jobs_tab">Jobs</string>
     <string name="jobs_empty">No background jobs.</string>
     <string name="job_cancel">Cancel job</string>
+    <plurals name="dock_agents">
+        <item quantity="one">%d sub-agent</item>
+        <item quantity="other">%d sub-agents</item>
+    </plurals>
+    <plurals name="dock_commands">
+        <item quantity="one">%d command</item>
+        <item quantity="other">%d commands</item>
+    </plurals>
+    <plurals name="dock_other">
+        <item quantity="one">%d job</item>
+        <item quantity="other">%d jobs</item>
+    </plurals>
+    <plurals name="tools_group">
+        <item quantity="one">%d tool call</item>
+        <item quantity="other">%d tool calls</item>
+    </plurals>
 </resources>

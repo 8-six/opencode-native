@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -56,11 +57,29 @@ class SessionViewModel
             attachments.value = list
         }
 
+        /** Running background jobs of this session and its sub-agents; polled while the screen lives (experimental API). */
+        val jobs = MutableStateFlow<List<JobRow>>(emptyList())
+
+        val prefs: StateFlow<AppPrefs> = prefsStore.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, AppPrefs())
+
         init {
             viewModelScope.launch {
                 val conn = manager.connection(serverId) ?: return@launch
                 conn.start()
                 controller.value = SessionController(conn, sessionId, viewModelScope, cache).also { it.start() }
+                while (true) {
+                    val list = runCatching { parseJobs(conn.api.experimentalJobList(sessionID = sessionId, descendants = "true")) }
+                    jobs.value = list.getOrDefault(emptyList()).filter { it.running }
+                    delay(JOB_POLL_MS)
+                }
+            }
+        }
+
+        fun cancelJob(job: JobRow) {
+            val conn = manager.connections.value[serverId] ?: return
+            viewModelScope.launch {
+                runCatching { conn.api.experimentalJobCancel(job.id) }
+                jobs.value = jobs.value.filter { it.id != job.id }
             }
         }
 
@@ -259,6 +278,10 @@ class SessionViewModel
 
         fun dismissActionError() {
             actionError.value = null
+        }
+
+        private companion object {
+            const val JOB_POLL_MS = 4_000L
         }
 
         override fun onCleared() {

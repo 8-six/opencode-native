@@ -23,6 +23,12 @@
     <string name="settings_pure_black_desc">Dark theme uses true black, which saves power on OLED screens</string>
     <string name="settings_reduce_motion">Reduce motion</string>
     <string name="settings_reduce_motion_desc">Replaces springs and transitions with simple fades</string>
+    <string name="settings_conversation">Conversation</string>
+    <string name="settings_tool_rows">Tool calls</string>
+    <string name="settings_tool_slim">Slim</string>
+    <string name="settings_tool_detailed">Detailed</string>
+    <string name="settings_group_tools">Group tool calls</string>
+    <string name="settings_group_tools_desc">Fold consecutive tool calls into one row</string>
     <string name="settings_behavior">Behavior</string>
     <string name="settings_enter_to_send">Enter sends the message</string>
     <string name="settings_enter_to_send_desc">When off, Enter adds a new line</string>

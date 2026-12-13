@@ -128,6 +128,14 @@ private fun titleOf(
         ToolKind.Other -> name.replace('_', ' ').replaceFirstChar { it.uppercase() }
     }
 
+/** How tool calls render: one slim line each, optionally folded into groups. Provided by the session screen from the preferences. */
+data class ToolDisplay(
+    val slim: Boolean = true,
+    val group: Boolean = true,
+)
+
+val LocalToolDisplay = androidx.compose.runtime.compositionLocalOf { ToolDisplay() }
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ToolCard(
@@ -150,6 +158,7 @@ fun ToolCard(
     val hasBody = kind == ToolKind.Todo || output.isNotBlank() || input.isNotEmpty() || failed
     val container = if (failed) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer
     val clipboard = LocalClipboardManager.current
+    val slim = LocalToolDisplay.current.slim
     val expandedText = stringResource(R.string.session_tool_expanded)
     val collapsedText = stringResource(R.string.session_tool_collapsed)
     val actionLabel = stringResource(if (open) R.string.session_collapse else R.string.session_expand)
@@ -159,37 +168,70 @@ fun ToolCard(
                 Modifier
                     .clickable(enabled = hasBody, role = Role.Button, onClickLabel = actionLabel) { open = !open }
                     .semantics(mergeDescendants = true) { if (hasBody) stateDescription = if (open) expandedText else collapsedText }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = if (slim) 8.dp else 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (slim) 10.dp else 12.dp),
             ) {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (live) LoadingIndicator(Modifier.size(32.dp)) else OcIcon(toolIcon(kind), null, Modifier.size(24.dp))
+                if (slim) {
+                    val tint = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                    if (live) {
+                        LoadingIndicator(Modifier.size(24.dp))
+                    } else {
+                        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides tint) {
+                            OcIcon(toolIcon(kind), null, Modifier.size(20.dp))
+                        }
                     }
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        titleOf(kind, tool.name),
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    subtitleOf(kind, input)?.let {
+                    Row(
+                        Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
-                            it,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            titleOf(kind, tool.name),
+                            style = MaterialTheme.typography.labelLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        subtitleOf(kind, input)?.let {
+                            Text(
+                                it,
+                                Modifier.weight(1f, fill = false),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                } else {
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (live) LoadingIndicator(Modifier.size(32.dp)) else OcIcon(toolIcon(kind), null, Modifier.size(24.dp))
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            titleOf(kind, tool.name),
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        subtitleOf(kind, input)?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
-                if (hasBody) OcIcon(if (open) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(24.dp))
+                if (hasBody) OcIcon(if (open) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(if (slim) 20.dp else 24.dp))
             }
             if (open) {
                 SelectionContainer {

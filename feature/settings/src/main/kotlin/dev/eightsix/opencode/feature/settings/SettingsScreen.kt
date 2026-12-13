@@ -59,6 +59,7 @@ import dev.eightsix.opencode.core.model.ColorSourceKind
 import dev.eightsix.opencode.core.model.Delivery
 import dev.eightsix.opencode.core.model.MotionPreference
 import dev.eightsix.opencode.core.model.ThemeMode
+import dev.eightsix.opencode.core.model.ToolRowMode
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcIconBadge
 import dev.eightsix.opencode.core.ui.OcSettingRow
@@ -138,6 +139,24 @@ fun SettingsScreen(
                         R.string.settings_reduce_motion_desc,
                         prefs.motion == MotionPreference.Reduced,
                     ) { v -> viewModel.update { it.copy(motion = if (v) MotionPreference.Reduced else MotionPreference.Expressive) } }
+                }
+            }
+            Group(R.string.settings_conversation) {
+                item {
+                    ChoiceRow(
+                        OcIcons.Build,
+                        R.string.settings_tool_rows,
+                        listOf(ToolRowMode.Compact to R.string.settings_tool_slim, ToolRowMode.Detailed to R.string.settings_tool_detailed),
+                        prefs.toolRows,
+                    ) { v -> viewModel.update { it.copy(toolRows = v) } }
+                }
+                item {
+                    SwitchRow(
+                        OcIcons.Compress,
+                        R.string.settings_group_tools,
+                        R.string.settings_group_tools_desc,
+                        prefs.groupTools,
+                    ) { v -> viewModel.update { it.copy(groupTools = v) } }
                 }
             }
             Group(R.string.settings_behavior) {

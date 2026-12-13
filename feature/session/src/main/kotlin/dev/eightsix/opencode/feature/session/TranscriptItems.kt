@@ -1,6 +1,7 @@
 package dev.eightsix.opencode.feature.session
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -29,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -182,9 +184,7 @@ private fun AssistantBlock(
 
                 is ToolPart -> {
                     val run = visible.drop(index).takeWhile { it is ToolPart }.filterIsInstance<ToolPart>()
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        run.forEachIndexed { i, tool -> ToolCard(tool, shape = groupedShape(i, run.size)) }
-                    }
+                    ToolRun(run)
                     index += run.size - 1
                 }
 
@@ -227,6 +227,51 @@ private fun Reasoning(part: ReasoningPart) {
             }
             AnimatedVisibility(open) {
                 Text(part.text, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+/** A run of consecutive tool calls. With grouping on, two or more fold into one expandable summary row. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ToolRun(run: List<ToolPart>) {
+    val display = LocalToolDisplay.current
+    val live = run.any { it.state is ToolState.Streaming || it.state is ToolState.Running }
+    val failed = run.any { it.state is ToolState.Error }
+    var open by rememberSaveable(run.first().id) { mutableStateOf(false) }
+    if (!display.group || run.size < 2) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            run.forEachIndexed { i, tool -> ToolCard(tool, shape = groupedShape(i, run.size)) }
+        }
+        return
+    }
+    val shown = open
+    val stateText = stringResource(if (shown) R.string.session_tool_expanded else R.string.session_tool_collapsed)
+    val actionLabel = stringResource(if (shown) R.string.session_collapse else R.string.session_expand)
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.animateContentSize()) {
+            Row(
+                Modifier
+                    .clickable(role = Role.Button, onClickLabel = actionLabel) { open = !open }
+                    .semantics(mergeDescendants = true) { stateDescription = stateText }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (live) LoadingIndicator(Modifier.size(24.dp)) else OcIcon(OcIcons.Build, null, Modifier.size(20.dp))
+                Text(
+                    pluralStringResource(R.plurals.tools_group, run.size, run.size),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                )
+                OcIcon(if (shown) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(20.dp))
+            }
+            if (shown) {
+                Column(Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
+                    run.forEach { ToolCard(it, shape = MaterialTheme.shapes.small) }
+                }
             }
         }
     }

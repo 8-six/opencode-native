@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -77,6 +79,7 @@ import dev.eightsix.opencode.core.data.session.SlashCommands
 import dev.eightsix.opencode.core.data.session.TranscriptState
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.model.PermissionRequest
+import dev.eightsix.opencode.core.model.ToolRowMode
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.userMessage
@@ -101,6 +104,8 @@ fun SessionScreen(
     val attachments by viewModel.attachments.collectAsState()
     var confirmDelete by remember { mutableStateOf(false) }
     val sheet by viewModel.sheet.collectAsState()
+    val appPrefs by viewModel.prefs.collectAsState()
+    val jobs by viewModel.jobs.collectAsState()
     val modelNames by viewModel.modelNames.collectAsState()
     val agentNames by viewModel.agentNames.collectAsState()
     val defaultAgent by viewModel.defaultAgent.collectAsState()
@@ -188,6 +193,7 @@ fun SessionScreen(
                     FormDock(form, onSubmit = { viewModel.replyForm(form.id, it) }, onDismiss = { viewModel.dismissForm(form.id) })
                 }
                 state.session?.revert?.let { RevertBar(viewModel::revertClear, viewModel::revertCommit) }
+                ActivityDock(jobs, viewModel::cancelJob)
                 Composer(
                     state,
                     modelLabel = modelName,
@@ -269,7 +275,9 @@ fun SessionScreen(
                 }
 
                 else -> {
-                    Transcript(state, viewModel::loadOlder, viewModel::revertTo)
+                    CompositionLocalProvider(
+                        LocalToolDisplay provides ToolDisplay(appPrefs.toolRows == ToolRowMode.Compact, appPrefs.groupTools),
+                    ) { Transcript(state, viewModel::loadOlder, viewModel::revertTo) }
                 }
             }
         }
@@ -555,12 +563,12 @@ private fun ModelChip(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.minimumInteractiveComponentSize(),
+        modifier = modifier.height(48.dp),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
     ) {
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            Modifier.fillMaxHeight().padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {

@@ -40,14 +40,6 @@ data class TerminalUiState(
     val error: AppError? = null,
 )
 
-/** A background job (experimental): shell, subagent, image, video or codemode. */
-data class JobRow(
-    val id: String,
-    val kind: String,
-    val status: String,
-    val title: String,
-)
-
 @HiltViewModel(assistedFactory = TerminalViewModel.Factory::class)
 class TerminalViewModel
     @AssistedInject
@@ -224,21 +216,6 @@ class TerminalViewModel
             when (result) {
                 is OcResult.Success -> onOk(result.value)
                 is OcResult.Failure -> _state.update { it.copy(loading = false, error = result.error) }
-            }
-        }
-
-        private fun parseJobs(response: JsonElement): List<JobRow> {
-            val data = (response as? JsonObject)?.get("data") as? JsonArray ?: return emptyList()
-            return data.mapNotNull { item ->
-                val o = item as? JsonObject ?: return@mapNotNull null
-
-                fun text(key: String) = (o[key] as? JsonPrimitive)?.contentOrNull
-                JobRow(
-                    text("id") ?: return@mapNotNull null,
-                    text("kind").orEmpty(),
-                    text("status").orEmpty(),
-                    text("title") ?: text("command").orEmpty(),
-                )
             }
         }
 
