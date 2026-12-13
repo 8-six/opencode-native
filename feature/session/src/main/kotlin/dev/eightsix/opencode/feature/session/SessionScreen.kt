@@ -302,6 +302,8 @@ private fun Transcript(
             if (last != null && last >= total - 3 && hasOlder) currentLoadOlder()
         }
     }
+    val newestId = items.firstOrNull()?.id
+    LaunchedEffect(newestId) { if (newestId != null) list.animateScrollToItem(0) }
     LazyColumn(
         Modifier.fillMaxSize(),
         state = list,
