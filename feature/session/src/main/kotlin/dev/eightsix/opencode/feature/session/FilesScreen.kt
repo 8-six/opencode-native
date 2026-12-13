@@ -375,7 +375,7 @@ private fun PreviewPane(
                 },
                 actions = {
                     val text = preview.text
-                    if (text != null) {
+                    if (!text.isNullOrEmpty()) {
                         val label = preview.entry.name
                         IconButton(onClick = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, text))) } }) {
                             OcIcon(OcIcons.ContentCopy, stringResource(R.string.files_copy))

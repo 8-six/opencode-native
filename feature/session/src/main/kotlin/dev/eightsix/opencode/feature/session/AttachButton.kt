@@ -6,7 +6,8 @@ import android.provider.OpenableColumns
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -14,6 +15,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.network.PromptFileInput
 import dev.eightsix.opencode.core.ui.OcIcon
@@ -43,7 +45,7 @@ fun AttachButton(
                 }
             }
         }
-    IconButton(onClick = { launcher.launch("image/*") }, modifier = modifier) {
+    FilledTonalIconButton(onClick = { launcher.launch("image/*") }, modifier = modifier.size(48.dp)) {
         OcIcon(OcIcons.Add, stringResource(R.string.session_attach))
     }
 }

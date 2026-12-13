@@ -37,8 +37,13 @@
     <string name="form_dismiss">Dismiss</string>
     <string name="form_invalid">Check this answer.</string>
     <string name="form_open_link">Open</string>
-    <string name="picker_models">Choose a model</string>
-    <string name="picker_agents">Choose an agent</string>
+    <string name="sheet_model">Model</string>
+    <string name="sheet_effort">Effort</string>
+    <string name="sheet_agent">Agent</string>
+    <string name="sheet_more">More models</string>
+    <string name="sheet_default">Default</string>
+    <string name="sheet_close">Close</string>
+    <string name="sheet_effort_hint">More effort gives fuller answers but takes longer.</string>
     <string name="session_default_agent">Agent</string>
     <string name="session_empty">Send a message to start. Type / for commands or @ to attach a file.</string>
     <string name="session_default_model">Model</string>
@@ -48,6 +53,7 @@
     <string name="session_delete">Delete</string>
     <string name="session_delete_title">Delete this session?</string>
     <string name="session_delete_body">Its messages are removed from the server. This cannot be undone.</string>
+    <string name="session_rename_label">Session name</string>
     <string name="session_rename">Rename</string>
     <string name="session_rename_save">Save</string>
     <string name="session_changes">Changes</string>

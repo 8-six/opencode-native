@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -61,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
@@ -98,7 +100,7 @@ fun SessionScreen(
     val actionError by viewModel.actionError.collectAsState()
     val attachments by viewModel.attachments.collectAsState()
     var confirmDelete by remember { mutableStateOf(false) }
-    val picker by viewModel.picker.collectAsState()
+    val sheet by viewModel.sheet.collectAsState()
     val modelNames by viewModel.modelNames.collectAsState()
     val agentNames by viewModel.agentNames.collectAsState()
     val defaultAgent by viewModel.defaultAgent.collectAsState()
@@ -107,6 +109,15 @@ fun SessionScreen(
     val files by viewModel.files.collectAsState()
     val diff by viewModel.diff.collectAsState()
     var renaming by remember { mutableStateOf(false) }
+    val effectiveModel =
+        state.session?.model
+            ?: state.messages
+                .filterIsInstance<dev.eightsix.opencode.core.model.AssistantMessage>()
+                .lastOrNull { it.model != null }
+                ?.model
+    val modelName =
+        effectiveModel?.id?.let { modelNames[it] ?: modelLabel(it) } ?: stringResource(R.string.session_default_model)
+    val defaultAgentId = agentNames.entries.firstOrNull { it.value == defaultAgent }?.key
     Scaffold(
         modifier = modifier.imePadding().nestedScroll(scroll.nestedScrollConnection),
         topBar = {
@@ -179,21 +190,9 @@ fun SessionScreen(
                 state.session?.revert?.let { RevertBar(viewModel::revertClear, viewModel::revertCommit) }
                 Composer(
                     state,
-                    agentLabel = state.session?.agent?.let { agentNames[it] ?: it } ?: defaultAgent,
-                    modelLabel =
-                        state.session
-                            ?.model
-                            ?.id
-                            ?.let { modelNames[it] ?: modelLabel(it) }
-                            ?: state.messages
-                                .filterIsInstance<dev.eightsix.opencode.core.model.AssistantMessage>()
-                                .lastOrNull { it.model != null }
-                                ?.model
-                                ?.id
-                                ?.let { modelNames[it] ?: modelLabel(it) }
-                            ?: stringResource(R.string.session_default_model),
-                    onAgents = viewModel::openAgents,
-                    onModels = viewModel::openModels,
+                    modelLabel = modelName,
+                    variantLabel = effectiveModel?.variant?.replaceFirstChar { it.uppercase() },
+                    onModels = viewModel::openSheet,
                     onSend = viewModel::send,
                     attachments = attachments,
                     onAttachmentsChange = viewModel::setAttachments,
@@ -210,7 +209,16 @@ fun SessionScreen(
         },
     ) { padding ->
         diff?.let { ChangesSheet(it, viewModel::closeDiff) }
-        picker?.let { PickerSheet(it, viewModel::choose, viewModel::closePicker) }
+        sheet?.let {
+            ModelSheet(
+                it,
+                current = effectiveModel,
+                currentAgent = state.session?.agent ?: defaultAgentId,
+                onModel = viewModel::chooseModel,
+                onAgent = viewModel::chooseAgent,
+                onDismiss = viewModel::closeSheet,
+            )
+        }
         if (confirmDelete) {
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { confirmDelete = false },
@@ -326,9 +334,8 @@ private fun PermissionDock(
 @Composable
 private fun Composer(
     state: TranscriptState,
-    agentLabel: String?,
     modelLabel: String,
-    onAgents: () -> Unit,
+    variantLabel: String?,
     onModels: () -> Unit,
     onSend: (String, List<dev.eightsix.opencode.core.network.PromptFileInput>) -> Unit,
     attachments: List<dev.eightsix.opencode.core.network.PromptFileInput>,
@@ -442,20 +449,20 @@ private fun Composer(
                             unfocusedIndicatorColor = Color.Transparent,
                         ),
                 )
-                Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     AttachButton(onPick = { onAttachmentsChange(attachments + it) }, onTooLarge = onAttachTooLarge)
-                    Row(
-                        Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        agentLabel?.let { PickerChip(it, onAgents) }
-                        PickerChip(modelLabel, onModels, Modifier.weight(1f, fill = false))
-                    }
+                    Box(Modifier.weight(1f)) { ModelChip(modelLabel, variantLabel, onModels) }
                     if (state.isBusy && text.isBlank()) {
-                        FilledIconButton(onClick = onStop) { OcIcon(OcIcons.Stop, stringResource(R.string.session_stop)) }
+                        FilledIconButton(onClick = onStop, modifier = Modifier.size(48.dp)) {
+                            OcIcon(OcIcons.Stop, stringResource(R.string.session_stop))
+                        }
                     } else {
                         FilledIconButton(
+                            modifier = Modifier.size(48.dp),
                             onClick = {
                                 onSend(text, attachments)
                                 setText("")
@@ -496,7 +503,22 @@ private fun RenameDialog(
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.session_rename)) },
-        text = { OutlinedTextField(title, { title = it }, singleLine = true) },
+        text = {
+            val focus =
+                remember {
+                    androidx.compose.ui.focus
+                        .FocusRequester()
+                }
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            OutlinedTextField(
+                title,
+                { title = it },
+                Modifier.focusRequester(focus),
+                label = { Text(stringResource(R.string.session_rename_label)) },
+                singleLine = true,
+                shape = MaterialTheme.shapes.large,
+            )
+        },
         confirmButton = {
             TextButton(onClick = { onConfirm(title) }, enabled = title.isNotBlank()) { Text(stringResource(R.string.session_rename_save)) }
         },
@@ -525,17 +547,35 @@ private fun modelLabel(id: String): String =
         }.joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
 
 @Composable
-private fun PickerChip(
+private fun ModelChip(
     label: String,
+    variant: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AssistChip(
+    Surface(
         onClick = onClick,
-        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        trailingIcon = { OcIcon(OcIcons.ArrowDropDown, null, Modifier.size(18.dp)) },
         modifier = modifier.minimumInteractiveComponentSize(),
-    )
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                label,
+                Modifier.weight(1f, fill = false),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelLarge,
+            )
+            if (variant != null) {
+                Text(variant, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
 }
 
 @Composable

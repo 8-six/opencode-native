@@ -89,7 +89,7 @@ fun TerminalScreen(
             )
         },
         floatingActionButton = {
-            if (!open && tab != 2) {
+            if (!open && ((tab == 0 && state.ptys.isNotEmpty()) || (tab == 1 && state.shells.isNotEmpty()))) {
                 FloatingActionButton(onClick = { if (tab == 0) viewModel.newTerminal() else running = true }) {
                     OcIcon(OcIcons.Add, stringResource(if (tab == 0) R.string.terminal_new else R.string.shell_run))
                 }

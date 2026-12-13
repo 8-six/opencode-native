@@ -27,7 +27,8 @@
     <string name="edit_test_ok">Connected. Server version %1$s.</string>
     <string name="edit_save">Save</string>
     <string name="onboarding_title">Connect to opencode</string>
-    <string name="onboarding_steps">Run opencode pair on your computer.</string>
+    <string name="onboarding_steps">Run %1$s on your computer.</string>
+    <string name="onboarding_command" translatable="false">opencode pair</string>
     <string name="add_scan_title">Scan a pairing code</string>
     <string name="add_scan_body">Point the camera at the QR code.</string>
     <string name="add_scan_open">Scan code</string>

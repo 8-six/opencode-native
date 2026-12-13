@@ -28,18 +28,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class PickerItem(
-    val id: String,
-    val title: String,
-    val subtitle: String?,
-    val model: dev.eightsix.opencode.core.model.ModelRef?,
-)
-
-data class Picker(
-    val items: List<PickerItem>,
-    val isModels: Boolean,
-)
-
 @HiltViewModel(assistedFactory = SessionViewModel.Factory::class)
 class SessionViewModel
     @AssistedInject
@@ -120,7 +108,7 @@ class SessionViewModel
             viewModelScope.launch { report(c.dismissForm(formId)) }
         }
 
-        val picker = MutableStateFlow<Picker?>(null)
+        val sheet = MutableStateFlow<ModelSheetData?>(null)
         val modelNames = MutableStateFlow<Map<String, String>>(emptyMap())
         val agentNames = MutableStateFlow<Map<String, String>>(emptyMap())
         val defaultAgent = MutableStateFlow<String?>(null)
@@ -137,39 +125,34 @@ class SessionViewModel
             }
         }
 
-        fun openAgents() =
-            openPicker { c ->
-                c.agents().let { r -> (r as? OcResult.Success)?.value?.map { PickerItem(it.id, it.name, it.description, null) } to r }
-            }
-
-        fun openModels() =
-            openPicker { c ->
-                c.models().let { r ->
-                    (r as? OcResult.Success)?.value?.map { PickerItem(it.providerID + "/" + it.id, it.name, it.providerID, it.ref) } to r
-                }
-            }
-
-        private fun openPicker(load: suspend (SessionController) -> Pair<List<PickerItem>?, OcResult<*>>) {
+        fun openSheet() {
             val c = controller.value ?: return
             viewModelScope.launch {
-                val (items, result) = load(c)
-                if (items != null) picker.value = Picker(items, isModels = items.firstOrNull()?.model != null) else report(result.asUnit())
+                val models = c.models()
+                if (models is OcResult.Success) {
+                    sheet.value = ModelSheetData(models.value, (c.agents() as? OcResult.Success)?.value.orEmpty())
+                } else {
+                    report(models.asUnit())
+                }
             }
         }
 
         private fun OcResult<*>.asUnit(): OcResult<Unit> = if (this is OcResult.Failure) this else OcResult.Success(Unit)
 
-        fun choose(item: PickerItem) {
+        fun chooseModel(ref: dev.eightsix.opencode.core.model.ModelRef) {
             val c = controller.value ?: return
-            val isModels = picker.value?.isModels == true
-            picker.value = null
-            viewModelScope.launch {
-                report(if (isModels) c.switchModel(item.model!!) else c.switchAgent(item.id))
-            }
+            sheet.value = null
+            viewModelScope.launch { report(c.switchModel(ref)) }
         }
 
-        fun closePicker() {
-            picker.value = null
+        fun chooseAgent(id: String) {
+            val c = controller.value ?: return
+            sheet.value = null
+            viewModelScope.launch { report(c.switchAgent(id)) }
+        }
+
+        fun closeSheet() {
+            sheet.value = null
         }
 
         fun rename(title: String) {

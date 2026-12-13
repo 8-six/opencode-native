@@ -92,7 +92,9 @@ internal fun McpContent(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { adding = true }) { OcIcon(OcIcons.Add, stringResource(R.string.mcp_add)) }
+            if (state.servers.isNotEmpty()) {
+                FloatingActionButton(onClick = { adding = true }) { OcIcon(OcIcons.Add, stringResource(R.string.mcp_add)) }
+            }
         },
     ) { padding ->
         if (adding) {
@@ -202,7 +204,13 @@ private fun AddMcpDialog(
         title = { Text(stringResource(R.string.mcp_add)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.mcp_name)) }, singleLine = true)
+                OutlinedTextField(
+                    name,
+                    { name = it },
+                    label = { Text(stringResource(R.string.mcp_name)) },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.large,
+                )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(remote, { remote = true }, label = { Text(stringResource(R.string.mcp_remote)) })
                     FilterChip(!remote, { remote = false }, label = { Text(stringResource(R.string.mcp_local)) })
@@ -212,6 +220,7 @@ private fun AddMcpDialog(
                     { target = it },
                     label = { Text(stringResource(if (remote) R.string.mcp_url else R.string.mcp_command)) },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.large,
                 )
             }
         },

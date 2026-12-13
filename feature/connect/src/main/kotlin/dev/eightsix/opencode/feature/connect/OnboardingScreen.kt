@@ -25,9 +25,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.ui.OcIcon
@@ -48,7 +52,7 @@ fun OnboardingScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .heightIn(min = viewport)
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(Modifier.padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -62,8 +66,19 @@ fun OnboardingScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(stringResource(R.string.onboarding_title), style = MaterialTheme.typography.displayMediumEmphasized)
+                    val command = stringResource(R.string.onboarding_command)
+                    val steps = stringResource(R.string.onboarding_steps, command)
+                    val mono = MaterialTheme.colorScheme.onSurface
                     Text(
-                        stringResource(R.string.onboarding_steps),
+                        remember(steps, command, mono) {
+                            buildAnnotatedString {
+                                append(steps)
+                                val start = steps.indexOf(command)
+                                if (start >= 0) {
+                                    addStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = mono), start, start + command.length)
+                                }
+                            }
+                        },
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -71,14 +86,14 @@ fun OnboardingScreen(
                 Column(Modifier.padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = onScan,
-                        modifier = Modifier.fillMaxWidth().height(ButtonDefaults.LargeContainerHeight),
-                        contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.LargeContainerHeight),
+                        modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
+                        contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
                     ) {
-                        OcIcon(OcIcons.QrCodeScanner, null, Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.LargeContainerHeight)))
-                        Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(ButtonDefaults.LargeContainerHeight)))
+                        OcIcon(OcIcons.QrCodeScanner, null, Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MediumContainerHeight)))
+                        Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(ButtonDefaults.MediumContainerHeight)))
                         Text(
                             stringResource(R.string.onboarding_start),
-                            style = ButtonDefaults.textStyleFor(ButtonDefaults.LargeContainerHeight),
+                            style = ButtonDefaults.textStyleFor(ButtonDefaults.MediumContainerHeight),
                         )
                     }
                     TextButton(onClick = onManual, modifier = Modifier.fillMaxWidth().height(56.dp)) {
