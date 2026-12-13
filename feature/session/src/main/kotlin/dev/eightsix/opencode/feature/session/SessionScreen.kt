@@ -1,5 +1,6 @@
 package dev.eightsix.opencode.feature.session
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +26,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -58,6 +60,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -83,6 +86,7 @@ import dev.eightsix.opencode.core.model.ToolRowMode
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.userMessage
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,6 +110,14 @@ fun SessionScreen(
     val sheet by viewModel.sheet.collectAsState()
     val appPrefs by viewModel.prefs.collectAsState()
     val jobs by viewModel.jobs.collectAsState()
+    val contextState by viewModel.context.collectAsState()
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var timeline by remember { mutableStateOf(false) }
+    var fabOpen by remember { mutableStateOf(false) }
+    var work by remember { mutableStateOf<WorkKind?>(null) }
+    var popup by remember { mutableStateOf(false) }
+    val todos = remember(state.messages) { todosOf(state.messages) }
     val modelNames by viewModel.modelNames.collectAsState()
     val agentNames by viewModel.agentNames.collectAsState()
     val defaultAgent by viewModel.defaultAgent.collectAsState()
@@ -153,6 +165,14 @@ fun SessionScreen(
                                 ?.directory
                                 ?.let(onOpenFiles)
                         }
+                        MenuRow(OcIcons.DataUsage, R.string.session_context) {
+                            menu = false
+                            viewModel.openContext()
+                        }
+                        MenuRow(OcIcons.History, R.string.session_timeline) {
+                            menu = false
+                            timeline = true
+                        }
                         MenuRow(OcIcons.Edit, R.string.session_rename) {
                             menu = false
                             renaming = true
@@ -193,7 +213,6 @@ fun SessionScreen(
                     FormDock(form, onSubmit = { viewModel.replyForm(form.id, it) }, onDismiss = { viewModel.dismissForm(form.id) })
                 }
                 state.session?.revert?.let { RevertBar(viewModel::revertClear, viewModel::revertCommit) }
-                ActivityDock(jobs, viewModel::cancelJob)
                 Composer(
                     state,
                     modelLabel = modelName,
@@ -210,11 +229,24 @@ fun SessionScreen(
                     files = files,
                     onTypeMention = viewModel::searchFiles,
                     onClearMention = viewModel::clearFiles,
+                    onPopupChange = { popup = it },
                 )
             }
         },
     ) { padding ->
         diff?.let { ChangesSheet(it, viewModel::closeDiff) }
+        if (contextState.open) ContextSheet(contextState, viewModel::closeContext)
+        if (timeline) {
+            TimelineSheet(
+                turns = remember(state.messages) { turnsOf(state.messages) },
+                onPick = { turn ->
+                    timeline = false
+                    scope.launch { listState.animateScrollToItem((state.messages.size - 1 - turn.messageIndex).coerceAtLeast(0)) }
+                },
+                onDismiss = { timeline = false },
+            )
+        }
+        work?.let { WorkSheet(it, jobs, todos, viewModel::cancelJob) { work = null } }
         sheet?.let {
             ModelSheet(
                 it,
@@ -277,9 +309,31 @@ fun SessionScreen(
                 else -> {
                     CompositionLocalProvider(
                         LocalToolDisplay provides ToolDisplay(appPrefs.toolRows == ToolRowMode.Compact, appPrefs.groupTools),
-                    ) { Transcript(state, viewModel::loadOlder, viewModel::revertTo) }
+                    ) { Transcript(state, listState, viewModel::loadOlder, viewModel::revertTo) }
                 }
             }
+            val dim = fabOpen || popup
+            if (dim) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = SCRIM_ALPHA))
+                        .then(
+                            if (fabOpen) Modifier.clickable(interactionSource = null, indication = null) { fabOpen = false } else Modifier,
+                        ),
+                )
+            }
+            WorkMenu(
+                expanded = fabOpen,
+                onExpandedChange = { fabOpen = it },
+                jobs = jobs,
+                todos = todos,
+                onOpen = {
+                    fabOpen = false
+                    work = it
+                },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            )
         }
     }
 }
@@ -287,11 +341,11 @@ fun SessionScreen(
 @Composable
 private fun Transcript(
     state: TranscriptState,
+    list: androidx.compose.foundation.lazy.LazyListState,
     onLoadOlder: () -> Unit,
     onRevert: (String) -> Unit,
 ) {
     val items = remember(state.messages) { state.messages.asReversed() }
-    val list = rememberLazyListState()
     val currentLoadOlder by rememberUpdatedState(onLoadOlder)
     val hasOlder = state.olderCursor != null
     LaunchedEffect(list, hasOlder) {
@@ -358,6 +412,7 @@ private fun Composer(
     files: List<dev.eightsix.opencode.core.model.FsEntry>,
     onTypeMention: (String) -> Unit,
     onClearMention: () -> Unit,
+    onPopupChange: (Boolean) -> Unit,
 ) {
     var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     val text = value.text
@@ -377,6 +432,17 @@ private fun Composer(
             currentOnMention(mention)
         }
     }
+    val slashMatches =
+        if (query ==
+            null
+        ) {
+            emptyList()
+        } else {
+            commands.filter { it.name.startsWith(query, ignoreCase = true) }.take(MAX_SUGGESTIONS)
+        }
+    val popupOpen = (mention != null && files.isNotEmpty()) || slashMatches.isNotEmpty()
+    val currentOnPopup by rememberUpdatedState(onPopupChange)
+    LaunchedEffect(popupOpen) { currentOnPopup(popupOpen) }
     Column {
         if (mention != null && files.isNotEmpty()) {
             SuggestionList {
@@ -398,7 +464,7 @@ private fun Composer(
             }
         }
         if (query != null) {
-            val matches = commands.filter { it.name.startsWith(query, ignoreCase = true) }.take(MAX_SUGGESTIONS)
+            val matches = slashMatches
             if (matches.isNotEmpty()) {
                 SuggestionList {
                     matches.forEach { cmd ->
@@ -460,19 +526,24 @@ private fun Composer(
                         ),
                 )
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    AttachButton(onPick = { onAttachmentsChange(attachments + it) }, onTooLarge = onAttachTooLarge)
-                    Box(Modifier.weight(1f)) { ModelChip(modelLabel, variantLabel, onModels) }
+                    AttachButton(
+                        onPick = { onAttachmentsChange(attachments + it) },
+                        onTooLarge = onAttachTooLarge,
+                        shape = GroupStart,
+                    )
+                    ModelChip(modelLabel, variantLabel, onModels, Modifier.weight(1f))
                     if (state.isBusy && text.isBlank()) {
-                        FilledIconButton(onClick = onStop, modifier = Modifier.size(48.dp)) {
+                        FilledIconButton(onClick = onStop, modifier = Modifier.size(width = 56.dp, height = 48.dp), shape = GroupEnd) {
                             OcIcon(OcIcons.Stop, stringResource(R.string.session_stop))
                         }
                     } else {
                         FilledIconButton(
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier.size(width = 56.dp, height = 48.dp),
+                            shape = GroupEnd,
                             onClick = {
                                 onSend(text, attachments)
                                 setText("")
@@ -497,6 +568,10 @@ private fun SuggestionList(content: @Composable () -> Unit) {
     ) { Column(Modifier.verticalScroll(rememberScrollState())) { content() } }
 }
 
+private val GroupStart = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 8.dp, bottomEnd = 8.dp)
+private val GroupMiddle = RoundedCornerShape(8.dp)
+private val GroupEnd = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 24.dp, bottomEnd = 24.dp)
+private const val SCRIM_ALPHA = 0.32f
 private const val MAX_RESOURCES = 3
 private const val MAX_SUGGESTIONS = 5
 private const val SUGGESTION_MAX_SCREEN_FRACTION = 0.4f
@@ -566,7 +641,7 @@ private fun ModelChip(
     Surface(
         onClick = onClick,
         modifier = modifier.height(48.dp),
-        shape = CircleShape,
+        shape = GroupMiddle,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
     ) {
         Row(

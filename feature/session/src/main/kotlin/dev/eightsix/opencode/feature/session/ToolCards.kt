@@ -89,7 +89,7 @@ private fun toolIcon(kind: ToolKind): Int =
 
 private fun JsonObject.str(vararg keys: String): String? = keys.firstNotNullOfOrNull { (this[it] as? JsonPrimitive)?.contentOrNull }
 
-private fun inputOf(state: ToolState): JsonObject =
+internal fun inputOf(state: ToolState): JsonObject =
     when (state) {
         is ToolState.Running -> state.input
         is ToolState.Completed -> state.input

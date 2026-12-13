@@ -117,4 +117,36 @@
         <item quantity="one">%d tool call</item>
         <item quantity="other">%d tool calls</item>
     </plurals>
+    <plurals name="dock_todos">
+        <item quantity="one">%d open todo</item>
+        <item quantity="other">%d open todos</item>
+    </plurals>
+    <string name="work_menu">Running work</string>
+    <string name="work_agents">Sub-agents</string>
+    <string name="work_commands">Background commands</string>
+    <string name="work_todos">Todos</string>
+    <string name="session_context">Context</string>
+    <string name="session_timeline">Timeline</string>
+    <string name="timeline_title">Timeline</string>
+    <string name="timeline_empty">No messages yet</string>
+    <string name="ctx_title">Context</string>
+    <string name="ctx_cached">%1$d%% cached</string>
+    <string name="ctx_failed">This server cannot report context usage. Update the server and try again.</string>
+    <string name="ctx_session">Session</string>
+    <string name="ctx_setup">Setup and rules</string>
+    <string name="ctx_files">Files</string>
+    <string name="ctx_shell">Shell</string>
+    <string name="ctx_reasoning">Thinking</string>
+    <string name="ctx_media">Images</string>
+    <string name="ctx_agents">Subagents</string>
+    <string name="ctx_codemode">Code Mode</string>
+    <string name="ctx_chat">Messages</string>
+    <string name="ctx_compaction">Compaction</string>
+    <string name="ctx_notices">Notices</string>
+    <string name="ctx_skills">Skills</string>
+    <string name="ctx_agents_global">AGENTS.md (global)</string>
+    <string name="ctx_agents_local">AGENTS.md (project)</string>
+    <string name="ctx_mcp">MCP instructions</string>
+    <string name="ctx_cm_catalog">Code Mode tool catalog</string>
+    <string name="ctx_baseline">Base prompt and tools</string>
 </resources>

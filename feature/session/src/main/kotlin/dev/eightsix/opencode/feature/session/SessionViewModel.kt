@@ -75,6 +75,25 @@ class SessionViewModel
             }
         }
 
+        val context = MutableStateFlow(ContextState())
+
+        fun openContext() {
+            context.value = ContextState(open = true)
+            val conn = manager.connections.value[serverId]
+            if (conn == null) {
+                context.value = ContextState(open = true, failed = true)
+                return
+            }
+            viewModelScope.launch {
+                val usage = runCatching { parseContextUsage(conn.api.experimentalSessionContextUsage(sessionId)) }.getOrNull()
+                context.value = ContextState(open = true, usage = usage, failed = usage == null)
+            }
+        }
+
+        fun closeContext() {
+            context.value = ContextState()
+        }
+
         fun cancelJob(job: JobRow) {
             val conn = manager.connections.value[serverId] ?: return
             viewModelScope.launch {

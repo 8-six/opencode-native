@@ -31,6 +31,7 @@ fun AttachButton(
     onPick: (PromptFileInput) -> Unit,
     onTooLarge: () -> Unit,
     modifier: Modifier = Modifier,
+    shape: androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.CircleShape,
 ) {
     val resolver = LocalContext.current.contentResolver
     val scope = rememberCoroutineScope()
@@ -45,7 +46,11 @@ fun AttachButton(
                 }
             }
         }
-    FilledTonalIconButton(onClick = { launcher.launch("image/*") }, modifier = modifier.size(48.dp)) {
+    FilledTonalIconButton(
+        onClick = { launcher.launch("image/*") },
+        modifier = modifier.size(width = 56.dp, height = 48.dp),
+        shape = shape,
+    ) {
         OcIcon(OcIcons.Add, stringResource(R.string.session_attach))
     }
 }
