@@ -1,15 +1,18 @@
 package dev.eightsix.opencode.feature.session
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButtonMenu
@@ -69,12 +72,9 @@ internal fun todosOf(messages: List<Message>): List<TodoRow> {
     }
 }
 
-/** Floating menu for work that runs beside the chat: sub-agents, background commands and the agent's todos. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** Chips above the composer for work that runs beside the chat: sub-agents, background commands and the agent's todos. */
 @Composable
-fun WorkMenu(
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
+fun WorkChips(
     jobs: List<JobRow>,
     todos: List<TodoRow>,
     onOpen: (WorkKind) -> Unit,
@@ -84,35 +84,48 @@ fun WorkMenu(
     val commands = jobs.count { it.kind != "subagent" }
     val openTodos = todos.count { it.open }
     if (agents + commands + openTodos == 0) return
-    FloatingActionButtonMenu(
-        expanded = expanded,
-        modifier = modifier,
-        button = {
-            ToggleFloatingActionButton(checked = expanded, onCheckedChange = onExpandedChange) {
-                OcIcon(if (expanded) OcIcons.Close else OcIcons.Pending, stringResource(R.string.work_menu))
-            }
-        },
+    Row(
+        modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (agents > 0) {
-            FloatingActionButtonMenuItem(
-                onClick = { onOpen(WorkKind.Agents) },
-                text = { Text(pluralStringResource(R.plurals.dock_agents, agents, agents)) },
-                icon = { OcIcon(OcIcons.AccountTree, null) },
-            )
+        if (agents >
+            0
+        ) {
+            WorkChip(OcIcons.AccountTree, pluralStringResource(R.plurals.dock_agents, agents, agents)) { onOpen(WorkKind.Agents) }
         }
-        if (commands > 0) {
-            FloatingActionButtonMenuItem(
-                onClick = { onOpen(WorkKind.Commands) },
-                text = { Text(pluralStringResource(R.plurals.dock_commands, commands, commands)) },
-                icon = { OcIcon(OcIcons.Terminal, null) },
-            )
+        if (commands >
+            0
+        ) {
+            WorkChip(OcIcons.Terminal, pluralStringResource(R.plurals.dock_commands, commands, commands)) { onOpen(WorkKind.Commands) }
         }
-        if (openTodos > 0) {
-            FloatingActionButtonMenuItem(
-                onClick = { onOpen(WorkKind.Todos) },
-                text = { Text(pluralStringResource(R.plurals.dock_todos, openTodos, openTodos)) },
-                icon = { OcIcon(OcIcons.TaskAlt, null) },
-            )
+        if (openTodos >
+            0
+        ) {
+            WorkChip(OcIcons.TaskAlt, pluralStringResource(R.plurals.dock_todos, openTodos, openTodos)) { onOpen(WorkKind.Todos) }
+        }
+    }
+}
+
+@Composable
+private fun WorkChip(
+    icon: Int,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.heightIn(min = 48.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OcIcon(icon, null, Modifier.size(20.dp))
+            Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
         }
     }
 }

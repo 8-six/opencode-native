@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -117,11 +118,9 @@ fun SessionScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var timeline by remember { mutableStateOf(false) }
-    var fabOpen by remember { mutableStateOf(false) }
     var work by remember { mutableStateOf<WorkKind?>(null) }
     var popup by remember { mutableStateOf(false) }
     val todos = remember(state.messages) { todosOf(state.messages) }
-    val workActive = jobs.isNotEmpty() || todos.any { it.open }
     val modelNames by viewModel.modelNames.collectAsState()
     val agentNames by viewModel.agentNames.collectAsState()
     val defaultAgent by viewModel.defaultAgent.collectAsState()
@@ -151,11 +150,20 @@ fun SessionScreen(
                     }
                 }
             }
+            if (state.error != null && state.messages.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.session_offline_cached),
+                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             state.permissions.firstOrNull()?.let { PermissionDock(it, viewModel::reply) }
             state.forms.firstOrNull()?.let { form ->
                 FormDock(form, onSubmit = { viewModel.replyForm(form.id, it) }, onDismiss = { viewModel.dismissForm(form.id) })
             }
             state.session?.revert?.let { RevertBar(viewModel::revertClear, viewModel::revertCommit) }
+            WorkChips(jobs, todos, onOpen = { work = it })
             Composer(
                 state,
                 modelLabel = modelName,
@@ -332,39 +340,21 @@ fun SessionScreen(
                         Transcript(
                             state,
                             listState,
-                            barDp + (if (workActive) FAB_CLEARANCE else 0.dp),
+                            barDp,
                             viewModel::loadOlder,
                             viewModel::revertTo,
                         )
                     }
                 }
             }
-            val dim = fabOpen || popup
-            if (dim) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = SCRIM_ALPHA))
-                        .then(
-                            if (fabOpen) Modifier.clickable(interactionSource = null, indication = null) { fabOpen = false } else Modifier,
-                        ),
-                )
+            if (popup) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = SCRIM_ALPHA)))
             }
-            WorkMenu(
-                expanded = fabOpen,
-                onExpandedChange = { fabOpen = it },
-                jobs = jobs,
-                todos = todos,
-                onOpen = {
-                    fabOpen = false
-                    work = it
-                },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = barDp + 16.dp),
-            )
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .wrapContentHeight(align = Alignment.Bottom, unbounded = true)
                     .background(MaterialTheme.colorScheme.background)
                     .onSizeChanged { barPx = it.height },
             ) { bottomContent() }
@@ -602,7 +592,6 @@ private fun SuggestionList(content: @Composable () -> Unit) {
 }
 
 private const val SCRIM_ALPHA = 0.32f
-private val FAB_CLEARANCE = 88.dp
 private const val MAX_RESOURCES = 3
 private const val MAX_SUGGESTIONS = 5
 private const val SUGGESTION_MAX_SCREEN_FRACTION = 0.4f

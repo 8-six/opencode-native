@@ -248,15 +248,10 @@ fun ToolCard(
             if (open) {
                 SelectionContainer {
                     Column(
-                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                        Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         ToolBody(kind, input, output, state)
-                    }
-                }
-                if (output.isNotBlank() && kind != ToolKind.Edit && kind != ToolKind.Write) {
-                    IconButton(onClick = { clipboard.setText(AnnotatedString(output)) }, Modifier.align(Alignment.End)) {
-                        OcIcon(OcIcons.ContentCopy, stringResource(R.string.session_copy_output))
                     }
                 }
             }
@@ -274,7 +269,7 @@ private fun ToolBody(
     when (kind) {
         ToolKind.Bash -> {
             input.str("command")?.let { Mono("$ $it", MaterialTheme.colorScheme.primary) }
-            Mono(output)
+            Mono(output, copyable = true)
         }
 
         ToolKind.Write -> {
@@ -296,7 +291,7 @@ private fun ToolBody(
         }
 
         ToolKind.Read -> {
-            Mono(output)
+            Mono(output, copyable = true)
         }
 
         else -> {
@@ -305,7 +300,7 @@ private fun ToolBody(
                     input.entries.joinToString("\n") { (k, v) -> "$k: " + ((v as? JsonPrimitive)?.contentOrNull ?: v.toString()) },
                 )
             }
-            Mono(output)
+            Mono(output, copyable = true)
         }
     }
     (state as? ToolState.Error)?.error?.message?.takeIf { it.isNotBlank() }?.let {
@@ -317,17 +312,29 @@ private fun ToolBody(
 private fun Mono(
     text: String,
     color: Color = Color.Unspecified,
+    copyable: Boolean = false,
 ) {
     if (text.isBlank()) return
+    val clipboard = LocalClipboardManager.current
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = MaterialTheme.shapes.small) {
-        Text(
-            text.take(MAX_BODY),
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(10.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            fontFamily = FontFamily.Monospace,
-            color = color,
-            softWrap = false,
-        )
+        Column {
+            Text(
+                text.take(MAX_BODY),
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                fontFamily = FontFamily.Monospace,
+                color = color,
+                softWrap = false,
+            )
+            if (copyable) {
+                IconButton(onClick = { clipboard.setText(AnnotatedString(text)) }, Modifier.align(Alignment.End)) {
+                    OcIcon(OcIcons.ContentCopy, stringResource(R.string.session_copy_output))
+                }
+            }
+        }
     }
 }
 

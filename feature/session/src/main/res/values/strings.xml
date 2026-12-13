@@ -113,6 +113,7 @@
         <item quantity="one">%d job</item>
         <item quantity="other">%d jobs</item>
     </plurals>
+    <string name="session_offline_cached">Offline: showing saved messages</string>
     <plurals name="tools_used">
         <item quantity="one">Used %d tool</item>
         <item quantity="other">Used %d tools</item>

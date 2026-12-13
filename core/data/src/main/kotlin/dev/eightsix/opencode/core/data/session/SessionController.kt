@@ -68,9 +68,16 @@ class SessionController(
     /** Shows the cached transcript at once; the network load that follows replaces it. */
     private suspend fun seedFromCache() {
         val cached = cache.messages(connection.profile.id, sessionId)
-        if (cached.isEmpty()) return
+        val cachedSession = cache.sessions(connection.profile.id).firstOrNull { it.id == sessionId }
+        if (cached.isEmpty() && cachedSession == null) return
         // A failed network load marks the state loaded first when offline; the cache must still fill an empty transcript.
-        _state.update { if (it.messages.isNotEmpty()) it else it.copy(loaded = true, messages = cached) }
+        _state.update {
+            it.copy(
+                loaded = true,
+                session = it.session ?: cachedSession,
+                messages = if (it.messages.isNotEmpty()) it.messages else cached,
+            )
+        }
     }
 
     fun stop() {
