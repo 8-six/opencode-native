@@ -117,9 +117,23 @@
     <string name="files_expanded">Expanded</string>
     <string name="files_collapsed">Collapsed</string>
     <string name="message_revert">Revert to here</string>
-    <string name="revert_banner">Reverted to an earlier message.</string>
-    <string name="revert_restore">Restore</string>
-    <string name="revert_apply">Keep revert</string>
+    <string name="message_actions">Message actions</string>
+    <string name="message_copy">Copy</string>
+    <string name="message_select_text">Select text</string>
+    <string name="message_edit">Edit and resend</string>
+    <string name="message_fork_here">Fork from here</string>
+    <string name="message_fork">Fork</string>
+    <string name="message_retry">Retry</string>
+    <plurals name="revert_messages">
+        <item quantity="one">Reverted %d message</item>
+        <item quantity="other">Reverted %d messages</item>
+    </plurals>
+    <plurals name="revert_files">
+        <item quantity="one">%d file restored</item>
+        <item quantity="other">%d files restored</item>
+    </plurals>
+    <string name="revert_restore">Undo</string>
+    <string name="revert_apply">Keep</string>
     <string name="session_attach">Attach image</string>
     <string name="session_image_preview">Image preview</string>
     <string name="session_image_unavailable">Preview unavailable</string>

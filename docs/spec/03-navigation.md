@@ -1,6 +1,6 @@
 # 03 — Navigation & adaptive layout
 
-Skills: `m3-layout`, `m3-motion` (transitions, predictive back), `m3-components` (navigation).
+Skills: `material-expressive-skill`.
 
 ## 1. Routes (`:core:ui/navigation/Routes.kt`, all `@Serializable data class/object : NavKey`)
 
@@ -31,7 +31,7 @@ Skills: `m3-layout`, `m3-motion` (transitions, predictive back), `m3-components`
 
 ## 2. Adaptive scaffold
 
-Window size classes from `currentWindowAdaptiveInfo()` (`m3-layout`):
+Window size classes from `currentWindowAdaptiveInfo()` (`material-expressive-skill`):
 
 | Class (width) | Top-level nav | Home + Session | Panels |
 | --- | --- | --- | --- |

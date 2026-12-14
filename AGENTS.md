@@ -8,9 +8,9 @@ Material 3 Expressive. `CLAUDE.md` is a symlink to this file; edit this one.
 - **Product spec:** [`docs/spec/`](docs/spec/README.md) is the source of truth (API reference generated from `docs/spec/api/openapi.json` by `scripts/gen_api_docs.py`) for every screen,
   component, motion, API call and test. Build what it says; when the spec is ambiguous, ask
   and update the spec in the same PR.
-- **Skills:** `.agents/skills/` (Material 3 for Android: theming, color, typography, shape,
-  elevation, icons, motion, interaction, layout, components, accessibility, content design).
-  Load the matching skill before designing or reviewing UI.
+- **Skills:** `.agents/skills/material-expressive-skill` (Material 3 Expressive: design, implement,
+  modernize and review; Compose recipes in `references/compose-recipes.md`). Load it before designing
+  or reviewing UI, and read only the references the task needs.
 
 ## Toolchain
 

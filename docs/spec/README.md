@@ -32,7 +32,7 @@ wire is [`api/openapi.json`](api/openapi.json) (generated docs: [endpoints](api/
 ## How to use this spec (agents)
 
 1. Read `AGENTS.md`, then 00–03 fully before touching UI.
-2. Load the matching `.agents/skills/m3-*` skill before building or reviewing any UI.
+2. Load `.agents/skills/material-expressive-skill` before building or reviewing any UI.
 3. Implement phase by phase ([12-roadmap.md](12-roadmap.md)); each PR cites the spec sections it implements.
 4. Each screen section has: **Purpose · Route · Layout (per window class) · Components · State · Actions · API · Events (SSE) · Motion · Empty/Loading/Error · Accessibility · Tests**. Every bullet is a requirement.
 

@@ -1,7 +1,7 @@
 # 08 — Settings
 
 Module: `:feature:settings`. Route `Settings(serverId?)` and `SettingsPage(page, serverId?, arg?)`.
-Skills: `m3-components` (lists, switches, sliders), `m3-content-design`, `m3-layout`.
+Skills: `material-expressive-skill`.
 
 ## 1. Structure
 

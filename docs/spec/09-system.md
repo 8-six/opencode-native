@@ -1,6 +1,6 @@
 # 09 — System integration: notifications, background, widgets, share, voice
 
-Module: `:feature:system` (+ `:feature:voice`). Skills: `m3-content-design` (notification copy), `m3-accessibility`.
+Module: `:feature:system` (+ `:feature:voice`). Skills: `material-expressive-skill`.
 
 ## 1. Notifications
 

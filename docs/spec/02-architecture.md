@@ -116,7 +116,7 @@ message text, file contents, tokens, passwords, server URLs (use `serverId`), pa
 
 All UI copy in `strings.xml` per module, names prefixed (`session_`, `home_`, `settings_`…).
 Shared verbs `common_*` in `:core:ui`. Plurals via `<plurals>`. Sentence case everywhere
-(`m3-content-design`). Error copy uses "Couldn’t …" with typographic apostrophe. RTL supported.
+(`material-expressive-skill`). Error copy uses "Couldn’t …" with typographic apostrophe. RTL supported.
 v1 ships English; structure must be translation-ready (no concatenation).
 
 ## 10. Dependencies to add to the catalog (phase 0)

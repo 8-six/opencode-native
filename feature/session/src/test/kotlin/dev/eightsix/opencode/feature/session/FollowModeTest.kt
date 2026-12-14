@@ -179,7 +179,6 @@ private fun TestTranscript(
                 list = list,
                 bottomInset = 0.dp,
                 onLoadOlder = {},
-                onRevert = {},
                 questionForm = questionForm,
                 onReplyForm = { _, _ -> },
                 onDismissForm = {},

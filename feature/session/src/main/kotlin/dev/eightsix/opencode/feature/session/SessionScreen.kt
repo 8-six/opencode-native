@@ -89,6 +89,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.focusRequester
@@ -149,6 +150,7 @@ fun SessionScreen(
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     val actionError by viewModel.actionError.collectAsState()
     val attachments by viewModel.attachments.collectAsState()
+    val prefill by viewModel.prefill.collectAsState()
     var confirmDelete by remember { mutableStateOf(false) }
     val sheet by viewModel.sheet.collectAsState()
     val appPrefs by viewModel.prefs.collectAsState()
@@ -214,7 +216,18 @@ fun SessionScreen(
                 dockForm?.let { form ->
                     FormDock(form, onSubmit = { viewModel.replyForm(form.id, it) }, onDismiss = { viewModel.dismissForm(form.id) })
                 }
-                state.session?.revert?.let { RevertBar(viewModel::revertClear, viewModel::revertCommit) }
+                state.session?.revert?.let { revert ->
+                    val ids = revertedIds(state.messages, revert.messageID)
+                    val count =
+                        state.messages.count {
+                            it.id in ids &&
+                                (
+                                    it is dev.eightsix.opencode.core.model.UserMessage ||
+                                        it is dev.eightsix.opencode.core.model.AssistantMessage
+                                )
+                        }
+                    RevertBar(count, revert.files.size, viewModel::revertClear, viewModel::revertCommit)
+                }
             }
             CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
                 Row(
@@ -244,6 +257,8 @@ fun SessionScreen(
                 },
                 onModels = viewModel::openSheet,
                 onSend = viewModel::send,
+                prefill = prefill,
+                onPrefillUse = viewModel::clearPrefill,
                 attachments = attachments,
                 onAttachmentsChange = viewModel::setAttachments,
                 onAttachTooLarge = viewModel::attachmentTooLarge,
@@ -324,7 +339,7 @@ fun SessionScreen(
                         }
                         MenuRow(OcIcons.ForkRight, R.string.session_fork) {
                             menu = false
-                            viewModel.fork(onOpenSession)
+                            viewModel.fork(null, onOpenSession)
                         }
                         HorizontalDivider()
                         MenuRow(OcIcons.Delete, R.string.session_delete, destructive = true) {
@@ -472,6 +487,16 @@ fun SessionScreen(
                             LocalTranscriptList provides listState,
                             LocalModelNames provides modelNames,
                             LocalReduceMotion provides reduceMotion,
+                            LocalMessageActions provides
+                                remember(state.isBusy) {
+                                    MessageActions(
+                                        busy = state.isBusy,
+                                        onRevert = viewModel::revertTo,
+                                        onEdit = viewModel::editMessage,
+                                        onFork = { before -> viewModel.fork(before, onOpenSession) },
+                                        onRetry = viewModel::retryAnswer,
+                                    )
+                                },
                             LocalToolMediaLoader provides { media ->
                                 runCatching { viewModel.readToolMedia(media) }.getOrNull()
                             },
@@ -496,7 +521,6 @@ fun SessionScreen(
                                 listState,
                                 bottomInset,
                                 viewModel::loadOlder,
-                                viewModel::revertTo,
                                 questionForm = questionForm,
                                 onReplyForm = viewModel::replyForm,
                                 onDismissForm = viewModel::dismissForm,
@@ -521,14 +545,21 @@ internal fun Transcript(
     list: androidx.compose.foundation.lazy.LazyListState,
     bottomInset: androidx.compose.ui.unit.Dp,
     onLoadOlder: () -> Unit,
-    onRevert: (String) -> Unit,
     questionForm: FormInfo?,
     onReplyForm: (String, kotlinx.serialization.json.JsonObject) -> Unit,
     onDismissForm: (String) -> Unit,
     reduceMotion: Boolean = false,
     followUi: FollowUi? = null,
 ) {
-    val items = remember(state.messages) { mergeAssistantSteps(withoutDuplicateInterruptedMarkers(state.messages)).asReversed() }
+    val merged = remember(state.messages) { mergeAssistantSteps(withoutDuplicateInterruptedMarkers(state.messages)) }
+    val items = remember(merged) { merged.asReversed() }
+    val nextIds = remember(merged) { merged.zipWithNext().associate { (a, b) -> a.id to b.id } }
+    val revertFrom = state.session?.revert?.messageID
+    val reverted = remember(merged, revertFrom) { revertedIds(merged, revertFrom) }
+    val latestAnswer =
+        remember(merged, reverted) {
+            merged.lastOrNull { it is dev.eightsix.opencode.core.model.AssistantMessage && it.id !in reverted }?.id
+        }
     val switches = remember(state.messages) { modelSwitches(state.messages) }
     val currentLoadOlder by rememberUpdatedState(onLoadOlder)
     val hasOlder = state.olderCursor != null
@@ -622,12 +653,20 @@ internal fun Transcript(
             // Spacing sits on each message, not between items, so a message that draws nothing adds no gap.
             items(items, key = { it.id }) { message ->
                 val switched = switches[message.id]
+                val row = @Composable {
+                    MessageItem(
+                        message,
+                        Modifier.padding(vertical = 6.dp).then(if (message.id in reverted) Modifier.alpha(REVERTED_ALPHA) else Modifier),
+                        nextIds[message.id],
+                        message.id == latestAnswer,
+                    )
+                }
                 if (switched == null) {
-                    MessageItem(message, onRevert, Modifier.padding(vertical = 6.dp))
+                    row()
                 } else {
                     Column {
                         ModelSwitchDivider(switched)
-                        MessageItem(message, onRevert, Modifier.padding(vertical = 6.dp))
+                        row()
                     }
                 }
             }
@@ -777,6 +816,8 @@ private fun Composer(
     onAgents: () -> Unit,
     onModels: () -> Unit,
     onSend: (String, List<dev.eightsix.opencode.core.network.PromptFileInput>) -> Unit,
+    prefill: String?,
+    onPrefillUse: () -> Unit,
     attachments: List<dev.eightsix.opencode.core.network.PromptFileInput>,
     onAttachmentsChange: (List<dev.eightsix.opencode.core.network.PromptFileInput>) -> Unit,
     onAttachTooLarge: () -> Unit,
@@ -793,6 +834,19 @@ private fun Composer(
     val text = value.text
     val head = text.take(value.selection.end)
     val setText = { s: String -> value = TextFieldValue(s, TextRange(s.length)) }
+    val fieldFocus =
+        remember {
+            androidx.compose.ui.focus
+                .FocusRequester()
+        }
+    val currentOnPrefillUse by rememberUpdatedState(onPrefillUse)
+    LaunchedEffect(prefill) {
+        if (prefill != null) {
+            setText(prefill)
+            currentOnPrefillUse()
+            runCatching { fieldFocus.requestFocus() }
+        }
+    }
     val currentOnTypeSlash by rememberUpdatedState(onTypeSlash)
     val query = SlashCommands.query(text)
     LaunchedEffect(query != null) { if (query != null) currentOnTypeSlash() }
@@ -849,7 +903,7 @@ private fun Composer(
             TextField(
                 value = value,
                 onValueChange = { value = it },
-                modifier = m,
+                modifier = m.focusRequester(fieldFocus),
                 placeholder = { Text(stringResource(R.string.session_composer_hint)) },
                 textStyle = MaterialTheme.typography.bodyLarge,
                 maxLines = if (landscape) 2 else MAX_LINES,
@@ -965,7 +1019,7 @@ private fun Composer(
                             Row(
                                 Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 attach()
                                 ModelChip(modelLabel, variantLabel, providerId, onModels, Modifier.weight(1f, fill = false))
@@ -1027,6 +1081,7 @@ private fun SuggestionList(
 }
 
 private val FOLLOW_THRESHOLD = 48.dp
+private const val WIDE_COMPOSER_DP = 600
 private const val SCRIM_ALPHA = 0.32f
 private const val PERCENT = 100f
 private const val MAX_RESOURCES = 3
@@ -1070,13 +1125,26 @@ private fun RenameDialog(
 
 @Composable
 private fun RevertBar(
+    messages: Int,
+    files: Int,
     onRestore: () -> Unit,
     onApply: () -> Unit,
 ) {
-    Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.revert_banner), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-        TextButton(onClick = onRestore) { Text(stringResource(R.string.revert_restore)) }
-        TextButton(onClick = onApply) { Text(stringResource(R.string.revert_apply)) }
+    val text =
+        buildList {
+            add(pluralStringResource(R.plurals.revert_messages, messages, messages))
+            if (files > 0) add(pluralStringResource(R.plurals.revert_files, files, files))
+        }.joinToString(" · ")
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(text, Modifier.weight(1f).padding(vertical = 12.dp), style = MaterialTheme.typography.labelLarge)
+            TextButton(onClick = onRestore) { Text(stringResource(R.string.revert_restore)) }
+            TextButton(onClick = onApply) { Text(stringResource(R.string.revert_apply)) }
+        }
     }
 }
 
@@ -1103,25 +1171,31 @@ private fun ModelChip(
         color = androidx.compose.ui.graphics.Color.Transparent,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
+        // Phones keep the name readable: no provider badge and no "Free" suffix (the model sheet shows both).
+        val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= WIDE_COMPOSER_DP
         Row(
-            Modifier.fillMaxHeight().padding(horizontal = 14.dp),
+            Modifier.fillMaxHeight().padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (providerId != null) {
+            if (providerId != null && wide) {
                 dev.eightsix.opencode.core.ui
                     .ProviderBadge(providerId, size = 20.dp)
             }
             Text(
-                label,
+                if (wide) label else label.removeSuffix(" Free").removeSuffix(" free"),
                 Modifier.weight(1f, fill = false),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.labelLarge,
             )
-            val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-            if (variant != null && cfg.screenWidthDp >= 320) {
-                Text(variant, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+            if (variant != null) {
+                Text(
+                    variant,
+                    maxLines = 1,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium,
+                )
             }
         }
     }
@@ -1145,7 +1219,9 @@ private fun AgentChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            OcIcon(OcIcons.SmartToy, null, Modifier.size(18.dp))
+            if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= WIDE_COMPOSER_DP) {
+                OcIcon(OcIcons.SmartToy, null, Modifier.size(18.dp))
+            }
             Text(label.replaceFirstChar { it.uppercase() }, maxLines = 1, style = MaterialTheme.typography.labelLarge)
         }
     }

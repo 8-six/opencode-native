@@ -1,7 +1,7 @@
 # 06 — Session screen
 
 Module: `:feature:session`. Route `Session(serverId, sessionId, messageId?)`.
-Skills: `m3-components`, `m3-motion`, `m3-interaction`, `m3-accessibility`, `m3-typography`.
+Skills: `material-expressive-skill`.
 
 ## 1. Anatomy (compact)
 
@@ -85,8 +85,8 @@ bottom, Panels, Stop (if busy), Compose (expands composer & focuses). Expand/col
 ### 3.2 Message → row mapping (`TranscriptItem` sealed in `:feature:session/model`)
 | Message type | Row composable | Notes |
 | --- | --- | --- |
-| `user` | `UserMessageRow` | end-aligned bubble (01 §4), text (markdown-lite: code spans, links), attachments grid (images 96dp thumbs, files as chips), agent/skill mention chips; long-press menu: Copy, Edit & resend (prefills composer, revert stage to before it §6), Fork from here, Revert to here, Select text |
-| `assistant` | `AssistantMessageRow` → for each content part: `text` → `OcMarkdown`; `reasoning` → `ReasoningRow`; `tool` → `OcToolRow` | footer (on completion): model short name · duration (completed−created) · tokens · cost, `labelSmall`; actions: Copy, Retry (resend last user prompt), Fork from here; `error` → `RunErrorRow`; `retry` → inline retry chip |
+| `user` | `UserMessageRow` | end-aligned bubble (01 §4), text (markdown-lite: code spans, links), attachments grid (images 96dp thumbs, files as chips), agent/skill mention chips; long-press (haptic) opens the message actions sheet: preview (2 lines), Copy, Select text, Edit and resend (revert stage to before it §6, then prefills and focuses the composer), Fork from here (fork `before` = this message), Revert to here; Edit and Revert are disabled while busy |
+| `assistant` | `AssistantMessageRow` → for each content part: `text` → `OcMarkdown`; `reasoning` → `ReasoningRow`; `tool` → `OcToolRow` | only the newest finished, non-reverted answer shows an action row while idle: icon buttons Copy, Retry (resend last user prompt), Fork, then model short name · duration (completed−created) · cost (when > 0), `labelSmall`, end-aligned. Long-press on any answer opens the actions sheet: Copy, Select text (text parts only), Retry (newest answer only), Fork from here (keeps this answer). Select text opens a full-screen view with the text in a `SelectionContainer`; `error` → `RunErrorRow`; `retry` → inline retry chip |
 | `synthetic` | `SystemNoteRow` (muted, `info` icon, description as title, text collapsible) |
 | `system` | `SystemNoteRow` |
 | `skill` | `SkillRow`: `auto_awesome` icon + "Skill · *name*" + expandable text (markdown) |
@@ -212,7 +212,7 @@ Selected item becomes an atomic chip span in the text (`InputChip`-styled inline
 - `OcAgentChip`: tonal small button with agent color dot + name. Tap → `AgentPickerSheet`
   (a list of primary agents, with descriptions and the current agent checked; fall back to all agents if no primary agents are available). Change → `POST …/agent` {agent} (session.switchAgent),
   applies from next model call; show marker row on event.
-- `OcModelChip`: provider icon + model short name + variant badge. Tap → `ModelPickerSheet`
+- `OcModelChip`: provider icon + model short name + variant badge. Below 600dp width the chip drops the provider icon and a trailing " Free", and the agent chip drops its icon, so the name fits beside the agent chip. Tap → `ModelPickerSheet`
   with a scrollable provider-grouped list and a search field fixed below it. Each row shows the
   model, provider and chosen variant; the current model remains visible even when hidden.
   (`OcSheet`, full height): search field; sections "Recent", "Favorites", then providers
@@ -298,7 +298,8 @@ If the form is long (> 3 fields) the dock shows a summary + "Answer" opening a f
 Entry: user-message long-press "Revert to here" or overflow → pick message.
 1. `POST …/revert/stage` {messageID, files: true}. Transcript shows messages after the boundary
    at 40% alpha with a `RevertBanner` (secondaryContainer) pinned above the composer:
-   "Reverted N messages · M files restored" + buttons **Undo** (`DELETE …/revert`) and **Keep** (`POST …/revert/commit`).
+   "Reverted N messages · M files restored" (files part only when M > 0; N counts user and assistant messages)
+   + buttons **Undo** (`DELETE …/revert`) and **Keep** (`POST …/revert/commit`). Reverted answers lose the action row.
 2. Sending a new prompt while staged commits implicitly (server behaviour); show info snackbar.
 3. Busy session → 409 SessionBusy → snackbar "Stop the agent before reverting".
 Files list from `Session.revert.files` (FileDiff.Info) viewable in Review panel "Reverted" tab.

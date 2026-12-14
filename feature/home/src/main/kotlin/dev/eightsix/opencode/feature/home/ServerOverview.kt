@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
@@ -48,8 +49,6 @@ internal fun LazyListScope.overviewItems(
     onShell: (String) -> Unit,
     onExperimental: (String, Boolean) -> Unit,
 ) {
-    item(key = "ov-pulse") { PulseCard(ov, Modifier.padding(top = 8.dp)) }
-    ov.stats?.let { s -> item(key = "ov-stats") { StatsCard(s) } }
     val facts =
         listOfNotNull(
             ov.info?.hostname?.let { R.string.server_fact_host to it },
@@ -59,18 +58,8 @@ internal fun LazyListScope.overviewItems(
                 ?.tmp
                 ?.let { R.string.server_fact_tmp to it },
         )
-    if (facts.isNotEmpty()) {
-        item(key = "ov-facts-title") { OcGroupTitle(R.string.server_facts, Modifier.padding(top = 24.dp)) }
-        items(facts.size, key = { "fact" + facts[it].first }) { i ->
-            Surface(
-                Modifier.padding(top = if (i == 0) 0.dp else 2.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                shape = groupedShape(i, facts.size),
-            ) {
-                OcSettingRow(OcIcons.Info, stringResource(facts[i].first), facts[i].second)
-            }
-        }
-    }
+    item(key = "ov-pulse") { PulseCard(ov, facts, Modifier.padding(top = 8.dp)) }
+    ov.stats?.let { s -> item(key = "ov-stats") { StatsCard(s) } }
     val cfg = ov.config
     if (cfg != null) {
         item(key = "ov-config-title") { OcGroupTitle(R.string.server_config, Modifier.padding(top = 24.dp)) }
@@ -81,6 +70,7 @@ internal fun LazyListScope.overviewItems(
 @Composable
 private fun PulseCard(
     ov: Overview,
+    facts: List<Pair<Int, String>>,
     modifier: Modifier = Modifier,
 ) {
     val last = ov.latency.lastOrNull()
@@ -89,11 +79,11 @@ private fun PulseCard(
         shape = MaterialTheme.shapes.extraLarge,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = MaterialTheme.shapes.large) {
-                PulseGraph(ov.latency, Modifier.fillMaxWidth().height(96.dp).padding(8.dp))
+                PulseGraph(ov.latency, Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp, vertical = 6.dp))
             }
-            Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(ov.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
@@ -118,9 +108,32 @@ private fun PulseCard(
                     color = if (last == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                 )
             }
+            if (facts.isNotEmpty()) {
+                Column(Modifier.padding(horizontal = 8.dp).padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    facts.forEach { (label, value) ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                stringResource(label),
+                                Modifier.width(FACT_LABEL_WIDTH),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                value,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 1,
+                                overflow = TextOverflow.MiddleEllipsis,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
+
+private val FACT_LABEL_WIDTH = 88.dp
 
 /** Heartbeat made of dots: dim grid, bright dots along the latency line, newest on the right. */
 @Composable
@@ -176,14 +189,18 @@ private fun StatsCard(s: UsageStats) {
         color = MaterialTheme.colorScheme.surfaceContainer,
         shape = MaterialTheme.shapes.extraLarge,
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Metric(stringResource(R.string.server_stat_sessions), s.sessions.toString(), Modifier.weight(1f))
                 Metric(stringResource(R.string.server_stat_prompts), s.prompts.toString(), Modifier.weight(1f))
                 Metric(stringResource(R.string.server_stat_steps), s.steps.toString(), Modifier.weight(1f))
                 Metric(stringResource(R.string.server_stat_cost), String.format(java.util.Locale.US, "$%.2f", s.cost), Modifier.weight(1f))
             }
-            if (s.activity.isNotEmpty()) ActivityBars(s.activity.takeLast(ACTIVITY_DAYS), Modifier.fillMaxWidth().height(56.dp))
+            if (s.activity.isNotEmpty()) {
+                // Always 30 slots, newest on the right, so a few days of data do not stretch into wide bars.
+                val days = s.activity.takeLast(ACTIVITY_DAYS)
+                ActivityBars(List(ACTIVITY_DAYS - days.size) { 0 } + days, Modifier.fillMaxWidth().height(32.dp))
+            }
         }
     }
 }

@@ -1,6 +1,6 @@
 # 04 — Connect: onboarding, servers, pairing, auth
 
-Module: `:feature:connect`. Skills: `m3-components`, `m3-content-design`, `m3-accessibility`.
+Module: `:feature:connect`. Skills: `material-expressive-skill`.
 
 ## 1. Model
 

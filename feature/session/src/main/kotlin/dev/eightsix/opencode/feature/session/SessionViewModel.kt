@@ -299,10 +299,44 @@ class SessionViewModel
             files.value = emptyList()
         }
 
-        fun fork(onOpen: (String) -> Unit) {
+        private val _prefill = MutableStateFlow<String?>(null)
+
+        /** Text to put in the composer once, after "Edit and resend". */
+        val prefill: StateFlow<String?> = _prefill
+
+        fun clearPrefill() {
+            _prefill.value = null
+        }
+
+        /** Reverts to before [message] and puts its text back in the composer. */
+        fun editMessage(message: dev.eightsix.opencode.core.model.UserMessage) {
             val c = controller.value ?: return
             viewModelScope.launch {
-                when (val r = c.fork()) {
+                val result = c.revertTo(message.id)
+                report(result)
+                if (result is OcResult.Success) _prefill.value = message.text
+            }
+        }
+
+        /** Sends again the prompt just before the answer [answerId]. */
+        fun retryAnswer(answerId: String) {
+            val messages = state.value.messages
+            val end = messages.indexOfFirst { it.id == answerId }.takeIf { it >= 0 } ?: return
+            val prompt =
+                messages
+                    .subList(0, end)
+                    .lastOrNull { it is dev.eightsix.opencode.core.model.UserMessage } as? dev.eightsix.opencode.core.model.UserMessage
+            prompt?.text?.takeIf { it.isNotBlank() }?.let { send(it) }
+        }
+
+        /** Forks the session; [before] drops that message and every later one. */
+        fun fork(
+            before: String?,
+            onOpen: (String) -> Unit,
+        ) {
+            val c = controller.value ?: return
+            viewModelScope.launch {
+                when (val r = c.fork(before)) {
                     is OcResult.Success -> onOpen(r.value.id)
                     is OcResult.Failure -> report(OcResult.Failure(r.error))
                 }

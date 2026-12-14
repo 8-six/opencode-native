@@ -20,7 +20,7 @@ Compose Preview Screenshot Testing (`com.android.compose.screenshot` plugin) for
 ### 2.6 Fake server
 `:core:testing` `FakeOpenCodeServer` (MockWebServer dispatcher) supporting sessions, prompt → scripted SSE event sequences ("happy turn", "permission turn", "form turn", "error turn") for end-to-end ViewModel/UI tests and a debug build flavor `fake` to demo the app without a server.
 
-## 3. Accessibility (`m3-accessibility`)
+## 3. Accessibility
 - TalkBack: every icon button has `contentDescription`; decorative images `null`; headings marked; custom actions on rows; live regions per 06 §10.
 - Targets ≥ 48dp; focus order logical; keyboard navigation (Tab/arrows) through all controls; visible focus indicators.
 - Contrast: all text ≥ 4.5:1 (checked in screenshot tests with high contrast scheme); font scale 200% layouts tested.

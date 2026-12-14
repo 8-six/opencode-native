@@ -324,8 +324,8 @@ class SessionController(
 
     suspend fun diff(): OcResult<List<dev.eightsix.opencode.core.model.FileDiff>> = ocResult { connection.api.sessionDiff(sessionId) }
 
-    suspend fun fork(): OcResult<dev.eightsix.opencode.core.model.SessionInfo> =
-        ocResult { connection.api.sessionFork(sessionId).also { connection.live.putSession(it) } }
+    suspend fun fork(before: String? = null): OcResult<dev.eightsix.opencode.core.model.SessionInfo> =
+        ocResult { connection.api.sessionFork(sessionId, before).also { connection.live.putSession(it) } }
 
     suspend fun cancelInbox(inboxId: String): OcResult<Unit> = ocResult { connection.api.sessionInboxCancel(sessionId, inboxId) }
 

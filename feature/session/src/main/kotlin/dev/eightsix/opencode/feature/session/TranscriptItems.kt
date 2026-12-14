@@ -78,18 +78,19 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 @Composable
-fun MessageItem(
+internal fun MessageItem(
     message: Message,
-    onRevert: (String) -> Unit,
     modifier: Modifier = Modifier,
+    nextId: String? = null,
+    latest: Boolean = false,
 ) {
     when (message) {
         is UserMessage -> {
-            UserBubble(message.text, { onRevert(message.id) }, modifier)
+            UserBubble(message, modifier)
         }
 
         is AssistantMessage -> {
-            AssistantBlock(message, modifier)
+            AssistantBlock(message, modifier, nextId, latest)
         }
 
         is SyntheticMessage -> {
@@ -153,29 +154,36 @@ fun MessageItem(
 
 @Composable
 private fun UserBubble(
-    text: String,
-    onRevert: () -> Unit,
+    message: UserMessage,
     modifier: Modifier = Modifier,
 ) {
-    var menu by remember { mutableStateOf(false) }
+    val menu = rememberMessageMenu()
+    val actions = LocalMessageActions.current
+    val copy = rememberCopy()
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         Surface(
             color = MaterialTheme.colorScheme.primaryContainer,
             shape = MaterialTheme.shapes.large.copy(bottomEnd = CornerSize(4.dp)),
-            modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { menu = true }),
+            modifier = Modifier.longPressAction(stringResource(R.string.message_actions), menu::show),
         ) {
-            Text(text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge)
-        }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.message_revert)) },
-                onClick = {
-                    menu = false
-                    onRevert()
-                },
-            )
+            Text(message.text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge)
         }
     }
+    if (menu.open) {
+        MessageActionsSheet(
+            preview = message.text,
+            actions =
+                listOf(
+                    SheetAction(OcIcons.ContentCopy, R.string.message_copy) { copy(message.text) },
+                    SheetAction(OcIcons.TextSelect, R.string.message_select_text) { menu.selecting = true },
+                    SheetAction(OcIcons.Edit, R.string.message_edit, enabled = !actions.busy) { actions.onEdit(message) },
+                    SheetAction(OcIcons.ForkRight, R.string.message_fork_here) { actions.onFork(message.id) },
+                    SheetAction(OcIcons.Undo, R.string.message_revert, enabled = !actions.busy) { actions.onRevert(message.id) },
+                ),
+            onDismiss = { menu.open = false },
+        )
+    }
+    if (menu.selecting) SelectTextDialog(message.text) { menu.selecting = false }
 }
 
 @Composable
@@ -200,8 +208,37 @@ private fun Note(
 private fun AssistantBlock(
     message: AssistantMessage,
     modifier: Modifier = Modifier,
+    nextId: String? = null,
+    latest: Boolean = false,
 ) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val menu = rememberMessageMenu()
+    val actions = LocalMessageActions.current
+    val copy = rememberCopy()
+    val text = remember(message) { assistantText(message) }
+    if (menu.open) {
+        MessageActionsSheet(
+            preview = text.ifEmpty { toolSummaryText(message) },
+            actions =
+                buildList {
+                    if (text.isNotEmpty()) {
+                        add(SheetAction(OcIcons.ContentCopy, R.string.message_copy) { copy(text) })
+                        add(SheetAction(OcIcons.TextSelect, R.string.message_select_text) { menu.selecting = true })
+                    }
+                    if (latest) {
+                        add(
+                            SheetAction(OcIcons.Replay, R.string.message_retry, enabled = !actions.busy) { actions.onRetry(message.id) },
+                        )
+                    }
+                    add(SheetAction(OcIcons.ForkRight, R.string.message_fork_here) { actions.onFork(nextId) })
+                },
+            onDismiss = { menu.open = false },
+        )
+    }
+    if (menu.selecting) SelectTextDialog(text) { menu.selecting = false }
+    Column(
+        modifier.fillMaxWidth().longPressAction(stringResource(R.string.message_actions), menu::show),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         val display = LocalToolDisplay.current
         val folded = display.thinking == ThinkingMode.Grouped
         val visible =
@@ -240,8 +277,12 @@ private fun AssistantBlock(
             if (!isInterrupted(error)) OcErrorCard(error.message, title = errorTitle(error.type))
         }
         if (interrupted) SessionInterruptedDivider()
+        if (latest && message.time.completed != null && !actions.busy) AssistantFooter(message, onCopy = { copy(text) })
     }
 }
+
+/** Sheet preview for a turn that only ran tools. */
+private fun toolSummaryText(message: AssistantMessage): String = toolSummary(message.content.filterIsInstance<ToolPart>())
 
 internal fun hasInterruptedAssistant(message: AssistantMessage): Boolean =
     message.error?.let(::isInterrupted) == true ||
@@ -270,11 +311,6 @@ private fun errorTitle(type: String?): String? =
         ?.replaceFirstChar { it.uppercase() }
         ?: stringResource(R.string.session_error_title)
 
-private fun duration(ms: Long): String {
-    val s = ms / 1000.0
-    return if (s < 60) String.format(java.util.Locale.US, "%.1fs", s) else "%dm %ds".format((s / 60).toInt(), (s % 60).toInt())
-}
-
 /** Reasoning by itself: a dim title and the text in a quote block (left bar), like a Markdown ">". Open by default (Settings). */
 @Composable
 private fun Thinking(
@@ -301,7 +337,7 @@ private fun Thinking(
                 if (done == null) {
                     stringResource(R.string.session_thinking)
                 } else {
-                    stringResource(R.string.session_thought_for, duration((done - (part.time?.created ?: done)).coerceAtLeast(0)))
+                    stringResource(R.string.session_thought_for, messageDuration((done - (part.time?.created ?: done)).coerceAtLeast(0)))
                 },
                 style = MaterialTheme.typography.labelLarge,
                 color = dim,

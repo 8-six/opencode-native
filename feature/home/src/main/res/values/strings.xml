@@ -93,7 +93,6 @@
         <item quantity="other">%d plugins</item>
     </plurals>
     <string name="server_unreachable">Unreachable</string>
-    <string name="server_facts">Server</string>
     <string name="server_fact_host">Host</string>
     <string name="server_fact_pid">Process</string>
     <string name="server_fact_tmp">Temp folder</string>

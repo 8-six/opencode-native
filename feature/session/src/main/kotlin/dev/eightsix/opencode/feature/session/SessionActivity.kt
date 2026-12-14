@@ -234,7 +234,8 @@ fun ContextRing(
         }
     Box(modifier.semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         CircularProgressIndicator(
-            progress = { fill.coerceAtLeast(MIN_RING) },
+            // No minimum arc: a short tick at the top reads as a loading spinner.
+            progress = { if (fill < MIN_RING) 0f else fill },
             modifier = Modifier.size(RING_SIZE),
             color = color,
             trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,

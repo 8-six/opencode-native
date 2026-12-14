@@ -77,6 +77,7 @@ object OcIcons {
     val Pause = R.drawable.ic_pause_24
     val PlayArrow = R.drawable.ic_play_arrow_24
     val Replay = R.drawable.ic_replay_24
+    val TextSelect = R.drawable.ic_select_all_24
     val OpenInNew = R.drawable.ic_open_in_new_24
     val ExpandMore = R.drawable.ic_expand_more_24
     val ExpandLess = R.drawable.ic_expand_less_24
