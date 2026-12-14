@@ -51,7 +51,6 @@ fun SessionInfoSheet(
     turns: List<Turn>,
     onRename: (String) -> Unit,
     onPick: (Turn) -> Unit,
-    onNewProject: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -82,24 +81,6 @@ fun SessionInfoSheet(
                     }
                     Fact(OcIcons.SmartToy, listOfNotNull(modelName, effort, session?.agent).joinToString(" · "))
                     Fact(OcIcons.FolderOpen, session?.location?.directory.orEmpty())
-                }
-            }
-            item(key = "new-project") {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clickable(role = Role.Button, onClick = onNewProject)
-                        .padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    OcIcon(OcIcons.Add, null, Modifier.size(20.dp))
-                    Text(
-                        stringResource(R.string.session_new_project),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
                 }
             }
             item(key = "ctx-title") {

@@ -91,25 +91,21 @@ fun HomeScreen(
     onOpenSession: (String) -> Unit,
     onOpenServerSettings: () -> Unit,
     onOpenFiles: (String) -> Unit,
+    onNewProject: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel<HomeViewModel, HomeViewModel.Factory>(creationCallback = { it.create(serverId) }),
 ) {
     val state by viewModel.state.collectAsState()
     var picking by remember { mutableStateOf<ProjectPick?>(null) }
-    var folderPicker by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(HomeFilter.All) }
-    var project by rememberSaveable { mutableStateOf<String?>(null) }
     val rows =
-        remember(state.rows, query, filter, project) {
+        remember(state.rows, query, filter) {
             val byFilter =
                 when (filter) {
                     HomeFilter.All -> state.rows
                     HomeFilter.Running -> state.rows.filter { it.busy }
                     HomeFilter.NeedsInput -> state.rows.filter { it.needsInput }
-                }.filter {
-                    project == null || it.session.location.directory
-                        .trimEnd('/') == project
                 }
             if (query.isBlank()) {
                 byFilter
@@ -119,7 +115,6 @@ fun HomeScreen(
                 }
             }
         }
-    val allProjects = remember(state.projects) { state.projects.distinctBy { it.canonical.trimEnd('/') } }
     val grouped = remember(rows) { groupByDate(rows) }
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
@@ -175,39 +170,6 @@ fun HomeScreen(
             }
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 96.dp)) {
-                if (allProjects.isNotEmpty()) {
-                    item(key = "projects") {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            items(allProjects, key = { it.canonical.trimEnd('/') }) { p ->
-                                val dir = p.canonical.trimEnd('/')
-                                val count =
-                                    state.rows.count {
-                                        it.session.location.directory
-                                            .trimEnd('/') == dir
-                                    }
-                                val busy =
-                                    state.rows.any {
-                                        it.busy && it.session.location.directory
-                                            .trimEnd('/') == dir
-                                    }
-                                ProjectCard(
-                                    p.displayName,
-                                    p.canonical,
-                                    count,
-                                    busy,
-                                    project == dir,
-                                    onNew = { viewModel.createSession(p.canonical, onOpenSession) },
-                                ) {
-                                    project = if (project == dir) null else dir
-                                }
-                            }
-                            item(key = "open-folder") { OpenFolderCard { folderPicker = true } }
-                        }
-                    }
-                }
                 if (state.rows.size >= 8) {
                     item {
                         TextField(
@@ -280,7 +242,7 @@ fun HomeScreen(
             Text(
                 stringResource(if (mode == ProjectPick.Files) R.string.home_browse_files else R.string.home_choose_project),
                 Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
             )
             if (state.projects.isEmpty()) {
                 Text(stringResource(R.string.home_no_projects), Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
@@ -288,15 +250,18 @@ fun HomeScreen(
             state.projects.forEach { project ->
                 ListItem(
                     headlineContent = { Text(project.displayName) },
-                    supportingContent = { Text(project.canonical, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
+                    supportingContent =
+                        if (project.displayName == project.canonical) {
+                            null
+                        } else {
+                            { Text(project.canonical, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) }
+                        },
                     leadingContent = { OcIcon(OcIcons.Folder, null) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier =
                         Modifier.fillMaxWidth().clickable(role = Role.Button) {
                             picking = null
-                            if (mode ==
-                                ProjectPick.Files
-                            ) {
+                            if (mode == ProjectPick.Files) {
                                 onOpenFiles(project.canonical)
                             } else {
                                 viewModel.createSession(project.canonical, onOpenSession)
@@ -313,143 +278,21 @@ fun HomeScreen(
                     modifier =
                         Modifier.fillMaxWidth().clickable(role = Role.Button) {
                             picking = null
-                            folderPicker = true
+                            onNewProject(
+                                state.projects
+                                    .firstOrNull()
+                                    ?.canonical
+                                    ?.substringBeforeLast('/', "")
+                                    ?.ifEmpty { "/" } ?: "/",
+                            )
                         },
                 )
             }
             Spacer(Modifier.height(24.dp))
         }
     }
-    if (folderPicker) {
-        FolderPickerDialog(
-            start =
-                state.projects
-                    .firstOrNull()
-                    ?.canonical
-                    ?.substringBeforeLast('/', "")
-                    ?.ifEmpty { "/" } ?: "/",
-            list = viewModel::listFolders,
-            onDismiss = { folderPicker = false },
-            onPick = {
-                folderPicker = false
-                viewModel.createSession(it, onOpenSession)
-            },
-        )
-    }
 }
 
-@Composable
-private fun ProjectCard(
-    name: String,
-    path: String,
-    sessions: Int,
-    busy: Boolean,
-    selected: Boolean,
-    onNew: () -> Unit,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.width(176.dp),
-        shape = MaterialTheme.shapes.large,
-        color =
-            androidx.compose.animation
-                .animateColorAsState(
-                    if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                    label = "project",
-                ).value,
-    ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OcIcon(if (selected) OcIcons.FolderFill else OcIcons.Folder, null, Modifier.size(20.dp))
-                Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (busy) Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                IconButton(onClick = onNew, Modifier.size(32.dp)) {
-                    OcIcon(OcIcons.Add, stringResource(R.string.home_new_session), Modifier.size(20.dp))
-                }
-            }
-            Text(
-                path,
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.MiddleEllipsis,
-            )
-            Text(
-                pluralStringResource(R.plurals.home_sessions, sessions, sessions),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun FolderPickerDialog(
-    start: String,
-    list: suspend (String) -> List<String>,
-    onDismiss: () -> Unit,
-    onPick: (String) -> Unit,
-) {
-    var path by remember { mutableStateOf(start) }
-    var folders by remember { mutableStateOf<List<String>?>(null) }
-    val currentList by androidx.compose.runtime.rememberUpdatedState(list)
-    androidx.compose.runtime.LaunchedEffect(path) {
-        folders = null
-        folders = currentList(path)
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.home_other_folder)) },
-        text = {
-            Column {
-                Text(
-                    path,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 2,
-                    overflow = TextOverflow.MiddleEllipsis,
-                )
-                Spacer(Modifier.height(8.dp))
-                androidx.compose.foundation.lazy.LazyColumn(Modifier.height(320.dp)) {
-                    if (path != "/") {
-                        item(key = "..") {
-                            ListItem(
-                                headlineContent = { Text("..") },
-                                leadingContent = { OcIcon(OcIcons.ArrowUpward, null) },
-                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                modifier =
-                                    Modifier.clickable(role = Role.Button) {
-                                        path = path.trimEnd('/').substringBeforeLast('/').ifEmpty { "/" }
-                                    },
-                            )
-                        }
-                    }
-                    val shown = folders
-                    if (shown == null) {
-                        item(key = "loading") {
-                            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
-                        }
-                    } else {
-                        items(shown.size, key = { shown[it] }) { n ->
-                            ListItem(
-                                headlineContent = { Text(shown[n], maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                leadingContent = { OcIcon(OcIcons.Folder, null) },
-                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                modifier = Modifier.clickable(role = Role.Button) { path = path.trimEnd('/') + "/" + shown[n] },
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { onPick(path) }) { Text(stringResource(R.string.home_use_folder)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
-    )
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ServerTitle(
     name: String,
@@ -548,21 +391,6 @@ private fun SessionTime(
             fontFamily = FontFamily.Monospace,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-@Composable
-private fun OpenFolderCard(onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.width(144.dp).height(96.dp),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-    ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            OcIcon(OcIcons.FolderOpen, null)
-            Text(stringResource(R.string.home_other_folder), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
-        }
     }
 }
 

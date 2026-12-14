@@ -70,11 +70,6 @@
     <string name="integration_env_hint">The server also reads %1$s from its environment.</string>
     <string name="home_other_folder">New project folder</string>
     <string name="home_other_folder_hint">Browse the server and start a session in any folder</string>
-    <string name="home_use_folder">Use this folder</string>
-    <plurals name="home_sessions">
-        <item quantity="one">%d session</item>
-        <item quantity="other">%d sessions</item>
-    </plurals>
     <string name="home_group_pinned">Pinned</string>
     <string name="home_group_today">Today</string>
     <string name="home_group_yesterday">Yesterday</string>

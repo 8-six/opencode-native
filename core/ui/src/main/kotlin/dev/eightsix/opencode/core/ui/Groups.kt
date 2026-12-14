@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
@@ -20,18 +21,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 
-/** Round tonal badge that holds a row icon. */
+/** A row's leading icon: plain 24dp, onSurfaceVariant, as in system settings. */
 @Composable
 fun OcIconBadge(
     icon: Int,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSecondaryContainer) { OcIcon(icon, null) }
+    Box(modifier.size(OcDimens.icon), contentAlignment = Alignment.Center) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) { OcIcon(icon, null) }
     }
 }
 
@@ -45,9 +44,12 @@ fun OcSettingRow(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = OcDimens.row)
+            .padding(horizontal = OcDimens.l, vertical = OcDimens.m),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(OcDimens.l),
     ) {
         OcIconBadge(icon)
         Column(Modifier.weight(1f)) {
@@ -68,8 +70,8 @@ fun OcGroupTitle(
 ) {
     Text(
         stringResource(title),
-        modifier.padding(start = 16.dp, bottom = 8.dp),
-        style = MaterialTheme.typography.titleSmall,
+        modifier.padding(start = OcDimens.l, bottom = OcDimens.s),
+        style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
     )
 }
@@ -82,10 +84,10 @@ fun <T> LazyListScope.groupSection(
     content: @Composable (T) -> Unit,
 ) {
     if (items.isEmpty()) return
-    item(key = "title-$title") { OcGroupTitle(title, Modifier.padding(top = 24.dp)) }
+    item(key = "title-$title") { OcGroupTitle(title, Modifier.padding(top = OcDimens.xl)) }
     items(items.size, key = { key(items[it]) }) { i ->
         Surface(
-            Modifier.padding(top = if (i == 0) 0.dp else 2.dp),
+            Modifier.padding(top = if (i == 0) 0.dp else OcDimens.seam),
             color = MaterialTheme.colorScheme.surfaceContainer,
             shape = groupedShape(i, items.size),
         ) { content(items[i]) }
@@ -102,11 +104,16 @@ fun OcEmptyState(
     onAction: (() -> Unit)? = null,
 ) {
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
+        modifier.fillMaxWidth().padding(horizontal = OcDimens.xxl, vertical = OcDimens.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(OcDimens.l),
     ) {
-        OcIconBadge(icon)
+        Box(
+            Modifier.size(EMPTY_BADGE).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSecondaryContainer) { OcIcon(icon, null) }
+        }
         Text(
             text,
             style = MaterialTheme.typography.bodyLarge,
@@ -118,3 +125,5 @@ fun OcEmptyState(
         }
     }
 }
+
+private val EMPTY_BADGE = 56.dp

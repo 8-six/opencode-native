@@ -11,11 +11,12 @@ Body `LazyColumn` (with `PullToRefreshBox`, M11):
 1. **Needs you** section (only if any): sessions with pending permission/form, `tertiaryContainer`
    cards with request summary and inline quick-answer buttons for permissions (Allow once / Reject).
 2. **Running** section: sessions with `session.status` busy — row shows `LoadingIndicator` 20dp + live step text.
-3. **Projects** horizontal `HorizontalMultiBrowseCarousel` (item 120×140dp, `large` shape):
-   project avatar, name, branch (vcs), session count; tap → `ProjectSessions`; last item "All projects" → projects sheet.
-4. **Recent sessions**: grouped by day ("Today", "Yesterday", weekday, date) with sticky
+3. **Recent sessions**: grouped by day ("Today", "Yesterday", weekday, date) with sticky
    `OcSectionHeader`s; paging (§3.2).
-FAB: `ExtendedFloatingActionButton` "New session" (icon `add`), collapses to FAB on scroll
+No project cards or project filter on Home. FAB: `ExtendedFloatingActionButton` "New session" (icon `add`)
+opens the "Choose a project" sheet: known projects (path hidden when it equals the name), then
+"New project folder" → `FilesRoute(picker = true)` starting at the parent of the first project
+(else `/`); "Use this folder" creates the session there and opens it. FAB, collapses to FAB on scroll
 (`expanded = !listState.isScrollingDown`), M2-like press.
 Medium+: list pane = this list (without carousel; projects as a filter chip row), detail pane =
 selected session or `OcEmptyState` "Pick a session" with New session button.

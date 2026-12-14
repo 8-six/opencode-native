@@ -140,7 +140,6 @@ fun SessionScreen(
     onOpenTerminal: () -> Unit,
     onOpenFiles: (String) -> Unit,
     onOpenFile: (directory: String, path: String) -> Unit,
-    onNewProject: () -> Unit,
     modifier: Modifier = Modifier,
     key: String? = null,
     viewModel: SessionViewModel =
@@ -363,11 +362,6 @@ fun SessionScreen(
                 onPick = { turn ->
                     info = false
                     scope.launch { listState.animateScrollToItem((state.messages.size - 1 - turn.messageIndex).coerceAtLeast(0)) }
-                },
-                onNewProject = {
-                    info = false
-                    viewModel.closeContext()
-                    onNewProject()
                 },
                 onDismiss = {
                     info = false

@@ -173,10 +173,14 @@ Agent/tool icon mapping (in `ToolIcons.kt`): `bash`/shell → terminal; `read` �
 `skill` → auto_awesome; MCP tool (`<server>_<tool>`) → hub; unknown → build.
 
 ## 8. Spacing, layout tokens, haptics
-- `OcSpacing`: xxs 2, xs 4, s 8, m 12, l 16, xl 24, xxl 32, xxxl 48 (dp).
+- `OcDimens` (`:core:designsystem`, the only sizes screens use): xs 4, s 8, m 12, l 16, xl 24, xxl 32,
+  seam 2 (gap between rows of one group), row 56 (min row height), icon 24, iconSmall 18 (dp).
+- Density (Mihon / Android 16 settings): setting rows have a plain 24dp `onSurfaceVariant` icon (no tonal
+  badge), title `bodyLarge`, subtitle `bodyMedium` `onSurfaceVariant`; group titles `labelLarge` `primary`;
+  single-choice settings are a row showing the current value that opens an `AlertDialog` of radios.
 - Screen horizontal margin: compact 16, medium 24, expanded 24 (pane padding 24, pane gap 24).
 - Transcript max line length: content width capped at 720dp, centered on wide panes.
-- List row min height 56dp (one line), 72dp (two lines), 88dp (three lines).
+- List row min height 56dp; rows grow with content (12dp vertical padding), no fixed 72/88dp.
 - Haptics via `OcHaptics` (wraps `View.performHapticFeedback` constants): `confirm` (CONFIRM),
   `reject` (REJECT), `tick` (CLOCK_TICK on scrubbing), `toggle` (TOGGLE_ON/OFF), `gestureStart`,
   `longPress`. Rules: answer user presses only; no haptic on navigation; one per action.

@@ -12,7 +12,6 @@ import dev.eightsix.opencode.core.model.McpServer
 import dev.eightsix.opencode.core.model.McpStatus
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,7 +37,6 @@ class SessionInfoSheetTest {
 
     @Test
     fun sectionsStartCollapsedAndShowTheirOwnData() {
-        var newProject = false
         val context =
             ContextState(
                 usage = ContextUsage(20, 100, 0, emptyList(), listOf("read"), "estimated"),
@@ -55,15 +53,12 @@ class SessionInfoSheetTest {
                     turns = emptyList(),
                     onRename = {},
                     onPick = {},
-                    onNewProject = { newProject = true },
                     onDismiss = {},
                 )
             }
         }
         compose.onNodeWithText("read").assertDoesNotExist()
         compose.onNodeWithText("test-server").assertDoesNotExist()
-        compose.onNodeWithText("New project").performClick()
-        assertTrue(newProject)
         compose.onNodeWithText("Tools").performClick()
         compose.onNodeWithTag("session-info-list").performScrollToNode(hasText("read"))
         compose.onNodeWithText("read").assertIsDisplayed()

@@ -5,6 +5,12 @@ Skills: `material-expressive-skill`.
 
 ## 1. Structure
 
+Current build (Mihon-style index): pinned `TopAppBar`; root = one grouped list of categories
+(Appearance, Conversation, Notifications and sync, Privacy and security, About), each row with a
+one-line summary, opening its own page; a second group shows "OpenCode <version>" with the update
+check. No hero card. The full structure below is the target.
+
+
 Root screen: `LargeFlexibleTopAppBar` "Settings" + search action (searches all setting titles/
 keywords from a static index `SettingsIndex.kt`, results jump & highlight the row).
 Medium+: list-detail (root list left, page right). Segmented `OcListItem` groups:

@@ -144,7 +144,7 @@ fun OpenCodeApp(
                         onOpenServerSettings = { backStack.add(ServerSettingsRoute(key.serverId)) },
                         onOpenTerminal = { backStack.add(TerminalRoute(key.serverId, it)) },
                         onOpenFiles = { backStack.add(FilesRoute(key.serverId, it)) },
-                        onNewProject = { backStack.add(FilesRoute(key.serverId, directory = "/", picker = true)) },
+                        onNewProject = { start -> backStack.add(FilesRoute(key.serverId, directory = start, picker = true)) },
                     )
                 }
                 entry<ServerSettingsRoute> { key ->
@@ -177,7 +177,6 @@ fun OpenCodeApp(
                         onOpenTerminal = { backStack.add(TerminalRoute(key.serverId, key.sessionId)) },
                         onOpenFiles = { backStack.add(FilesRoute(key.serverId, it)) },
                         onOpenFile = { dir, path -> backStack.add(FilesRoute(key.serverId, dir, path)) },
-                        onNewProject = { backStack.add(FilesRoute(key.serverId, directory = "/", picker = true)) },
                     )
                 }
                 entry<FilesRoute> { key ->
@@ -244,15 +243,23 @@ private fun HomeEntry(
     onOpenServerSettings: () -> Unit,
     onOpenTerminal: (String) -> Unit,
     onOpenFiles: (String) -> Unit,
-    onNewProject: () -> Unit,
+    onNewProject: (String) -> Unit,
 ) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth < ExpandedWidth) {
-            HomeScreen(serverId, onBack, onOpenSession, onOpenServerSettings, onOpenFiles)
+            HomeScreen(serverId, onBack, onOpenSession, onOpenServerSettings, onOpenFiles, onNewProject)
         } else {
             Row(Modifier.fillMaxSize()) {
-                HomeScreen(serverId, onBack, { selected = it }, onOpenServerSettings, onOpenFiles, Modifier.weight(LIST_WEIGHT))
+                HomeScreen(
+                    serverId,
+                    onBack,
+                    { selected = it },
+                    onOpenServerSettings,
+                    onOpenFiles,
+                    onNewProject,
+                    Modifier.weight(LIST_WEIGHT),
+                )
                 VerticalDivider()
                 val open = selected
                 if (open == null) {
@@ -268,7 +275,6 @@ private fun HomeEntry(
                         onOpenTerminal = { onOpenTerminal(open) },
                         onOpenFiles = onOpenFiles,
                         onOpenFile = { dir, _ -> onOpenFiles(dir) },
-                        onNewProject = onNewProject,
                         modifier = Modifier.weight(DETAIL_WEIGHT),
                         key = open,
                     )
