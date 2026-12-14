@@ -65,4 +65,5 @@
     <string name="update_install">Install</string>
     <string name="update_later">Later</string>
     <string name="settings_share_logs">Share logs</string>
+    <string name="settings_app_name">OpenCode</string>
 </resources>

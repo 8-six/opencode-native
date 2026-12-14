@@ -17,7 +17,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,12 +65,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -94,13 +99,17 @@ fun HomeScreen(
     var folderPicker by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(HomeFilter.All) }
+    var project by rememberSaveable { mutableStateOf<String?>(null) }
     val rows =
-        remember(state.rows, query, filter) {
+        remember(state.rows, query, filter, project) {
             val byFilter =
                 when (filter) {
                     HomeFilter.All -> state.rows
                     HomeFilter.Running -> state.rows.filter { it.busy }
                     HomeFilter.NeedsInput -> state.rows.filter { it.needsInput }
+                }.filter {
+                    project == null || it.session.location.directory
+                        .trimEnd('/') == project
                 }
             if (query.isBlank()) {
                 byFilter
@@ -109,6 +118,16 @@ fun HomeScreen(
                     (r.session.title.orEmpty() + " " + r.session.location.directory).contains(query.trim(), ignoreCase = true)
                 }
             }
+        }
+    val withSessions =
+        remember(state.projects, state.rows) {
+            val used =
+                state.rows
+                    .map {
+                        it.session.location.directory
+                            .trimEnd('/')
+                    }.toSet()
+            state.projects.filter { it.canonical.trimEnd('/') in used }
         }
     val grouped =
         remember(rows) {
@@ -171,6 +190,31 @@ fun HomeScreen(
             }
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 96.dp)) {
+                if (withSessions.size >= 2) {
+                    item(key = "projects") {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(withSessions, key = { it.canonical }) { p ->
+                                val dir = p.canonical.trimEnd('/')
+                                val count =
+                                    state.rows.count {
+                                        it.session.location.directory
+                                            .trimEnd('/') == dir
+                                    }
+                                val busy =
+                                    state.rows.any {
+                                        it.busy && it.session.location.directory
+                                            .trimEnd('/') == dir
+                                    }
+                                ProjectCard(p.displayName, p.canonical, count, busy, project == dir) {
+                                    project = if (project == dir) null else dir
+                                }
+                            }
+                        }
+                    }
+                }
                 if (state.rows.size >= 8) {
                     item {
                         TextField(
@@ -299,6 +343,44 @@ fun HomeScreen(
                 viewModel.createSession(it, onOpenSession)
             },
         )
+    }
+}
+
+@Composable
+private fun ProjectCard(
+    name: String,
+    path: String,
+    sessions: Int,
+    busy: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.width(176.dp),
+        shape = MaterialTheme.shapes.large,
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OcIcon(if (selected) OcIcons.FolderFill else OcIcons.Folder, null, Modifier.size(20.dp))
+                Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (busy) Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+            }
+            Text(
+                path,
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.MiddleEllipsis,
+            )
+            Text(
+                pluralStringResource(R.plurals.home_sessions, sessions, sessions),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

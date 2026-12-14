@@ -2,6 +2,7 @@ package dev.eightsix.opencode.feature.settings
 
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,7 +10,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,6 +23,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LocalContentColor
@@ -48,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -100,19 +105,9 @@ fun SettingsScreen(
                 .padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
+            Hero(versionName, update, viewModel.updatesEnabled, viewModel::checkForUpdates)
             Group(R.string.settings_appearance) {
-                item {
-                    ChoiceRow(
-                        OcIcons.DarkMode,
-                        R.string.settings_theme,
-                        listOf(
-                            ThemeMode.System to R.string.settings_theme_system,
-                            ThemeMode.Light to R.string.settings_theme_light,
-                            ThemeMode.Dark to R.string.settings_theme_dark,
-                        ),
-                        prefs.themeMode,
-                    ) { v -> viewModel.update { it.copy(themeMode = v) } }
-                }
+                item { ThemeTiles(prefs.themeMode) { v -> viewModel.update { it.copy(themeMode = v) } } }
                 item {
                     ChoiceRow(
                         OcIcons.Palette,
@@ -238,7 +233,6 @@ fun SettingsScreen(
                 }
             }
             Group(R.string.settings_about) {
-                item { OcSettingRow(OcIcons.Info, stringResource(R.string.settings_version, versionName), null) }
                 item {
                     SwitchRow(OcIcons.Download, R.string.settings_auto_update, null, prefs.autoUpdateCheck) { v ->
                         viewModel.update { it.copy(autoUpdateCheck = v) }
@@ -335,6 +329,118 @@ private fun AccentRow(
                         CompositionLocalProvider(LocalContentColor provides Color.White) { OcIcon(OcIcons.Check, null) }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** The app at a glance: identity, version and whether it is up to date. */
+@Composable
+private fun Hero(
+    version: String,
+    update: UpdateState,
+    enabled: Boolean,
+    onCheck: () -> Unit,
+) {
+    val status =
+        when {
+            !enabled -> R.string.settings_update_disabled
+            update is UpdateState.Checking -> R.string.settings_update_checking
+            update is UpdateState.UpToDate -> R.string.settings_update_current
+            update is UpdateState.Failed -> R.string.settings_update_failed
+            else -> null
+        }
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = MaterialTheme.shapes.extraLarge,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = CircleShape,
+                modifier = Modifier.size(56.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) { OcIcon(OcIcons.Terminal, null, Modifier.size(28.dp)) }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_app_name), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.settings_version, version), style = MaterialTheme.typography.bodyMedium)
+                status?.let { Text(stringResource(it), style = MaterialTheme.typography.labelMedium) }
+            }
+            if (enabled) {
+                FilledTonalIconButton(onClick = onCheck) { OcIcon(OcIcons.Sync, stringResource(R.string.settings_check_updates)) }
+            }
+        }
+    }
+}
+
+/** Three small previews instead of a three-way switch, so the choice shows what it does. */
+@Composable
+private fun ThemeTiles(
+    selected: ThemeMode,
+    onSelect: (ThemeMode) -> Unit,
+) {
+    val options =
+        listOf(
+            Triple(ThemeMode.System, R.string.settings_theme_system, null),
+            Triple(ThemeMode.Light, R.string.settings_theme_light, Color(0xFFF6F2FA)),
+            Triple(ThemeMode.Dark, R.string.settings_theme_dark, Color(0xFF141218)),
+        )
+    Row(Modifier.fillMaxWidth().padding(16.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        options.forEach { (mode, label, tone) ->
+            val on = mode == selected
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(MaterialTheme.shapes.large)
+                    .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(mode) }),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(72.dp)
+                        .clip(MaterialTheme.shapes.large)
+                        .background(tone ?: Color(0xFFF6F2FA))
+                        .border(
+                            if (on) 3.dp else 1.dp,
+                            if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                            MaterialTheme.shapes.large,
+                        ),
+                ) {
+                    if (tone ==
+                        null
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(0.5f)
+                                .align(Alignment.CenterEnd)
+                                .background(Color(0xFF141218)),
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(10.dp)
+                            .size(width = 28.dp, height = 8.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                    )
+                }
+                Text(
+                    stringResource(label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = if (on) FontWeight.SemiBold else null,
+                )
             }
         }
     }

@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,11 +24,13 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -142,10 +146,8 @@ fun SessionScreen(
     val modelName =
         effectiveModel?.id?.let { modelNames[it] ?: modelLabel(it) } ?: stringResource(R.string.session_default_model)
     val defaultAgentId = agentNames.entries.firstOrNull { it.value == defaultAgent }?.key
-    var barPx by remember { mutableIntStateOf(0) }
-    val barDp = with(androidx.compose.ui.platform.LocalDensity.current) { barPx.toDp() }
     val bottomContent: @Composable () -> Unit = {
-        Column(Modifier.displayCutoutPadding()) {
+        Column(Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
             actionError?.let {
                 Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(it.userMessage(), Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
@@ -317,68 +319,66 @@ fun SessionScreen(
                 },
             )
         }
-        Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
-            when {
-                !state.loaded -> {
-                    CircularProgressIndicator(Modifier.align(Alignment.Center).padding(bottom = barDp))
-                }
-
-                state.error != null && state.messages.isEmpty() -> {
-                    Column(Modifier.align(Alignment.Center).padding(bottom = barDp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(state.error!!.userMessage(), color = MaterialTheme.colorScheme.error)
-                        TextButton(onClick = viewModel::retry) { Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_retry)) }
+        Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    !state.loaded -> {
+                        CircularProgressIndicator(Modifier.align(Alignment.Center))
                     }
-                }
 
-                state.messages.isEmpty() -> {
-                    OcEmptyState(
-                        OcIcons.Chat,
-                        stringResource(R.string.session_empty),
-                        Modifier.align(Alignment.Center).padding(bottom = barDp),
-                    )
-                }
-
-                else -> {
-                    val directory =
-                        state.session
-                            ?.location
-                            ?.directory
-                            .orEmpty()
-                    CompositionLocalProvider(
-                        LocalToolDisplay provides
-                            ToolDisplay(appPrefs.toolRows == ToolRowMode.Compact, appPrefs.groupTools, appPrefs.thinking),
-                        LocalTranscriptList provides listState,
-                        dev.eightsix.opencode.core.ui.LocalScrollWideTables provides appPrefs.scrollWideTables,
-                        dev.eightsix.opencode.core.ui.LocalPathOpener provides { path ->
-                            if (path.startsWith(directory + "/")) {
-                                onOpenFile(directory, path.removePrefix(directory + "/"))
-                            } else if (path.startsWith("/")) {
-                                onOpenFile(path.substringBeforeLast('/', "/").ifEmpty { "/" }, path.substringAfterLast('/'))
-                            } else {
-                                onOpenFile(directory, path.removePrefix("./"))
+                    state.error != null && state.messages.isEmpty() -> {
+                        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(state.error!!.userMessage(), color = MaterialTheme.colorScheme.error)
+                            TextButton(onClick = viewModel::retry) {
+                                Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_retry))
                             }
-                        },
-                    ) {
-                        Transcript(
-                            state,
-                            listState,
-                            barDp,
-                            viewModel::loadOlder,
-                            viewModel::revertTo,
+                        }
+                    }
+
+                    state.messages.isEmpty() -> {
+                        OcEmptyState(
+                            OcIcons.Chat,
+                            stringResource(R.string.session_empty),
+                            Modifier.align(Alignment.Center),
                         )
                     }
+
+                    else -> {
+                        val directory =
+                            state.session
+                                ?.location
+                                ?.directory
+                                .orEmpty()
+                        CompositionLocalProvider(
+                            LocalToolDisplay provides
+                                ToolDisplay(appPrefs.toolRows == ToolRowMode.Compact, appPrefs.groupTools, appPrefs.thinking),
+                            LocalTranscriptList provides listState,
+                            dev.eightsix.opencode.core.ui.LocalScrollWideTables provides appPrefs.scrollWideTables,
+                            dev.eightsix.opencode.core.ui.LocalPathOpener provides { path ->
+                                if (path.startsWith(directory + "/")) {
+                                    onOpenFile(directory, path.removePrefix(directory + "/"))
+                                } else if (path.startsWith("/")) {
+                                    onOpenFile(path.substringBeforeLast('/', "/").ifEmpty { "/" }, path.substringAfterLast('/'))
+                                } else {
+                                    onOpenFile(directory, path.removePrefix("./"))
+                                }
+                            },
+                        ) {
+                            Transcript(
+                                state,
+                                listState,
+                                0.dp,
+                                viewModel::loadOlder,
+                                viewModel::revertTo,
+                            )
+                        }
+                    }
+                }
+                if (popup) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = SCRIM_ALPHA)))
                 }
             }
-            if (popup) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = SCRIM_ALPHA)))
-            }
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .wrapContentHeight(align = Alignment.Bottom, unbounded = true)
-                    .onSizeChanged { barPx = it.height },
-            ) { bottomContent() }
+            bottomContent()
         }
     }
 }
@@ -408,10 +408,10 @@ private fun Transcript(
         Modifier.fillMaxSize(),
         state = list,
         reverseLayout = true,
-        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottomInset + 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = bottomInset + 10.dp),
     ) {
-        items(items, key = { it.id }) { MessageItem(it, onRevert) }
+        // Spacing sits on each message, not between items, so a message that draws nothing adds no gap.
+        items(items, key = { it.id }) { MessageItem(it, onRevert, Modifier.padding(vertical = 6.dp)) }
         if (state.loadingOlder) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
     }
 }
@@ -577,42 +577,50 @@ private fun Composer(
                 ) { OcIcon(OcIcons.ArrowUpward, stringResource(R.string.session_send)) }
             }
         }
-        Surface(
-            Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 2.dp,
-            shadowElevation = 4.dp,
+        Spacer(Modifier.height(8.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         ) {
-            if (landscape) {
-                // One row: the keyboard leaves little height in landscape, and the text must stay visible.
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    attach()
-                    field(Modifier.weight(1f))
-                    ModelChip(modelLabel, variantLabel, onModels, Modifier.widthIn(max = 200.dp))
-                    send()
-                }
-            } else {
-                Column(Modifier.padding(bottom = 4.dp)) {
-                    field(Modifier.fillMaxWidth())
+            Surface(
+                Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 2.dp,
+                shadowElevation = 4.dp,
+            ) {
+                if (landscape) {
+                    // One row: the keyboard leaves little height in landscape, and the text must stay visible.
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        attach()
+                        field(Modifier.weight(1f))
+                        ModelChip(modelLabel, variantLabel, onModels, Modifier.widthIn(max = 200.dp))
+                        send()
+                    }
+                } else {
+                    Column(Modifier.padding(bottom = 4.dp)) {
+                        field(Modifier.fillMaxWidth())
                         Row(
-                            Modifier.weight(1f),
+                            Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            attach()
-                            ModelChip(modelLabel, variantLabel, onModels, Modifier.weight(1f, fill = false))
+                            Row(
+                                Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                attach()
+                                ModelChip(modelLabel, variantLabel, onModels, Modifier.weight(1f, fill = false))
+                            }
+                            send()
                         }
-                        send()
                     }
                 }
             }
