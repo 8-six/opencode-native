@@ -168,4 +168,12 @@
     <string name="ctx_mcp">MCP instructions</string>
     <string name="ctx_cm_catalog">Code Mode tool catalog</string>
     <string name="ctx_baseline">Base prompt and tools</string>
+    <string name="changes_added">Added</string>
+    <string name="changes_deleted">Deleted</string>
+    <string name="changes_renamed">Renamed</string>
+    <string name="changes_modified">Modified</string>
+    <plurals name="changes_files">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
 </resources>

@@ -34,6 +34,17 @@ data class EditServerState(
     val saved: Boolean = false,
 )
 
+/** Result of the last ping. [up] null means not checked yet. */
+data class ServerHealth(
+    val up: Boolean? = null,
+    val ms: Long = 0,
+    val version: String? = null,
+    val auth: Boolean = false,
+    val checking: Boolean = false,
+)
+
+private const val PING_INTERVAL_MS = 15_000L
+
 @HiltViewModel
 class ConnectViewModel
     @Inject
@@ -42,6 +53,33 @@ class ConnectViewModel
     ) : ViewModel() {
         val servers: StateFlow<ServersState?> =
             repository.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+        private val _health = MutableStateFlow<Map<String, ServerHealth>>(emptyMap())
+        val health: StateFlow<Map<String, ServerHealth>> = _health.asStateFlow()
+
+        /** Pings every saved server now and then, so the list shows who is up and how fast. */
+        fun pingAll() {
+            viewModelScope.launch {
+                while (true) {
+                    val profiles = servers.value?.profiles.orEmpty()
+                    profiles.map { p -> launch { ping(p) } }.forEach { it.join() }
+                    kotlinx.coroutines.delay(PING_INTERVAL_MS)
+                }
+            }
+        }
+
+        private suspend fun ping(p: ServerProfile) {
+            _health.update { it + (p.id to (it[p.id] ?: ServerHealth()).copy(checking = true)) }
+            val start = System.nanoTime()
+            val result = repository.test(p.baseUrls, p.username, repository.secretOf(p.id))
+            val ms = (System.nanoTime() - start) / 1_000_000
+            val next =
+                when (result) {
+                    is OcResult.Success -> ServerHealth(up = true, ms = ms, version = result.value)
+                    is OcResult.Failure -> ServerHealth(up = false, auth = result.error is AppError.Unauthorized)
+                }
+            _health.update { it + (p.id to next) }
+        }
 
         private val _add = MutableStateFlow(AddServerState())
         val add: StateFlow<AddServerState> = _add.asStateFlow()

@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -121,15 +122,19 @@ fun ChangesSheet(
     }
 }
 
-private fun pluralStr(n: Int) = if (n == 1) "1 file" else "$n files"
+@Composable
+private fun pluralStr(n: Int) = pluralStringResource(R.plurals.changes_files, n, n)
 
+@Composable
 private fun groupTitle(letter: String) =
-    when (letter) {
-        "A" -> "Added"
-        "D" -> "Deleted"
-        "R" -> "Renamed"
-        else -> "Modified"
-    }
+    stringResource(
+        when (letter) {
+            "A" -> R.string.changes_added
+            "D" -> R.string.changes_deleted
+            "R" -> R.string.changes_renamed
+            else -> R.string.changes_modified
+        },
+    )
 
 @Composable
 private fun DiffRow(diff: FileDiff) {

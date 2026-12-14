@@ -42,4 +42,8 @@
     <string name="scan_grant">Allow camera</string>
     <string name="onboarding_start">Scan pairing code</string>
     <string name="onboarding_manual">Enter address manually</string>
+    <string name="servers_online">Online · %1$d ms</string>
+    <string name="servers_offline">Unreachable</string>
+    <string name="servers_auth">Wrong credentials</string>
+    <string name="servers_checking">Checking…</string>
 </resources>

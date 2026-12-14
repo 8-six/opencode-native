@@ -1,5 +1,6 @@
 package dev.eightsix.opencode.feature.connect
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +51,10 @@ import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.model.ServerProfile
 import dev.eightsix.opencode.core.ui.OcIcon
 
+private val HealthGreen =
+    androidx.compose.ui.graphics
+        .Color(0xFF2E9E5B)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ServerListScreen(
@@ -60,6 +66,8 @@ fun ServerListScreen(
     viewModel: ConnectViewModel = hiltViewModel(),
 ) {
     val state by viewModel.servers.collectAsState()
+    val health by viewModel.health.collectAsState()
+    LaunchedEffect(Unit) { viewModel.pingAll() }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var removing by remember { mutableStateOf<ServerProfile?>(null) }
     Scaffold(
@@ -126,7 +134,33 @@ fun ServerListScreen(
                         headlineContent = { Text(profile.name) },
                         supportingContent = {
                             val host = profile.baseUrls.first().substringAfter("://")
-                            if (host != profile.name) Text(host)
+                            val h = health[profile.id]
+                            Column {
+                                if (host != profile.name) Text(host)
+                                val (label, color) =
+                                    when {
+                                        h?.up == true -> {
+                                            val v = h.version?.let { " · v$it" }.orEmpty()
+                                            stringResource(R.string.servers_online, h.ms) + v to HealthGreen
+                                        }
+
+                                        h?.up == false && h.auth -> {
+                                            stringResource(R.string.servers_auth) to MaterialTheme.colorScheme.error
+                                        }
+
+                                        h?.up == false -> {
+                                            stringResource(R.string.servers_offline) to MaterialTheme.colorScheme.error
+                                        }
+
+                                        else -> {
+                                            stringResource(R.string.servers_checking) to MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
+                                    }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Box(Modifier.size(8.dp).background(color, CircleShape))
+                                    Text(label, color = color, style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
                         },
                         leadingContent = {
                             Surface(
