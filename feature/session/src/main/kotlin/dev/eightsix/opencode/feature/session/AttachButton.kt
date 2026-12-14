@@ -6,13 +6,19 @@ import android.provider.OpenableColumns
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -23,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.network.PromptFileInput
@@ -49,7 +56,16 @@ fun AttachButton(
         rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             if (uri != null) {
                 scope.launch {
-                    val input = withContext(Dispatchers.IO) { read(resolver, uri) }
+                    val input =
+                        withContext(Dispatchers.IO) {
+                            try {
+                                read(resolver, uri)
+                            } catch (_: java.io.IOException) {
+                                null
+                            } catch (_: SecurityException) {
+                                null
+                            }
+                        }
                     if (input == null) currentTooLarge() else currentPick(input)
                 }
             }
@@ -95,11 +111,11 @@ private fun java.io.InputStream.readUpTo(limit: Int): ByteArray {
 
 private const val BUFFER_BYTES = 64 * 1024
 
-/** Thumbnails of the files waiting to be sent, each with a remove badge. Images are decoded small and off the main thread. */
+/** Pending attachments inside the composer, with thumbnail, filename and an accessible remove action. */
 @Composable
 fun AttachmentStrip(
     items: List<PromptFileInput>,
-    onRemove: (PromptFileInput) -> Unit,
+    onRemove: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) return
@@ -107,45 +123,50 @@ fun AttachmentStrip(
         modifier,
         contentPadding =
             androidx.compose.foundation.layout
-                .PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement =
-            androidx.compose.foundation.layout.Arrangement
-                .spacedBy(8.dp),
+                .PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(items.size, key = { items[it].uri.hashCode() * 31 + it }) { i ->
+        items(items.size) { i ->
             val item = items[i]
-            Box(Modifier.size(THUMB)) {
-                Surface(
-                    Modifier.fillMaxSize(),
-                    shape = androidx.compose.material3.MaterialTheme.shapes.large,
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHighest,
+            val name = item.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.session_attachment)
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            ) {
+                Row(
+                    Modifier.widthIn(max = 224.dp).padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    val bitmap by produceState<android.graphics.Bitmap?>(null, item.uri) {
-                        value = withContext(Dispatchers.Default) { thumb(item.uri) }
+                    Surface(
+                        Modifier.size(THUMB),
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) {
+                        val bitmap by produceState<android.graphics.Bitmap?>(null, item.uri) {
+                            value = withContext(Dispatchers.Default) { thumb(item.uri) }
+                        }
+                        val shown = bitmap
+                        if (shown != null) {
+                            androidx.compose.foundation.Image(
+                                shown.asImageBitmap(),
+                                null,
+                                Modifier.fillMaxSize(),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            )
+                        } else {
+                            Box(contentAlignment = Alignment.Center) { OcIcon(OcIcons.AttachFile, null) }
+                        }
                     }
-                    val shown = bitmap
-                    if (shown != null) {
-                        androidx.compose.foundation.Image(
-                            shown.asImageBitmap(),
-                            item.name,
-                            Modifier.fillMaxSize(),
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        )
-                    } else {
-                        Box(contentAlignment = Alignment.Center) { OcIcon(OcIcons.AttachFile, null) }
-                    }
-                }
-                Surface(
-                    onClick = { onRemove(item) },
-                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(24.dp),
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                    color =
-                        androidx.compose.material3.MaterialTheme.colorScheme.scrim
-                            .copy(alpha = 0.6f),
-                    contentColor = androidx.compose.ui.graphics.Color.White,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        OcIcon(OcIcons.Close, stringResource(R.string.session_attachment_remove), Modifier.size(16.dp))
+                    Text(
+                        name,
+                        Modifier.widthIn(max = 96.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    IconButton(onClick = { onRemove(i) }) {
+                        OcIcon(OcIcons.Close, stringResource(R.string.session_attachment_remove_named, name), Modifier.size(20.dp))
                     }
                 }
             }
@@ -153,7 +174,7 @@ fun AttachmentStrip(
     }
 }
 
-private val THUMB = 72.dp
+private val THUMB = 48.dp
 private const val THUMB_PX = 256
 
 private fun thumb(dataUrl: String): android.graphics.Bitmap? {

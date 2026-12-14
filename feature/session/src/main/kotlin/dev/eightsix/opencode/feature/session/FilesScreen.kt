@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -91,13 +93,22 @@ fun FilesScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     initialFile: String? = null,
+    picker: Boolean = false,
+    onOpenSession: (String) -> Unit = {},
     viewModel: FilesViewModel =
         hiltViewModel<FilesViewModel, FilesViewModel.Factory>(creationCallback = { it.create(serverId, directory) }),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val preview = state.preview
+    val currentOpenSession by rememberUpdatedState(onOpenSession)
     val listState = rememberLazyListState()
     LaunchedEffect(initialFile) { initialFile?.let { viewModel.open(FsEntry(it)) } }
+    LaunchedEffect(state.createdSessionId) {
+        state.createdSessionId?.let { id ->
+            viewModel.consumeCreatedSession()
+            currentOpenSession(id)
+        }
+    }
     // A file opened from a link in the chat goes back to the chat, not to the tree.
     val closePreview = { if (initialFile != null && preview?.entry?.path == initialFile) onBack() else viewModel.closePreview() }
     BackHandler(enabled = preview != null) { closePreview() }
@@ -105,7 +116,7 @@ fun FilesScreen(
         PreviewPane(preview, onBack = closePreview, onRetry = { viewModel.open(preview.entry) }, modifier = modifier)
     } else {
         val actions = TreeActions(viewModel::search, viewModel::refresh, viewModel::toggle, viewModel::open, viewModel::toggleChangedOnly)
-        TreePane(state, actions, TreeUi(listState), onBack, modifier)
+        TreePane(state, actions, TreeUi(listState), onBack, modifier, picker = picker, onCreate = viewModel::createProject)
     }
 }
 
@@ -117,9 +128,13 @@ private fun TreePane(
     ui: TreeUi,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    picker: Boolean = false,
+    onCreate: (String) -> Unit = {},
 ) {
     val searching = state.query.isNotBlank()
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    val pickedPath = picked?.let { resolveProjectDirectory(state.directory, it) }
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
@@ -127,14 +142,27 @@ private fun TreePane(
                 scrollBehavior = scroll,
                 title = {
                     Column {
-                        Text(state.directory.trimEnd('/').substringAfterLast('/'), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            state.directory,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            if (picker) {
+                                stringResource(R.string.session_new_project)
+                            } else {
+                                state.directory
+                                    .trimEnd('/')
+                                    .substringAfterLast('/')
+                                    .ifEmpty { "/" }
+                            },
                             maxLines = 1,
-                            overflow = TextOverflow.MiddleEllipsis,
+                            overflow = TextOverflow.Ellipsis,
                         )
+                        if (!picker) {
+                            Text(
+                                state.directory,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.MiddleEllipsis,
+                            )
+                        }
                     }
                 },
                 navigationIcon = {
@@ -148,44 +176,95 @@ private fun TreePane(
                 },
             )
         },
+        bottomBar = {
+            if (picker) {
+                Surface(tonalElevation = 2.dp) {
+                    Column(
+                        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (pickedPath == null) {
+                            Text(
+                                stringResource(R.string.files_picker_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    pickedPath.trimEnd('/').substringAfterLast('/').ifEmpty { "/" },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.MiddleEllipsis,
+                                )
+                                Text(
+                                    pickedPath,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.MiddleEllipsis,
+                                )
+                            }
+                        }
+                        state.createError?.let {
+                            Text(it.userMessage(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Button(
+                            onClick = { picked?.let { onCreate(resolveProjectDirectory(state.directory, it)) } },
+                            enabled = pickedPath != null && !state.creating,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            if (state.creating) {
+                                LoadingIndicator(Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Text(stringResource(R.string.files_picker_use))
+                        }
+                    }
+                }
+            }
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
             state = ui.listState,
-            contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp),
+            contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp),
         ) {
-            stickyHeader(key = "search") {
-                Surface(color = MaterialTheme.colorScheme.background) {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = state.query,
-                            onValueChange = actions.search,
-                            modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text(stringResource(R.string.files_search_hint)) },
-                            leadingIcon = { OcIcon(OcIcons.Search, null) },
-                            trailingIcon = {
-                                if (state.query.isNotEmpty()) {
-                                    IconButton(onClick = { actions.search("") }) {
-                                        OcIcon(OcIcons.Close, stringResource(R.string.files_clear))
+            if (!picker) {
+                stickyHeader(key = "search") {
+                    Surface(color = MaterialTheme.colorScheme.background) {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = state.query,
+                                onValueChange = actions.search,
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text(stringResource(R.string.files_search_hint)) },
+                                leadingIcon = { OcIcon(OcIcons.Search, null) },
+                                trailingIcon = {
+                                    if (state.query.isNotEmpty()) {
+                                        IconButton(onClick = { actions.search("") }) {
+                                            OcIcon(OcIcons.Close, stringResource(R.string.files_clear))
+                                        }
                                     }
+                                },
+                                singleLine = true,
+                                shape = CircleShape,
+                            )
+                            GitSummary(state)
+                            if (state.status.isNotEmpty()) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(
+                                        selected = !state.changedOnly,
+                                        onClick = { if (state.changedOnly) actions.toggleChanged() },
+                                        label = { Text(stringResource(R.string.files_all)) },
+                                    )
+                                    FilterChip(
+                                        selected = state.changedOnly,
+                                        onClick = { if (!state.changedOnly) actions.toggleChanged() },
+                                        label = { Text(stringResource(R.string.files_changed, state.status.size)) },
+                                    )
                                 }
-                            },
-                            singleLine = true,
-                            shape = CircleShape,
-                        )
-                        GitSummary(state)
-                        if (state.status.isNotEmpty()) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
-                                    selected = !state.changedOnly,
-                                    onClick = { if (state.changedOnly) actions.toggleChanged() },
-                                    label = { Text(stringResource(R.string.files_all)) },
-                                )
-                                FilterChip(
-                                    selected = state.changedOnly,
-                                    onClick = { if (!state.changedOnly) actions.toggleChanged() },
-                                    label = { Text(stringResource(R.string.files_changed, state.status.size)) },
-                                )
                             }
                         }
                     }
@@ -193,7 +272,7 @@ private fun TreePane(
             }
             val results = state.results
             when {
-                searching && state.query.isNotBlank() -> {
+                !picker && searching && state.query.isNotBlank() -> {
                     if (results != null && results.isEmpty()) {
                         item(key = "none") { Notice(stringResource(R.string.files_no_matches)) }
                     }
@@ -214,12 +293,12 @@ private fun TreePane(
                     }
                 }
 
-                state.changedOnly -> {
+                !picker && state.changedOnly -> {
                     changedItems(state)
                 }
 
                 else -> {
-                    treeItems(state, actions)
+                    treeItems(state, actions, picker, picked) { picked = it.path }
                 }
             }
         }
@@ -229,6 +308,9 @@ private fun TreePane(
 private fun androidx.compose.foundation.lazy.LazyListScope.treeItems(
     state: FilesState,
     actions: TreeActions,
+    picker: Boolean = false,
+    picked: String? = null,
+    onPick: (FsEntry) -> Unit = {},
 ) {
     if (ROOT in state.loading && state.children[ROOT] == null) {
         item(key = "loading") { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { LoadingIndicator() } }
@@ -249,7 +331,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.treeItems(
         dir: String,
         depth: Int,
     ) {
-        val list = state.children[dir].orEmpty()
+        val list = state.children[dir].orEmpty().let { entries -> if (picker) entries.filter { it.isDirectory } else entries }
         if (dir != ROOT && state.children[dir]?.isEmpty() == true) rows += null to depth
         list.forEach { e ->
             rows += e to depth
@@ -257,10 +339,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.treeItems(
         }
     }
     walk(ROOT, 0)
-    val dirtyDirs =
-        state.status.keys
-            .flatMap { p -> p.split('/').dropLast(1).runningReduce { acc, s -> "$acc/$s" } }
-            .toSet()
+    val directoryStatuses = if (picker) emptyMap() else directoryStatuses(state.status.mapValues { it.value.status })
     items(rows.size, key = { rows[it].first?.path ?: ("empty" + it) }) { i ->
         val (entry, depth) = rows[i]
         if (entry == null) {
@@ -277,9 +356,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.treeItems(
                 depth,
                 expanded = entry.path in state.expanded,
                 loading = entry.path in state.loading,
-                status = state.status[entry.path],
-                dirty = entry.isDirectory && dirtyDirs.contains(entry.path),
-                onClick = { if (entry.isDirectory) actions.toggle(entry) else actions.open(entry) },
+                status = if (picker) null else state.status[entry.path],
+                directoryStatus = if (picker) null else directoryStatuses[entry.path].takeIf { entry.isDirectory },
+                selected = picker && picked == entry.path,
+                onClick = {
+                    if (entry.isDirectory) {
+                        if (picker) onPick(entry)
+                        actions.toggle(entry)
+                    } else {
+                        actions.open(entry)
+                    }
+                },
                 modifier = Modifier.animateItem(),
             )
         }
@@ -326,18 +413,22 @@ private fun TreeRow(
     expanded: Boolean,
     loading: Boolean,
     status: dev.eightsix.opencode.core.model.VcsFileStatus?,
-    dirty: Boolean,
+    directoryStatus: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    selected: Boolean = false,
 ) {
     val change = status?.let { changeStyle(it.status) }
-    val dirtyColor = changeStyle("modified").color
+    val directoryChange = directoryStatus?.let { changeStyle(it) }
     val ignored = isIgnoredName(entry.name)
     val stateText = stringResource(if (expanded) R.string.files_expanded else R.string.files_collapsed)
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = ROW_HEIGHT)
+            .background(
+                if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                MaterialTheme.shapes.small,
+            ).heightIn(min = ROW_HEIGHT)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { if (entry.isDirectory) stateDescription = stateText }
             .padding(start = 12.dp + INDENT * depth, end = 16.dp),
@@ -349,7 +440,11 @@ private fun TreeRow(
                 LoadingIndicator(Modifier.size(18.dp))
             } else {
                 CompositionLocalProvider(
-                    LocalContentColor provides if (entry.isDirectory) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                    LocalContentColor provides
+                        (
+                            change?.color ?: directoryChange?.color
+                                ?: if (entry.isDirectory) MaterialTheme.colorScheme.primary else LocalContentColor.current
+                        ),
                 ) { OcIcon(fileIcon(entry, expanded), null, Modifier.size(20.dp)) }
             }
         }
@@ -361,12 +456,14 @@ private fun TreeRow(
             overflow = TextOverflow.MiddleEllipsis,
             color =
                 when {
+                    selected -> MaterialTheme.colorScheme.onSecondaryContainer
                     change != null -> change.color
-                    dirty -> dirtyColor
+                    directoryChange != null -> directoryChange.color
                     ignored -> MaterialTheme.colorScheme.onSurface.copy(alpha = IGNORED_ALPHA)
                     else -> Color.Unspecified
                 },
         )
+        if (selected) OcIcon(OcIcons.Check, null, Modifier.size(18.dp))
         if (change != null) {
             if (status.additions + status.deletions > 0) {
                 Text(
@@ -377,8 +474,8 @@ private fun TreeRow(
                 )
             }
             Text(change.letter, style = MaterialTheme.typography.labelLarge, color = change.color)
-        } else if (dirty) {
-            Box(Modifier.size(6.dp).background(dirtyColor, CircleShape))
+        } else if (directoryChange != null) {
+            Box(Modifier.size(6.dp).background(directoryChange.color, CircleShape))
         }
     }
 }
@@ -447,44 +544,82 @@ private fun Notice(text: String) {
     )
 }
 
+private val MARKDOWN_EXTENSIONS = setOf("md", "mdx", "markdown")
+private val HTML_EXTENSIONS = setOf("html", "htm", "xhtml")
+private val CSS_EXTENSIONS = setOf("css", "scss", "sass", "less")
+private val JS_EXTENSIONS = setOf("js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts", "vue", "svelte")
+private val PHP_EXTENSIONS = setOf("php", "phtml")
+private val DATA_EXTENSIONS =
+    setOf("json", "jsonc", "json5", "yaml", "yml", "toml", "xml", "plist", "ini", "cfg", "conf", "env")
 private val CODE_EXTENSIONS =
     setOf(
         "kt",
         "kts",
         "java",
-        "js",
-        "jsx",
-        "ts",
-        "tsx",
         "py",
         "rs",
         "go",
         "c",
         "cc",
         "cpp",
+        "cxx",
         "h",
         "hpp",
-        "sh",
-        "json",
-        "xml",
-        "yml",
-        "yaml",
-        "toml",
-        "html",
-        "css",
+        "cs",
+        "swift",
+        "m",
+        "mm",
+        "rb",
+        "dart",
+        "lua",
+        "r",
+        "scala",
+        "groovy",
     )
-private val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico")
+private val SHELL_EXTENSIONS = setOf("sh", "bash", "zsh", "fish", "ps1", "bat", "cmd")
+private val TABLE_EXTENSIONS = setOf("csv", "tsv", "xls", "xlsx", "ods")
+private val DATABASE_EXTENSIONS = setOf("db", "sqlite", "sqlite3", "sql")
+private val PDF_EXTENSIONS = setOf("pdf")
+private val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico", "avif", "heic", "tif", "tiff")
+private val AUDIO_EXTENSIONS = setOf("mp3", "wav", "ogg", "flac", "m4a", "aac", "opus")
+private val VIDEO_EXTENSIONS = setOf("mp4", "mov", "mkv", "webm", "avi", "m4v", "3gp")
+private val ARCHIVE_EXTENSIONS = setOf("zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar", "jar", "war")
+private val DOCUMENT_EXTENSIONS = setOf("doc", "docx", "odt", "rtf", "pages")
+private val TEXT_EXTENSIONS = setOf("txt", "log", "rst", "tex", "adoc")
+private val CONFIG_NAMES =
+    setOf("dockerfile", "makefile", "cmakelists.txt", "gradle.properties", ".gitignore", ".gitattributes", ".editorconfig")
 
-private fun fileIcon(
+/** Material Symbols icon chosen by file name and extension, following Android's file type conventions. */
+internal fun fileIcon(
     entry: FsEntry,
     expanded: Boolean = false,
-): Int =
-    when {
-        entry.isDirectory -> if (expanded) OcIcons.FolderOpen else OcIcons.Folder
-        entry.name.substringAfterLast('.', "").lowercase() in CODE_EXTENSIONS -> OcIcons.Code
-        entry.name.substringAfterLast('.', "").lowercase() in IMAGE_EXTENSIONS -> OcIcons.Image
+): Int {
+    if (entry.isDirectory) return if (expanded) OcIcons.FolderOpen else OcIcons.Folder
+    val name = entry.name.lowercase()
+    if (name in CONFIG_NAMES || name.startsWith(".env")) return OcIcons.Settings
+    if (name.endsWith(".lock")) return OcIcons.Lock
+    val ext = name.substringAfterLast('.', "")
+    return when (ext) {
+        in MARKDOWN_EXTENSIONS -> OcIcons.Markdown
+        in HTML_EXTENSIONS -> OcIcons.Html
+        in CSS_EXTENSIONS -> OcIcons.Css
+        in JS_EXTENSIONS -> OcIcons.Javascript
+        in PHP_EXTENSIONS -> OcIcons.Php
+        in DATA_EXTENSIONS -> OcIcons.DataObject
+        in CODE_EXTENSIONS -> OcIcons.Code
+        in SHELL_EXTENSIONS -> OcIcons.Terminal
+        in TABLE_EXTENSIONS -> OcIcons.TableChart
+        in DATABASE_EXTENSIONS -> OcIcons.Database
+        in PDF_EXTENSIONS -> OcIcons.PictureAsPdf
+        in IMAGE_EXTENSIONS -> OcIcons.Image
+        in AUDIO_EXTENSIONS -> OcIcons.AudioFile
+        in VIDEO_EXTENSIONS -> OcIcons.VideoFile
+        in ARCHIVE_EXTENSIONS -> OcIcons.FolderZip
+        in DOCUMENT_EXTENSIONS -> OcIcons.Docs
+        in TEXT_EXTENSIONS -> OcIcons.TextSnippet
         else -> OcIcons.Description
     }
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable

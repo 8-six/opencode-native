@@ -231,6 +231,16 @@ fun SettingsScreen(
                     ) { v -> viewModel.update { it.copy(busyDelivery = v) } }
                 }
             }
+            Group(R.string.settings_security_section) {
+                item {
+                    SwitchRow(
+                        OcIcons.Lock,
+                        R.string.settings_app_lock,
+                        R.string.settings_app_lock_desc,
+                        prefs.appLock,
+                    ) { v -> viewModel.update { it.copy(appLock = v) } }
+                }
+            }
             Group(R.string.settings_notify_section) {
                 item {
                     SwitchRow(OcIcons.Notifications, R.string.settings_notify_needs_you, null, prefs.notifyNeedsYou) { v ->

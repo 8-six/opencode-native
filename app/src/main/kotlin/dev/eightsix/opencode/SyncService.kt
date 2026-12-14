@@ -46,16 +46,35 @@ class SyncService : Service() {
         connections.holdInBackground(true)
         scope.launch {
             connections.startAll()
+            var ticks = 0
             while (true) {
-                delay(CHECK_MS)
-                val mode = prefs.prefs.first().backgroundSync
-                if (mode == BackgroundSync.Off || (mode == BackgroundSync.WhileRunning && !connections.anyBusy())) {
-                    stopSelf()
-                    break
+                updateLiveNotification()
+                if (ticks++ % MODE_EVERY_TICKS == 0) {
+                    val mode = prefs.prefs.first().backgroundSync
+                    if (mode == BackgroundSync.Off || (mode == BackgroundSync.WhileRunning && !connections.anyBusy())) {
+                        stopSelf()
+                        break
+                    }
                 }
+                delay(UPDATE_MS)
             }
         }
         return START_NOT_STICKY
+    }
+
+    /** Feeds the Android 16 Live Updates notification with running session titles and pending requests. */
+    private fun updateLiveNotification() {
+        val conns = connections.connections.value.values
+        val running =
+            conns.flatMap { conn ->
+                val sessions = conn.live.sessions.value
+                conn.live.statuses.value
+                    .filterValues { it.isBusy }
+                    .keys
+                    .map { id -> sessions[id]?.title?.takeIf { it.isNotBlank() } ?: id }
+            }
+        val waiting = conns.sumOf { it.live.permissions.value.size + it.live.forms.value.size }
+        notifier.updateSyncNotification(running, waiting)
     }
 
     /** Android 15 caps data-sync services at six hours. */
@@ -73,6 +92,7 @@ class SyncService : Service() {
     }
 
     private companion object {
-        const val CHECK_MS = 15_000L
+        const val UPDATE_MS = 1_000L
+        const val MODE_EVERY_TICKS = 15
     }
 }

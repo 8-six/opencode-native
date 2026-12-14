@@ -54,6 +54,8 @@ data class ContextUsage(
     val limit: Long,
     val cachePercent: Int,
     val buckets: List<ContextBucket>,
+    val tools: List<String>? = null,
+    val toolsSource: String? = null,
 ) {
     val total: Long get() = buckets.sumOf { it.tokens }.coerceAtLeast(1)
 }
@@ -63,9 +65,9 @@ data class ContextState(
     val open: Boolean = false,
     val usage: ContextUsage? = null,
     val failed: Boolean = false,
+    val mcpServers: List<dev.eightsix.opencode.core.model.McpServer>? = null,
+    val mcpFailed: Boolean = false,
 )
-
-private val SETUP_IDS = setOf("skills", "agents_global", "agents_local", "mcp", "cm_catalog", "baseline")
 
 internal fun parseContextUsage(response: JsonElement): ContextUsage? {
     val data = (response as? JsonObject)?.get("data") as? JsonObject ?: return null
@@ -89,7 +91,20 @@ internal fun parseContextUsage(response: JsonElement): ContextUsage? {
                 val tokens = long(o, "tokens")
                 if (tokens <= 0) null else ContextBucket(id, tokens, (o["count"] as? JsonPrimitive)?.intOrNull ?: 0)
             }.sortedByDescending { it.tokens }
-    return ContextUsage(long(window, "measured"), long(window, "limit"), if (denom > 0) (read * 100 / denom).toInt() else 0, buckets)
+    val prompt = data["prompt"] as? JsonObject
+    val tools =
+        (prompt?.get("tools") as? JsonArray)?.mapNotNull { part ->
+            ((part as? JsonObject)?.get("label") as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+        }
+    val source = (prompt?.get("source") as? JsonPrimitive)?.contentOrNull
+    return ContextUsage(
+        long(window, "measured"),
+        long(window, "limit"),
+        if (denom > 0) (read * 100 / denom).toInt() else 0,
+        buckets,
+        tools,
+        source,
+    )
 }
 
 internal fun compactTokens(n: Long): String =
@@ -161,8 +176,6 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.contextItems(state: 
     val usage = state.usage
     when {
         usage != null -> {
-            val session = usage.buckets.filter { it.id !in SETUP_IDS }
-            val setup = usage.buckets.filter { it.id in SETUP_IDS }
             item(key = "ctx-head") {
                 Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -182,8 +195,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.contextItems(state: 
                     }
                 }
             }
-            bucketRows(R.string.ctx_session, session, usage)
-            bucketRows(R.string.ctx_setup, setup, usage)
+            bucketRows(R.string.ctx_breakdown, usage.buckets, usage)
         }
 
         state.failed -> {

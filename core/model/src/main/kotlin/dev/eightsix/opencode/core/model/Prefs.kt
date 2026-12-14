@@ -47,6 +47,8 @@ data class AppPrefs(
     /** Model keys as server/provider/model; a key whose model part is a star stands for a whole provider. */
     val favoriteModels: Set<String> = emptySet(),
     val hiddenModels: Set<String> = emptySet(),
+    /** Explicit variant choices, keyed by server/provider/model; absent means server default. */
+    val modelVariants: Map<String, String> = emptyMap(),
     val colorSource: ColorSourceKind = ColorSourceKind.Dynamic,
     val seedColor: Int = 0xFF4F46E5.toInt(),
     val contrast: ContrastLevel = ContrastLevel.Standard,
@@ -72,6 +74,8 @@ data class AppPrefs(
     val openLinksInApp: Boolean = true,
     val backgroundSync: BackgroundSync = BackgroundSync.WhileRunning,
     val hideInRecents: Boolean = false,
+    /** Require the device PIN, pattern, password or biometrics whenever the app opens or resumes. */
+    val appLock: Boolean = false,
     val experimentalEnabled: Boolean = false,
     val experimentalFeatures: Set<String> = emptySet(),
     val notifyFinished: Boolean = true,
@@ -92,6 +96,9 @@ data class ServerPrefs(
     val recentSearches: List<String> = emptyList(),
     val defaultAgent: String? = null,
     val defaultModel: ModelRef? = null,
+    /** Optional opencode-mem plugin web API URL and Basic-auth username (secret stays in the secret store). */
+    val memoryBaseUrl: String? = null,
+    val memoryUsername: String = "",
 )
 
 @Serializable

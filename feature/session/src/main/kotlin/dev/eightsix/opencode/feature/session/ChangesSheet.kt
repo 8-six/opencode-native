@@ -3,7 +3,6 @@ package dev.eightsix.opencode.feature.session
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,12 +21,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,12 +46,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.model.FileDiff
+import dev.eightsix.opencode.core.model.FsEntry
 import dev.eightsix.opencode.core.ui.DarkSyntax
 import dev.eightsix.opencode.core.ui.LightSyntax
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.Syntax
-import dev.eightsix.opencode.core.ui.highlight
+import dev.eightsix.opencode.core.ui.highlightDiff
+import dev.eightsix.opencode.core.ui.isDarkSyntaxTheme
 
 /** The status colors of a changed file, as in a code editor's Git panel. */
 internal fun statusLetter(status: String): String =
@@ -68,7 +71,7 @@ internal data class ChangeStyle(
 
 @Composable
 internal fun changeStyle(status: String): ChangeStyle {
-    val dark = isSystemInDarkTheme()
+    val dark = isDarkSyntaxTheme()
     return when (status.lowercase()) {
         "added", "new", "untracked" -> ChangeStyle("A", if (dark) Color(0xFF7FD48B) else Color(0xFF1B7F3A))
         "deleted", "removed" -> ChangeStyle("D", if (dark) Color(0xFFFF8A80) else Color(0xFFC62828))
@@ -134,6 +137,9 @@ private fun DiffRow(diff: FileDiff) {
                 color = style.color,
                 fontWeight = FontWeight.Bold,
             )
+            CompositionLocalProvider(LocalContentColor provides style.color) {
+                OcIcon(fileIcon(FsEntry(diff.file)), null, Modifier.size(20.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     name,
@@ -181,7 +187,7 @@ private fun parsePatch(patch: String): List<PatchLine> {
     var o = 0
     var n = 0
     val out = mutableListOf<PatchLine>()
-    for (line in patch.lines()) {
+    for (line in patch.removeSuffix("\n").lines()) {
         when {
             line.startsWith("@@") -> {
                 val m = Regex("""@@ -(\d+)(?:,\d+)? \+(\d+)""").find(line)
@@ -191,6 +197,10 @@ private fun parsePatch(patch: String): List<PatchLine> {
             }
 
             line.startsWith("+++") || line.startsWith("---") || line.startsWith("diff ") || line.startsWith("index ") -> {
+                Unit
+            }
+
+            line.startsWith("\\ No newline at end of file") || line.isEmpty() -> {
                 Unit
             }
 
@@ -216,7 +226,7 @@ private fun Patch(
     file: String,
 ) {
     val lines = androidx.compose.runtime.remember(patch) { parsePatch(patch) }
-    val dark = isSystemInDarkTheme()
+    val dark = isDarkSyntaxTheme()
     val addBg = Color(0x332E7D32)
     val delBg = if (dark) Color(0x33C62828) else Color(0x22C62828)
     val addInk = changeStyle("added").color
@@ -226,7 +236,8 @@ private fun Patch(
     val texts =
         androidx.compose.runtime.remember(lines, lang, dark, addInk, delInk, hunkInk) {
             val colors = if (dark) DarkSyntax else LightSyntax
-            lines.map { l ->
+            val highlighted = highlightDiff(lines.map { it.kind to it.text }, lang, colors)
+            lines.mapIndexed { index, l ->
                 androidx.compose.ui.text.buildAnnotatedString {
                     when (l.kind) {
                         '@' -> {
@@ -254,7 +265,7 @@ private fun Patch(
                             append(if (l.kind == ' ') " " else l.kind.toString())
                             pop()
                             append(" ")
-                            append(highlight(l.text, lang, colors))
+                            append(highlighted[index])
                         }
                     }
                 }

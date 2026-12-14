@@ -3,10 +3,22 @@
     <string name="notify_channel_needs_you">Needs your input</string>
     <string name="notify_channel_finished">Finished sessions</string>
     <string name="notify_channel_sync">Background sync</string>
+    <string name="notify_channel_failed">Failed sessions</string>
+    <string name="notify_channel_plugin">From plugins</string>
     <string name="notify_needs_you_title">%1$s needs you</string>
     <string name="notify_needs_you_text">Waiting for a permission or an answer on %2$s.</string>
     <string name="notify_finished_title">%1$s finished</string>
     <string name="notify_finished_text">%2$s is idle.</string>
     <string name="notify_sync_title">Keeping sessions in sync</string>
     <string name="notify_sync_text">Watching your servers</string>
+    <string name="notify_failed_title">%1$s failed</string>
+    <string name="notify_failed_text">On %1$s: %2$s</string>
+    <plurals name="notify_sync_running_title">
+        <item quantity="one">%d session running</item>
+        <item quantity="other">%d sessions running</item>
+    </plurals>
+    <string name="notify_sync_running_short">%1$d running</string>
+    <string name="notify_sync_waiting">%1$d need you</string>
+    <string name="notify_needs_you_short">Needs you</string>
+    <string name="notify_finished_short">Done</string>
 </resources>

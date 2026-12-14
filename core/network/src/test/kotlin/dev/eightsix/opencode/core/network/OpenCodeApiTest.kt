@@ -58,6 +58,16 @@ class OpenCodeApiTest {
         }
 
     @Test
+    fun goalCommandAcceptsNonEmptySuccessResponse() =
+        runTest {
+            server.enqueue(json("""{"data":{"ok":true}}"""))
+            api().sessionCommand("ses_1", "goal", "pause")
+            val request = server.takeRequest()
+            assertEquals("/api/session/ses_1/command", request.url.encodedPath)
+            assertTrue(request.body!!.utf8().contains("pause"))
+        }
+
+    @Test
     fun sessionListEncodesFiltersAndDecodesPage() =
         runTest {
             server.enqueue(

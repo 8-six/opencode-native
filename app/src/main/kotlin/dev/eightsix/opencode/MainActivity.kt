@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,7 +38,9 @@ import dev.eightsix.opencode.core.model.BackgroundSync
 import dev.eightsix.opencode.core.model.MotionPreference
 import dev.eightsix.opencode.core.model.ThemeMode
 import dev.eightsix.opencode.feature.settings.UpdatePrompt
+import dev.eightsix.opencode.ui.AppLockScreen
 import dev.eightsix.opencode.ui.DeepLink
+import dev.eightsix.opencode.ui.DeviceAuth
 import dev.eightsix.opencode.ui.OpenCodeApp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -55,6 +58,12 @@ class MainActivity : ComponentActivity() {
 
     private val deepLink = mutableStateOf<DeepLink?>(null)
     private val pairLink = mutableStateOf<String?>(null)
+    private val locked = mutableStateOf(false)
+    private val authError = mutableStateOf<String?>(null)
+    private val deviceAuth by lazy { DeviceAuth(this) }
+    private var appLockEnabled = false
+    private var lockPrefSeen = false
+    private var authLaunched = false
 
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -96,22 +105,47 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
                 onDispose {}
             }
+            LaunchedEffect(loaded != null, prefs.appLock) {
+                if (loaded == null) return@LaunchedEffect
+                appLockEnabled = prefs.appLock
+                if (!prefs.appLock) {
+                    locked.value = false
+                    authError.value = null
+                } else if (!lockPrefSeen) {
+                    locked.value = true
+                }
+                lockPrefSeen = true
+            }
+            LaunchedEffect(locked.value) {
+                if (locked.value && !authLaunched) requestUnlock()
+            }
             OpenCodeTheme(prefs) {
                 val background = MaterialTheme.colorScheme.background
                 SideEffect { window.setBackgroundDrawable(ColorDrawable(background.toArgb())) }
+                SideEffect(prefs.appLock) {
+                    if (prefs.appLock) {
+                        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                }
                 Surface(Modifier.fillMaxSize(), color = background) {
                     if (loaded != null) {
-                        OpenCodeApp(
-                            versionName = version,
-                            showOnboarding = !prefs.onboardingDone,
-                            onFinishOnboarding = { lifecycleScope.launch { prefsStore.update { it.copy(onboardingDone = true) } } },
-                            deepLink = deepLink.value,
-                            onConsumeDeepLink = { deepLink.value = null },
-                            pairLink = pairLink.value,
-                            onConsumePairLink = { pairLink.value = null },
-                            reduceMotion = prefs.motion == MotionPreference.Reduced,
-                        )
-                        UpdatePrompt(autoCheck = prefs.autoUpdateCheck)
+                        if (locked.value) {
+                            AppLockScreen(error = authError.value, onUnlock = ::requestUnlock)
+                        } else {
+                            OpenCodeApp(
+                                versionName = version,
+                                showOnboarding = !prefs.onboardingDone,
+                                onFinishOnboarding = { lifecycleScope.launch { prefsStore.update { it.copy(onboardingDone = true) } } },
+                                deepLink = deepLink.value,
+                                onConsumeDeepLink = { deepLink.value = null },
+                                pairLink = pairLink.value,
+                                onConsumePairLink = { pairLink.value = null },
+                                reduceMotion = prefs.motion == MotionPreference.Reduced,
+                            )
+                            UpdatePrompt(autoCheck = prefs.autoUpdateCheck)
+                        }
                     }
                 }
             }
@@ -142,6 +176,27 @@ class MainActivity : ComponentActivity() {
         return DeepLink(server, session)
     }
 
+    /** Shows the platform device-credential prompt; cancelling keeps the lock screen visible. */
+    private fun requestUnlock() {
+        if (!deviceAuth.isAvailable()) {
+            authError.value = getString(R.string.lock_no_credential)
+            return
+        }
+        authLaunched = true
+        authError.value = null
+        deviceAuth.request(
+            onSuccess = {
+                locked.value = false
+                authLaunched = false
+                authError.value = null
+            },
+            onError = { message ->
+                authLaunched = false
+                authError.value = message?.takeIf { it.isNotBlank() } ?: getString(R.string.lock_cancelled)
+            },
+        )
+    }
+
     override fun onStart() {
         super.onStart()
         stopService(Intent(this, SyncService::class.java))
@@ -149,6 +204,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        if (appLockEnabled) locked.value = true
         connections.setForeground(false)
         lifecycleScope.launch {
             val mode = prefsStore.prefs.first().backgroundSync

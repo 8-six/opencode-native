@@ -1,11 +1,12 @@
 package dev.eightsix.opencode.core.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -57,6 +58,13 @@ private val JSON = Lang(emptyList(), null, "\"", "", words("true false null"))
 private val CSS = Lang(emptyList(), "/*" to "*/", "\"'", "", emptySet())
 private val MARKUP = Lang(emptyList(), "<!--" to "-->", "\"'", "", emptySet(), tags = true)
 private val SQL = Lang(listOf("--"), "/*" to "*/", "'\"", "", SQL_KEYWORDS, caseInsensitive = true)
+private val LUA =
+    Lang(
+        listOf("--"),
+        "--[[" to "]]",
+        "\"'",
+        keywords = words("and break do else elseif end false for function goto if in local nil not or repeat return then true until while"),
+    )
 
 private val BY_EXT =
     mapOf(
@@ -97,6 +105,9 @@ private val BY_EXT =
         "mk" to HASH,
         "dockerfile" to HASH,
         "properties" to HASH,
+        "gitignore" to HASH,
+        "dockerignore" to HASH,
+        "lua" to LUA,
         "json" to JSON,
         "jsonc" to C_LIKE,
         "css" to CSS,
@@ -123,7 +134,6 @@ private val ALIASES =
         "c++" to "cpp",
         "objc" to "c",
         "zig" to "c",
-        "lua" to "py",
     )
 
 object Syntax {
@@ -131,7 +141,7 @@ object Syntax {
     fun language(nameOrPath: String?): Lang? {
         val raw = nameOrPath?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
         val file = raw.substringAfterLast('/')
-        val key = if ('.' in file) file.substringAfterLast('.') else file
+        val key = if (file.startsWith(".") && file.count { it == '.' } == 1) file.drop(1) else file.substringAfterLast('.')
         return BY_EXT[ALIASES[key] ?: key]
     }
 }
@@ -175,7 +185,7 @@ fun highlight(
     lang: Lang?,
     colors: SyntaxColors,
 ): AnnotatedString {
-    if (lang == null || text.length > MAX_CHARS) return AnnotatedString(text)
+    if (lang == null) return AnnotatedString(text)
     val keyword = SpanStyle(color = colors.keyword)
     val string = SpanStyle(color = colors.string)
     val comment = SpanStyle(color = colors.comment, fontStyle = FontStyle.Italic)
@@ -185,7 +195,8 @@ fun highlight(
     val tag = SpanStyle(color = colors.tag)
     return buildAnnotatedString {
         append(text)
-        val n = text.length
+        // shortcut: colour the first 60k characters to bound work; raise the limit when highlighting becomes incremental.
+        val n = minOf(text.length, MAX_CHARS)
         var i = 0
         while (i < n) {
             val c = text[i]
@@ -193,14 +204,14 @@ fun highlight(
                 lang.block != null && text.startsWith(lang.block.first, i) -> {
                     val end =
                         text.indexOf(lang.block.second, i + lang.block.first.length).let {
-                            if (it < 0) n else it + lang.block.second.length
+                            if (it < 0) n else minOf(n, it + lang.block.second.length)
                         }
                     addStyle(comment, i, end)
                     i = end
                 }
 
                 lang.line.any { text.startsWith(it, i) } -> {
-                    val end = text.indexOf('\n', i).let { if (it < 0) n else it }
+                    val end = text.indexOf('\n', i).let { if (it < 0) n else minOf(n, it) }
                     addStyle(comment, i, end)
                     i = end
                 }
@@ -270,13 +281,49 @@ fun highlight(
     }
 }
 
+/** Highlight old and new sides separately, preserving multiline context within each diff hunk. */
+fun highlightDiff(
+    lines: List<Pair<Char, String>>,
+    lang: Lang?,
+    colors: SyntaxColors,
+): List<AnnotatedString> {
+    val result = lines.map { AnnotatedString(it.second) }.toMutableList()
+    var start = 0
+    while (start < lines.size) {
+        if (lines[start].first == '@') {
+            start++
+            continue
+        }
+        val end = (start until lines.size).firstOrNull { lines[it].first == '@' } ?: lines.size
+        for (old in listOf(true, false)) {
+            val source = StringBuilder()
+            val positions = mutableListOf<Triple<Int, Int, Int>>()
+            for (index in start until end) {
+                val (kind, text) = lines[index]
+                if ((old && kind == '+') || (!old && kind == '-')) continue
+                val offset = source.length
+                source.append(text).append('\n')
+                if ((old && kind == '-') || (!old && kind != '-')) positions.add(Triple(index, offset, offset + text.length))
+            }
+            val highlighted = highlight(source.toString(), lang, colors)
+            for ((index, from, to) in positions) result[index] = highlighted.subSequence(from, to)
+        }
+        start = end
+    }
+    return result
+}
+
+/** The active app theme, which can differ from the Android system theme. */
+@Composable
+fun isDarkSyntaxTheme(): Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
 /** Highlights on the composition thread; use for short snippets (tool output, diff lines, code fences). */
 @Composable
 fun rememberHighlighted(
     text: String,
     lang: Lang?,
 ): AnnotatedString {
-    val colors = if (isSystemInDarkTheme()) DarkSyntax else LightSyntax
+    val colors = if (isDarkSyntaxTheme()) DarkSyntax else LightSyntax
     return remember(text, lang, colors) { highlight(text, lang, colors) }
 }
 
@@ -286,8 +333,9 @@ fun rememberHighlightedAsync(
     text: String,
     lang: Lang?,
 ): State<AnnotatedString> {
-    val colors = if (isSystemInDarkTheme()) DarkSyntax else LightSyntax
+    val colors = if (isDarkSyntaxTheme()) DarkSyntax else LightSyntax
     return produceState(AnnotatedString(text), text, lang, colors) {
+        value = AnnotatedString(text)
         value = if (lang == null) AnnotatedString(text) else withContext(Dispatchers.Default) { highlight(text, lang, colors) }
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -88,22 +90,32 @@ private fun providerColor(id: String): Color =
         else -> Color.hsv((id.hashCode().mod(360)).toFloat(), 0.45f, 0.62f)
     }
 
-/** Round monogram badge in the provider's colour; stands in for a brand icon. */
+/** Provider mark from Rune, with a monogram fallback for unknown providers. */
 @Composable
 fun ProviderBadge(
     providerId: String,
     modifier: Modifier = Modifier,
     size: Dp = 28.dp,
 ) {
-    val name = providerName(providerId)
-    val color = if (providerId == "opencode") MaterialTheme.colorScheme.primary else providerColor(providerId)
-    Box(modifier.size(size).background(color, CircleShape), contentAlignment = Alignment.Center) {
-        Text(
-            name.first().uppercase(),
-            color = Color.White,
-            fontSize = (size.value * 0.46f).sp,
-            fontWeight = FontWeight.Bold,
+    val mark = providerMark(providerId)
+    if (mark != null) {
+        Icon(
+            painter = painterResource(mark),
+            contentDescription = null,
+            modifier = modifier.size(size),
+            tint = if (mark == R.drawable.provider_302ai) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    } else {
+        val name = providerName(providerId)
+        val color = providerColor(providerId)
+        Box(modifier.size(size).background(color, CircleShape), contentAlignment = Alignment.Center) {
+            Text(
+                name.firstOrNull()?.uppercase().orEmpty(),
+                color = Color.White,
+                fontSize = (size.value * 0.46f).sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
     }
 }
 

@@ -336,6 +336,13 @@ sealed interface ToolContent {
     ) : ToolContent
 
     @Serializable
+    data class Media(
+        val uri: String = "",
+        val mime: String = "",
+        val name: String? = null,
+    ) : ToolContent
+
+    @Serializable
     data class Unknown(
         val type: String = "",
     ) : ToolContent
@@ -344,11 +351,12 @@ sealed interface ToolContent {
 object ToolContentSerializer : DiscriminatedSerializer<ToolContent>(
     ToolContent::class,
     "type",
-    listOf("text", "file"),
+    listOf("text", "file", "media"),
     { tag, _ ->
         when (tag) {
             "text" -> ToolContent.Text.serializer()
             "file" -> ToolContent.File.serializer()
+            "media" -> ToolContent.Media.serializer()
             else -> ToolContent.Unknown.serializer()
         }
     },

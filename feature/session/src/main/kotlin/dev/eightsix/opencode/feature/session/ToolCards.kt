@@ -1,10 +1,11 @@
 package dev.eightsix.opencode.feature.session
 
+import android.graphics.BitmapFactory
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -27,18 +30,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -56,9 +63,12 @@ import dev.eightsix.opencode.core.ui.Lang
 import dev.eightsix.opencode.core.ui.LightSyntax
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.Syntax
-import dev.eightsix.opencode.core.ui.highlight
+import dev.eightsix.opencode.core.ui.highlightDiff
+import dev.eightsix.opencode.core.ui.isDarkSyntaxTheme
 import dev.eightsix.opencode.core.ui.rememberHighlighted
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -68,9 +78,10 @@ import kotlinx.serialization.json.jsonObject
 
 private const val MAX_LINES = 200
 private const val MAX_DIFF_LINES = 120
+private const val MAX_IMAGE_DIM = 1600
 private val MAX_BODY_HEIGHT = 280.dp
 
-private enum class ToolKind { Bash, Read, Write, Edit, Search, Fetch, Task, Todo, Code, Other }
+private enum class ToolKind { Bash, Read, Write, Edit, Search, Fetch, Task, Todo, Code, Question, Other }
 
 private fun kindOf(name: String): ToolKind =
     when (name.substringAfterLast('.').lowercase()) {
@@ -83,6 +94,7 @@ private fun kindOf(name: String): ToolKind =
         "webfetch" -> ToolKind.Fetch
         "task", "agent", "subagent" -> ToolKind.Task
         "todowrite", "todoread", "todo" -> ToolKind.Todo
+        "question", "ask" -> ToolKind.Question
         else -> ToolKind.Other
     }
 
@@ -97,6 +109,7 @@ private fun toolIcon(kind: ToolKind): Int =
         ToolKind.Task -> OcIcons.SmartToy
         ToolKind.Todo -> OcIcons.Checklist
         ToolKind.Code -> OcIcons.DataObject
+        ToolKind.Question -> OcIcons.Help
         ToolKind.Other -> OcIcons.Build
     }
 
@@ -135,7 +148,7 @@ private fun subtitleOf(
             input.str("description")
         }
 
-        ToolKind.Todo -> {
+        ToolKind.Todo, ToolKind.Question -> {
             null
         }
 
@@ -169,33 +182,16 @@ data class ToolDisplay(
 
 val LocalToolDisplay = androidx.compose.runtime.compositionLocalOf { ToolDisplay() }
 
-/** Records where a header sits on screen. */
-internal fun Modifier.trackY(state: androidx.compose.runtime.MutableFloatState): Modifier =
-    onGloballyPositioned { state.floatValue = it.positionInRoot().y }
-
-/**
- * Toggles a fold and keeps its header where it was. The transcript is a reversed list, so a row that grows would
- * otherwise push its header up the screen instead of opening downwards.
- */
-internal fun toggleAnchored(
-    list: androidx.compose.foundation.lazy.LazyListState?,
-    scope: kotlinx.coroutines.CoroutineScope,
-    headerY: androidx.compose.runtime.MutableFloatState,
-    toggle: () -> Unit,
-) {
-    val before = headerY.floatValue
-    toggle()
-    if (list == null) return
-    scope.launch {
-        withFrameNanos { }
-        withFrameNanos { }
-        val drift = headerY.floatValue - before
-        if (drift != 0f) list.scrollBy(-drift)
-    }
-}
-
-/** The transcript list, so a tool that closes can keep its header where it was. */
 val LocalTranscriptList = androidx.compose.runtime.compositionLocalOf<androidx.compose.foundation.lazy.LazyListState?> { null }
+
+internal suspend fun revealExpanded(
+    requester: BringIntoViewRequester,
+    list: androidx.compose.foundation.lazy.LazyListState?,
+    height: Int,
+) {
+    val viewport = list?.layoutInfo?.let { it.viewportEndOffset - it.viewportStartOffset } ?: height
+    requester.bringIntoView(Rect(0f, 0f, 1f, minOf(height, viewport).coerceAtLeast(1).toFloat()))
+}
 
 private fun textOf(content: List<ToolContent>): String = content.filterIsInstance<ToolContent.Text>().joinToString("\n") { it.text }
 
@@ -267,22 +263,30 @@ fun ToolCard(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.large,
 ) {
-    var open by rememberSaveable(tool.id) { mutableStateOf(false) }
-    val list = LocalTranscriptList.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val headerY = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val state = tool.state
+    if (isInterrupted(state)) {
+        SessionInterruptedDivider(modifier)
+        return
+    }
+    var open by rememberSaveable(tool.id) { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val bringIntoView = remember { BringIntoViewRequester() }
+    val list = LocalTranscriptList.current
+    var height by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val kind = kindOf(tool.name)
     val input = inputOf(state)
     val failed = state is ToolState.Error
     val live = state is ToolState.Streaming || state is ToolState.Running
-    val output =
+    val content =
         when (state) {
             is ToolState.Completed -> state.content
             is ToolState.Error -> state.content
             else -> emptyList()
-        }.filterIsInstance<ToolContent.Text>().joinToString("\n") { it.text }
-    val hasBody = kind == ToolKind.Todo || output.isNotBlank() || input.isNotEmpty() || failed
+        }
+    val parts = remember(content) { splitToolContent(content) }
+    val output = parts.text
+    val media = parts.media
+    val hasBody = kind == ToolKind.Todo || output.isNotBlank() || media.isNotEmpty() || input.isNotEmpty() || failed
     val slim = LocalToolDisplay.current.slim
     // Slim rows sit inside the run's container; only failures and detailed cards paint their own background.
     val container =
@@ -299,12 +303,18 @@ fun ToolCard(
         shape = if (slim) MaterialTheme.shapes.small else shape,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column {
+        Column(
+            Modifier
+                .bringIntoViewRequester(bringIntoView)
+                .onSizeChanged { height = it.height }
+                .animateContentSize(finishedListener = { _, _ ->
+                    if (open) scope.launch { revealExpanded(bringIntoView, list, height) }
+                }),
+        ) {
             Row(
                 Modifier
-                    .trackY(headerY)
                     .clickable(enabled = hasBody, role = Role.Button, onClickLabel = actionLabel) {
-                        toggleAnchored(list, scope, headerY) { open = !open }
+                        open = !open
                     }.semantics(mergeDescendants = true) { if (hasBody) stateDescription = if (open) expandedText else collapsedText }
                     .padding(horizontal = 16.dp, vertical = if (slim) 8.dp else 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -378,7 +388,7 @@ fun ToolCard(
                         Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        ToolBody(kind, input, output, state)
+                        ToolBody(kind, input, output, state, media)
                     }
                 }
             }
@@ -392,11 +402,13 @@ private fun ToolBody(
     input: JsonObject,
     output: String,
     state: ToolState,
+    media: List<ToolMedia> = emptyList(),
 ) {
     val fileLang = Syntax.language(input.str("filePath", "path", "file"))
+    media.forEach { ToolMediaPreview(it) }
     when (kind) {
         ToolKind.Bash -> {
-            input.str("command")?.let { Mono("$ $it", MaterialTheme.colorScheme.primary) }
+            input.str("command")?.let { Mono("$ $it", MaterialTheme.colorScheme.primary, Syntax.language("sh")) }
             Mono(output)
         }
 
@@ -410,7 +422,7 @@ private fun ToolBody(
             if (old != null && new != null) {
                 DiffLines(old.lines().map { "-$it" } + new.lines().map { "+$it" }, fileLang)
             } else {
-                Mono(output)
+                Mono(output, lang = fileLang)
             }
         }
 
@@ -427,6 +439,10 @@ private fun ToolBody(
             Mono(readable(output))
         }
 
+        ToolKind.Question -> {
+            QuestionBody(input, state, output)
+        }
+
         else -> {
             if (input.isNotEmpty()) {
                 Mono(
@@ -439,6 +455,149 @@ private fun ToolBody(
     (state as? ToolState.Error)?.error?.message?.takeIf { it.isNotBlank() }?.let {
         Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     }
+}
+
+@Composable
+private fun QuestionBody(
+    input: JsonObject,
+    state: ToolState,
+    output: String,
+) {
+    val metadata =
+        (state as? ToolState.Completed)?.metadata
+            ?: (state as? ToolState.Error)?.metadata
+    val errorText = (state as? ToolState.Error)?.error?.message.orEmpty()
+    val pairs = parseQuestionPairs(input, metadata)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when {
+            errorText.contains("dismissed", ignoreCase = true) -> {
+                Text(
+                    stringResource(R.string.question_dismissed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            pairs != null -> {
+                pairs.forEach { (question, answers) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            question,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            answers.joinToString(", ").ifBlank { stringResource(R.string.question_no_answer) },
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+
+            else -> {
+                Mono(output)
+            }
+        }
+    }
+}
+
+/** Question tool questions paired with their answers from the completed call metadata. */
+internal fun parseQuestionPairs(
+    input: JsonObject,
+    metadata: JsonObject?,
+): List<Pair<String, List<String>>>? {
+    val questions =
+        (input["questions"] as? JsonArray)
+            ?.mapNotNull { element ->
+                val obj = element as? JsonObject ?: return@mapNotNull null
+                (obj["question"] as? JsonPrimitive)?.contentOrNull
+                    ?: (obj["title"] as? JsonPrimitive)?.contentOrNull
+            }.orEmpty()
+    val answers =
+        (metadata?.get("answers") as? JsonArray)
+            ?.map { element ->
+                when (element) {
+                    is JsonArray -> element.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                    is JsonPrimitive -> listOfNotNull(element.contentOrNull)
+                    else -> emptyList()
+                }
+            }.orEmpty()
+    if (questions.isEmpty() || answers.isEmpty()) return null
+    return questions.mapIndexed { index, question -> question to answers.getOrNull(index).orEmpty() }
+}
+
+@Composable
+private fun ToolMediaPreview(media: ToolMedia) {
+    val loader = LocalToolMediaLoader.current
+    val currentLoader by rememberUpdatedState(loader)
+    var bitmap by remember(media.uri) { mutableStateOf<ImageBitmap?>(null) }
+    var loading by remember(media.uri) { mutableStateOf(true) }
+    var failed by remember(media.uri) { mutableStateOf(false) }
+    LaunchedEffect(media.uri) {
+        loading = true
+        failed = false
+        val bytes = runCatching { currentLoader?.invoke(media) }.getOrNull()
+        val decoded = bytes?.let { withContext(Dispatchers.Default) { decodeImage(it) } }
+        bitmap = decoded
+        failed = decoded == null
+        loading = false
+    }
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 320.dp), contentAlignment = Alignment.Center) {
+            when {
+                loading -> {
+                    LoadingIndicator(Modifier.size(28.dp))
+                }
+
+                bitmap != null -> {
+                    Image(
+                        bitmap = bitmap!!,
+                        contentDescription = media.name ?: stringResource(R.string.session_image_preview),
+                        modifier = Modifier.fillMaxWidth().padding(6.dp),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+
+                else -> {
+                    Column(
+                        Modifier.padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OcIcon(OcIcons.Image, null, Modifier.size(28.dp))
+                        Text(
+                            media.name ?: stringResource(R.string.session_image_preview),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (failed) {
+                            Text(
+                                stringResource(R.string.session_image_unavailable),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun decodeImage(bytes: ByteArray): ImageBitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    var sample = 1
+    val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+    while (maxDim / sample > MAX_IMAGE_DIM) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
 }
 
 @Composable
@@ -479,17 +638,19 @@ private fun DiffLines(
     lines: List<String>,
     lang: Lang? = null,
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = isDarkSyntaxTheme()
     val add = if (dark) Color(0xFF1E4D2B) else Color(0xFFC6EBCB)
     val del = MaterialTheme.colorScheme.errorContainer
     val colors = if (dark) DarkSyntax else LightSyntax
     val shownLines =
         remember(lines, lang, dark) {
-            lines.take(MAX_DIFF_LINES).map { line ->
+            val visible = lines.take(MAX_DIFF_LINES)
+            val highlighted = highlightDiff(visible.map { (it.firstOrNull() ?: ' ') to it.drop(1) }, lang, colors)
+            visible.mapIndexed { index, line ->
                 androidx.compose.ui.text.buildAnnotatedString {
                     append(line.take(1))
                     append(" ")
-                    append(highlight(line.drop(1), lang, colors))
+                    append(highlighted[index])
                 }
             }
         }

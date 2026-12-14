@@ -12,6 +12,8 @@ data class JobRow(
     val kind: String,
     val status: String,
     val title: String,
+    /** For subagent jobs, the session that holds the child conversation. */
+    val childSessionId: String? = null,
 ) {
     val running: Boolean get() = status == "running"
 }
@@ -26,7 +28,8 @@ internal fun parseJobs(response: JsonElement): List<JobRow> {
             text("id") ?: return@mapNotNull null,
             text("kind").orEmpty(),
             text("status").orEmpty(),
-            text("title") ?: text("command").orEmpty(),
+            text("title") ?: text("description") ?: text("command").orEmpty(),
+            text("childSessionID"),
         )
     }
 }

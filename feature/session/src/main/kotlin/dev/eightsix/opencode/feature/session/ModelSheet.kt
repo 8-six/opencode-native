@@ -54,7 +54,6 @@ import dev.eightsix.opencode.core.model.ModelRef
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcModalSheet
 import dev.eightsix.opencode.core.ui.ProviderBadge
-import dev.eightsix.opencode.core.ui.StepSlider
 import dev.eightsix.opencode.core.ui.groupedShape
 import dev.eightsix.opencode.core.ui.providerName
 
@@ -69,6 +68,7 @@ data class ModelVisibility(
     val serverId: String,
     val favorites: Set<String>,
     val hidden: Set<String>,
+    val variants: Map<String, String>,
     val onFavorite: (String) -> Unit,
     val onHidden: (String, Boolean) -> Unit,
 ) {
@@ -81,13 +81,13 @@ data class ModelVisibility(
     fun isHidden(m: ModelInfo) = providerHidden(m.providerID) || modelKey(m) in hidden
 }
 
-/** Model chooser built for servers with hundreds of models: an effort slider, then a raised panel with search and models grouped by provider. */
+/** Model chooser grouped by provider, with per-model actions. */
 @Composable
 fun ModelSheet(
     data: ModelSheetData,
     current: ModelRef?,
     onModel: (ModelRef) -> Unit,
-    onEffort: (ModelRef) -> Unit,
+    onEffort: (ModelRef, Boolean) -> Unit,
     onDismiss: () -> Unit,
     visibility: ModelVisibility,
     modifier: Modifier = Modifier,
@@ -119,105 +119,91 @@ fun ModelSheet(
     OcModalSheet(onDismissRequest = onDismiss, modifier = modifier) {
         Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp)) {
             SheetBar(R.string.sheet_model, close = true) { onDismiss() }
-            if (selected != null && selected.variants.isNotEmpty()) {
-                val options = listOf<String?>(null) + selected.variants.map { it.id }
-                Text(
-                    stringResource(R.string.sheet_effort),
-                    Modifier.padding(start = 12.dp, top = 4.dp).semantics { heading() },
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                val labels = options.map { effortLabel(it) }
-                StepSlider(
-                    labels,
-                    options.indexOf(current?.variant).coerceAtLeast(0),
-                    { onEffort(selected.ref.copy(variant = options[it])) },
-                )
-            }
-            Surface(
-                Modifier.weight(1f, fill = false).padding(top = 8.dp, bottom = 12.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                shape = MaterialTheme.shapes.extraLarge,
+            LazyColumn(
+                Modifier.weight(1f, fill = false),
+                contentPadding =
+                    androidx.compose.foundation.layout
+                        .PaddingValues(bottom = 8.dp),
             ) {
-                Column {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
-                        placeholder = { Text(stringResource(R.string.sheet_search)) },
-                        leadingIcon = { OcIcon(OcIcons.Search, null) },
-                        singleLine = true,
-                        shape = CircleShape,
-                    )
-                    LazyColumn(
-                        Modifier.weight(1f, fill = false),
-                        contentPadding =
-                            androidx.compose.foundation.layout
-                                .PaddingValues(bottom = 8.dp),
-                    ) {
-                        if (selected != null && selected in matches) {
-                            item(key = "cur") {
-                                Surface(
-                                    Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = CircleShape,
-                                ) { ChoiceRow(selected, true, onClick = { onModel(selected.ref.copy(variant = current?.variant)) }) }
-                            }
-                        }
-                        if (favorites.isNotEmpty()) {
-                            item(key = "h-fav") { HeaderText(stringResource(R.string.sheet_favorites)) }
-                            items(favorites.size, key = { "f-" + favorites[it].providerID + "/" + favorites[it].id }) { i ->
-                                ModelRow(favorites[i], visibility) { onModel(favorites[i].ref) }
-                            }
-                        }
-                        groups.forEach { (provider, models) ->
-                            item(key = "h-$provider") {
-                                val off = visibility.providerHidden(provider)
-                                Row(Modifier.fillMaxWidth().animateItem(), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.weight(1f)) { HeaderText(providerName(provider)) }
-                                    IconButton(onClick = { visibility.onHidden(visibility.providerKey(provider), !off) }) {
-                                        OcIcon(
-                                            if (off) OcIcons.VisibilityOff else OcIcons.Visibility,
-                                            stringResource(if (off) R.string.sheet_show_provider else R.string.sheet_hide_provider),
-                                        )
-                                    }
-                                }
-                            }
-                            items(models.size, key = { "m-" + models[it].providerID + "/" + models[it].id }) { i ->
-                                ModelRow(models[i], visibility) { onModel(models[i].ref) }
-                            }
-                        }
-                        if (hiddenCount > 0 && q.isEmpty()) {
-                            item(key = "hidden-toggle") {
-                                androidx.compose.material3.TextButton(
-                                    onClick = { showHidden = !showHidden },
-                                    Modifier.padding(horizontal = 8.dp),
-                                ) {
-                                    Text(
-                                        if (showHidden) {
-                                            stringResource(R.string.sheet_hide_hidden)
-                                        } else {
-                                            stringResource(
-                                                R.string.sheet_show_hidden,
-                                                hiddenCount,
-                                            )
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                        if (matches.isEmpty()) {
-                            item(key = "none") {
-                                Text(
-                                    stringResource(R.string.sheet_no_match),
-                                    Modifier.padding(16.dp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                if (selected != null && selected in matches) {
+                    item(key = "cur") {
+                        Surface(
+                            Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            shape = MaterialTheme.shapes.large,
+                        ) {
+                            ModelRow(selected, visibility, true, current?.variant, onEffort) {
+                                onModel(selected.ref.copy(variant = current?.variant))
                             }
                         }
                     }
                 }
+                if (favorites.isNotEmpty()) {
+                    item(key = "h-fav") { HeaderText(stringResource(R.string.sheet_favorites)) }
+                    items(favorites.size, key = { "f-" + favorites[it].providerID + "/" + favorites[it].id }) { i ->
+                        val model = favorites[i]
+                        ModelRow(model, visibility, false, visibility.variants[visibility.modelKey(model)], onEffort) {
+                            onModel(model.ref)
+                        }
+                    }
+                }
+                groups.forEach { (provider, models) ->
+                    item(key = "h-$provider") {
+                        val off = visibility.providerHidden(provider)
+                        Row(Modifier.fillMaxWidth().animateItem(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { HeaderText(providerName(provider)) }
+                            IconButton(onClick = { visibility.onHidden(visibility.providerKey(provider), !off) }) {
+                                OcIcon(
+                                    if (off) OcIcons.VisibilityOff else OcIcons.Visibility,
+                                    stringResource(if (off) R.string.sheet_show_provider else R.string.sheet_hide_provider),
+                                )
+                            }
+                        }
+                    }
+                    items(models.size, key = { "m-" + models[it].providerID + "/" + models[it].id }) { i ->
+                        ModelRow(models[i], visibility, false, visibility.variants[visibility.modelKey(models[i])], onEffort) {
+                            onModel(models[i].ref)
+                        }
+                    }
+                }
+                if (hiddenCount > 0) {
+                    item(key = "hidden-toggle") {
+                        androidx.compose.material3.TextButton(
+                            onClick = { showHidden = !showHidden },
+                            Modifier.padding(horizontal = 8.dp),
+                        ) {
+                            Text(
+                                if (showHidden) {
+                                    stringResource(R.string.sheet_hide_hidden)
+                                } else {
+                                    stringResource(
+                                        R.string.sheet_show_hidden,
+                                        hiddenCount,
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+                if (listed.isEmpty() && (selected == null || selected !in matches)) {
+                    item(key = "none") {
+                        Text(
+                            stringResource(R.string.sheet_no_match),
+                            Modifier.padding(16.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                placeholder = { Text(stringResource(R.string.sheet_search)) },
+                leadingIcon = { OcIcon(OcIcons.Search, null) },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+            )
         }
     }
 }
@@ -227,23 +213,37 @@ fun ModelSheet(
 private fun LazyItemScope.ModelRow(
     model: ModelInfo,
     visibility: ModelVisibility,
+    selected: Boolean,
+    variant: String?,
+    onEffort: (ModelRef, Boolean) -> Unit,
     onClick: () -> Unit,
 ) {
     val key = visibility.modelKey(model)
     val favorite = key in visibility.favorites
     val hidden = visibility.isHidden(model)
     var menu by remember { mutableStateOf(false) }
+    var choosingEffort by remember { mutableStateOf(false) }
     Box(Modifier.animateItem()) {
         ChoiceRow(
             model,
-            false,
+            selected,
             onClick,
-            dim = hidden,
+            dim = hidden && !selected,
             favorite = favorite,
+            variant = variant,
             trailing = {
                 Box {
                     IconButton(onClick = { menu = true }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.sheet_more)) }
                     androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        if (model.variants.isNotEmpty()) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.sheet_effort) + ": " + effortLabel(variant)) },
+                                onClick = {
+                                    menu = false
+                                    choosingEffort = true
+                                },
+                            )
+                        }
                         androidx.compose.material3.DropdownMenuItem(
                             text = { Text(stringResource(if (favorite) R.string.sheet_unfavorite else R.string.sheet_favorite)) },
                             leadingIcon = { OcIcon(if (favorite) OcIcons.StarFilled else OcIcons.Star, null) },
@@ -277,13 +277,25 @@ private fun LazyItemScope.ModelRow(
                             )
                         }
                     }
+                    androidx.compose.material3.DropdownMenu(expanded = choosingEffort, onDismissRequest = { choosingEffort = false }) {
+                        (listOf<String?>(null) + model.variants.map { it.id }).forEach { option ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(effortLabel(option)) },
+                                trailingIcon = { if (option == variant) OcIcon(OcIcons.Check, null) },
+                                onClick = {
+                                    choosingEffort = false
+                                    onEffort(model.ref.copy(variant = option), selected)
+                                },
+                            )
+                        }
+                    }
                 }
             },
         )
     }
 }
 
-/** Agent chooser: its own drawer, same slider style as the effort. */
+/** Choose a primary agent from a list. */
 @Composable
 fun AgentSheet(
     agents: List<AgentInfo>,
@@ -293,18 +305,29 @@ fun AgentSheet(
     modifier: Modifier = Modifier,
 ) {
     val usable = agents.filter { !it.hidden && !it.isSubagent }.ifEmpty { agents }
-    val index = usable.indexOfFirst { it.id == current || it.name == current }.coerceAtLeast(0)
     OcModalSheet(onDismissRequest = onDismiss, modifier = modifier) {
         Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
             SheetBar(R.string.sheet_agent, close = true) { onDismiss() }
-            StepSlider(usable.map { it.name.replaceFirstChar { c -> c.uppercase() } }, index, { onAgent(usable[it].id) })
-            usable.getOrNull(index)?.description?.let {
-                Text(
-                    it,
-                    Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            LazyColumn {
+                items(usable.size, key = { usable[it].id }) { index ->
+                    val agent = usable[index]
+                    val selected = agent.id == current || agent.name == current
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .selectable(selected = selected, role = Role.RadioButton, onClick = { onAgent(agent.id) })
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(agent.name.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyLarge)
+                            agent.description?.takeIf { it.isNotBlank() }?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        if (selected) OcIcon(OcIcons.Check, null, Modifier.size(20.dp))
+                    }
+                }
             }
         }
     }
@@ -352,12 +375,13 @@ private fun ChoiceRow(
     onClick: () -> Unit,
     dim: Boolean = false,
     favorite: Boolean = false,
+    variant: String? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .alpha(if (dim) DIM_ALPHA else 1f)
             .padding(
                 start = 16.dp,
@@ -369,14 +393,30 @@ private fun ChoiceRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         ProviderBadge(model.providerID, size = if (selected) 24.dp else 28.dp)
-        Text(
-            model.name,
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = if (selected) FontWeight.SemiBold else null,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                model.name,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (selected) FontWeight.SemiBold else null,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                providerName(model.providerID),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (model.variants.isNotEmpty()) {
+            Text(
+                effortLabel(variant),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
         if (favorite) {
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.primary,

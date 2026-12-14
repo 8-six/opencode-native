@@ -1,0 +1,143 @@
+package dev.eightsix.opencode.feature.session
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import dev.eightsix.opencode.core.designsystem.theme.OpenCodeTheme
+import dev.eightsix.opencode.core.model.FormField
+import dev.eightsix.opencode.core.model.FormInfo
+import dev.eightsix.opencode.core.model.FormOption
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class QuestionCardTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun `walks one question per step and submits all answers`() {
+        val form =
+            FormInfo(
+                id = "frm_1",
+                title = "Questions",
+                metadata = buildJsonObject { put("kind", "question") },
+                fields =
+                    listOf(
+                        FormField(
+                            key = "single",
+                            type = "string",
+                            title = "Single choice",
+                            description = "Which one?",
+                            required = true,
+                            options =
+                                listOf(
+                                    FormOption("a", "Alpha", "First option"),
+                                    FormOption("b", "Beta", "Second option"),
+                                ),
+                            custom = true,
+                        ),
+                        FormField(
+                            key = "multi",
+                            type = "multiselect",
+                            title = "Multiple choice",
+                            description = "Pick some",
+                            required = true,
+                            options = listOf(FormOption("x", "X"), FormOption("y", "Y"), FormOption("z", "Z")),
+                        ),
+                        FormField(
+                            key = "intent",
+                            type = "string",
+                            title = "Your intent",
+                            description = "Say it in your words",
+                            required = true,
+                        ),
+                    ),
+            )
+        var submitted: JsonObject? = null
+        var dismissed = false
+        compose.setContent {
+            OpenCodeTheme {
+                QuestionCard(
+                    form,
+                    onSubmit = { submitted = it },
+                    onDismiss = { dismissed = true },
+                )
+            }
+        }
+        compose.onNodeWithText("Single choice").assertIsDisplayed()
+        compose.onNodeWithText("1 of 3").assertIsDisplayed()
+        compose.onNodeWithText("Alpha").performClick()
+        compose.onNodeWithContentDescription("Next").performClick()
+
+        compose.onNodeWithText("Multiple choice").assertIsDisplayed()
+        compose.onNodeWithText("2 of 3").assertIsDisplayed()
+        compose.onNodeWithText("X").performClick()
+        compose.onNodeWithText("Z").performClick()
+        compose.onNodeWithContentDescription("Next").performClick()
+
+        compose.onNodeWithText("Your intent").assertIsDisplayed()
+        compose.onNodeWithText("3 of 3").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performTextInput("hello")
+        compose.onNodeWithContentDescription("Submit").performClick()
+
+        assertEquals(
+            buildJsonObject {
+                put("single", "a")
+                put("multi", JsonArray(listOf(JsonPrimitive("x"), JsonPrimitive("z"))))
+                put("intent", "hello")
+            },
+            submitted,
+        )
+        compose.onNodeWithContentDescription("Dismiss").performClick()
+        assertEquals(true, dismissed)
+    }
+
+    @Test
+    fun `parses answered question pairs from metadata`() {
+        val input =
+            buildJsonObject {
+                put(
+                    "questions",
+                    JsonArray(
+                        listOf(
+                            buildJsonObject { put("question", "First?") },
+                            buildJsonObject { put("question", "Second?") },
+                        ),
+                    ),
+                )
+            }
+        val metadata =
+            buildJsonObject {
+                put(
+                    "answers",
+                    JsonArray(
+                        listOf(
+                            JsonArray(listOf(JsonPrimitive("Yes"))),
+                            JsonArray(listOf(JsonPrimitive("A"), JsonPrimitive("B"))),
+                        ),
+                    ),
+                )
+            }
+        assertEquals(
+            listOf("First?" to listOf("Yes"), "Second?" to listOf("A", "B")),
+            parseQuestionPairs(input, metadata),
+        )
+        assertNull(parseQuestionPairs(input, null))
+    }
+}

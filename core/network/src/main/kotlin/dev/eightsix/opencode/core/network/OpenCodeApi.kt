@@ -185,7 +185,8 @@ class OpenCodeApi(
         body: JsonElement? = null,
         experimental: Boolean = false,
     ) {
-        execute(method, url(path, directory, query), bodyOf(body), experimental = experimental).close()
+        val response = execute(method, url(path, directory, query), bodyOf(body), experimental = experimental)
+        withContext(Dispatchers.IO) { response.close() }
     }
 
     private suspend inline fun <reified T> data(

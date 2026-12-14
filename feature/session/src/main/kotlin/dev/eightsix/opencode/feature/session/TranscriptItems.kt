@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
@@ -41,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -71,6 +73,7 @@ import dev.eightsix.opencode.core.ui.OcErrorCard
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcMarkdown
 import dev.eightsix.opencode.core.ui.groupedShape
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
@@ -118,17 +121,22 @@ fun MessageItem(
         }
 
         is IdleMessage -> {
-            when (message.outcome) {
-                "failed" -> {
-                    OcErrorCard(
-                        message.error?.message ?: stringResource(R.string.session_idle_failed),
-                        modifier,
-                        errorTitle(message.error?.type),
-                    )
+            val error = message.error
+            when {
+                message.outcome == "interrupted" -> {
+                    SessionInterruptedDivider(modifier)
                 }
 
-                "interrupted" -> {
-                    Note(stringResource(R.string.session_idle_interrupted), modifier)
+                message.outcome == "failed" && error != null && isInterrupted(error) -> {
+                    SessionInterruptedDivider(modifier)
+                }
+
+                message.outcome == "failed" -> {
+                    OcErrorCard(
+                        error?.message ?: stringResource(R.string.session_idle_failed),
+                        modifier,
+                        errorTitle(error?.type),
+                    )
                 }
 
                 else -> {
@@ -205,6 +213,7 @@ private fun AssistantBlock(
                     else -> false
                 }
             }
+        val interrupted = hasInterruptedAssistant(message)
         var index = 0
         while (index < visible.size) {
             val part = visible[index]
@@ -227,7 +236,28 @@ private fun AssistantBlock(
                 }
             }
         }
-        message.error?.let { OcErrorCard(it.message, title = errorTitle(it.type)) }
+        message.error?.let { error ->
+            if (!isInterrupted(error)) OcErrorCard(error.message, title = errorTitle(error.type))
+        }
+        if (interrupted) SessionInterruptedDivider()
+    }
+}
+
+internal fun hasInterruptedAssistant(message: AssistantMessage): Boolean =
+    message.error?.let(::isInterrupted) == true ||
+        message.content.any { it is ToolPart && isInterrupted(it.state) }
+
+/** Drops the redundant "session interrupted" idle marker when the assistant turn just before it already shows the divider. */
+internal fun withoutDuplicateInterruptedMarkers(messages: List<Message>): List<Message> {
+    var assistantInterrupted = false
+    return messages.mapNotNull { message ->
+        if (message is IdleMessage && message.outcome == "interrupted" && assistantInterrupted) {
+            assistantInterrupted = false
+            null
+        } else {
+            assistantInterrupted = message is AssistantMessage && hasInterruptedAssistant(message)
+            message
+        }
     }
 }
 
@@ -377,20 +407,11 @@ private fun CompactionDivider(
             HorizontalDivider(Modifier.weight(1f))
         }
         if (open) {
-            Text(
-                message.summary.trim(),
-                Modifier.padding(top = 8.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = SUMMARY_LINES,
-                overflow = TextOverflow.Ellipsis,
-            )
+            OcMarkdown(message.summary.trim(), Modifier.fillMaxWidth().padding(top = 8.dp))
         }
         message.error?.let { OcErrorCard(it.message, Modifier.padding(top = 8.dp), errorTitle(it.type)) }
     }
 }
-
-private const val SUMMARY_LINES = 14
 
 private fun compact(n: Double): String = if (n >= 1000) String.format(java.util.Locale.US, "%.1fk", n / 1000) else n.toLong().toString()
 
@@ -454,7 +475,8 @@ private fun ToolRun(
 ) {
     val display = LocalToolDisplay.current
     var open by rememberSaveable(key) { mutableStateOf(false) }
-    val run = remember(rawRun) { rawRun.flatMap { if (it is ToolPart) splitExecute(it) else listOf(it) } }
+    val all = remember(rawRun) { rawRun.flatMap { if (it is ToolPart) splitExecute(it) else listOf(it) } }
+    val run = remember(all) { all.filterNot { it is ToolPart && isInterrupted(it.state) } }
     val folded = display.group && run.size >= 2
     val rows: @Composable () -> Unit = {
         run.forEachIndexed { i, item ->
@@ -473,10 +495,22 @@ private fun ToolRun(
             }
         }
     }
-    val list = LocalTranscriptList.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val headerY = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    Column {
+    val bringIntoView =
+        remember {
+            androidx.compose.foundation.relocation
+                .BringIntoViewRequester()
+        }
+    val list = LocalTranscriptList.current
+    var height by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    Column(
+        Modifier
+            .bringIntoViewRequester(bringIntoView)
+            .onSizeChanged { height = it.height }
+            .animateContentSize(finishedListener = { _, _ ->
+                if (open) scope.launch { revealExpanded(bringIntoView, list, height) }
+            }),
+    ) {
         if (folded) {
             val stateText = stringResource(if (open) R.string.session_tool_expanded else R.string.session_tool_collapsed)
             val actionLabel = stringResource(if (open) R.string.session_collapse else R.string.session_expand)
@@ -485,9 +519,8 @@ private fun ToolRun(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .trackY(headerY)
                     .clickable(role = Role.Button, onClickLabel = actionLabel) {
-                        toggleAnchored(list, scope, headerY) { open = !open }
+                        open = !open
                     }.semantics(mergeDescendants = true) { stateDescription = stateText }
                     .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -501,17 +534,19 @@ private fun ToolRun(
                 )
             }
         }
-        if (!display.slim) {
-            if (!folded || open) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { rows() }
-            }
-        } else if (!folded || open) {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                shape = MaterialTheme.shapes.large,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(vertical = 4.dp)) { rows() }
+        if (run.isNotEmpty()) {
+            if (!display.slim) {
+                if (!folded || open) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { rows() }
+                }
+            } else if (!folded || open) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(vertical = 4.dp)) { rows() }
+                }
             }
         }
     }

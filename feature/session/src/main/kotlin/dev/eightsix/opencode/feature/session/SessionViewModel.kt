@@ -17,6 +17,7 @@ import dev.eightsix.opencode.core.model.AppPrefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,6 +63,18 @@ class SessionViewModel
 
         val prefs: StateFlow<AppPrefs> = prefsStore.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, AppPrefs())
 
+        @OptIn(ExperimentalCoroutinesApi::class)
+        val goal =
+            controller
+                .flatMapLatest { it?.goal ?: flowOf(null) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+        fun goalCommand(action: String) {
+            if (action !in setOf("pause", "resume", "clear")) return
+            val c = controller.value ?: return
+            viewModelScope.launch { report(c.goalCommand(action)) }
+        }
+
         init {
             viewModelScope.launch {
                 val conn = manager.connection(serverId) ?: return@launch
@@ -76,21 +89,34 @@ class SessionViewModel
         }
 
         val context = MutableStateFlow(ContextState())
+        private var contextJob: Job? = null
 
         fun openContext() {
+            contextJob?.cancel()
             context.value = ContextState(open = true)
-            val conn = manager.connections.value[serverId]
-            if (conn == null) {
-                context.value = ContextState(open = true, failed = true)
+            val c = controller.value
+            if (c == null) {
+                context.value = ContextState(open = true, failed = true, mcpFailed = true)
                 return
             }
-            viewModelScope.launch {
-                val usage = runCatching { parseContextUsage(conn.api.experimentalSessionContextUsage(sessionId)) }.getOrNull()
-                context.value = ContextState(open = true, usage = usage, failed = usage == null)
-            }
+            contextJob =
+                viewModelScope.launch {
+                    launch {
+                        val result = c.contextUsage()
+                        val usage = (result as? OcResult.Success)?.value?.let(::parseContextUsage)
+                        context.update { it.copy(usage = usage, failed = usage == null) }
+                    }
+                    launch {
+                        when (val result = c.locationMcpServers()) {
+                            is OcResult.Success -> context.update { it.copy(mcpServers = result.value) }
+                            is OcResult.Failure -> context.update { it.copy(mcpFailed = true) }
+                        }
+                    }
+                }
         }
 
         fun closeContext() {
+            contextJob?.cancel()
             context.value = ContextState()
         }
 
@@ -107,6 +133,18 @@ class SessionViewModel
             controller
                 .flatMapLatest { it?.state ?: flowOf(TranscriptState()) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TranscriptState())
+
+        /** Fetches image bytes for a tool result from the server session's location. */
+        suspend fun readToolMedia(media: ToolMedia): ByteArray {
+            val api = manager.connections.value[serverId]?.api ?: manager.connection(serverId)?.api ?: error("Not connected")
+            return fetchToolMedia(
+                api,
+                state.value.session
+                    ?.location
+                    ?.directory,
+                media,
+            )
+        }
 
         fun send(
             text: String,
@@ -180,13 +218,28 @@ class SessionViewModel
         fun chooseModel(ref: dev.eightsix.opencode.core.model.ModelRef) {
             val c = controller.value ?: return
             sheet.value = null
-            viewModelScope.launch { report(c.switchModel(ref)) }
+            val key = "$serverId/${ref.providerID}/${ref.id}"
+            val chosen = ref.copy(variant = prefs.value.modelVariants[key] ?: ref.variant)
+            viewModelScope.launch { report(c.switchModel(chosen)) }
         }
 
-        /** Changes the effort without closing the sheet, so the slider stays where the user left it. */
-        fun chooseEffort(ref: dev.eightsix.opencode.core.model.ModelRef) {
-            val c = controller.value ?: return
-            viewModelScope.launch { report(c.switchModel(ref)) }
+        fun chooseEffort(
+            ref: dev.eightsix.opencode.core.model.ModelRef,
+            active: Boolean,
+        ) {
+            viewModelScope.launch {
+                if (active) {
+                    val c = controller.value ?: return@launch
+                    val result = c.switchModel(ref)
+                    report(result)
+                    if (result is OcResult.Failure) return@launch
+                }
+                val key = "$serverId/${ref.providerID}/${ref.id}"
+                val variant = ref.variant
+                prefsStore.update {
+                    it.copy(modelVariants = if (variant == null) it.modelVariants - key else it.modelVariants + (key to variant))
+                }
+            }
         }
 
         fun toggleFavoriteModel(key: String) {

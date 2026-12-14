@@ -2,4 +2,11 @@
 <resources>
     <string name="app_name">OpenCode</string>
     <string name="select_session">Select a session</string>
+    <string name="lock_heading">OpenCode is locked</string>
+    <string name="lock_title">Unlock OpenCode</string>
+    <string name="lock_description">Use your device password, PIN, pattern or biometrics to continue.</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_failed">Not recognized. Try again.</string>
+    <string name="lock_cancelled">Authentication cancelled.</string>
+    <string name="lock_no_credential">Set a screen lock on this device to enable the app lock.</string>
 </resources>

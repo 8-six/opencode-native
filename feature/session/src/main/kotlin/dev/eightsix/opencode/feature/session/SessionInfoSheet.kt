@@ -1,9 +1,11 @@
 package dev.eightsix.opencode.feature.session
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,9 +26,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,12 +51,17 @@ fun SessionInfoSheet(
     turns: List<Turn>,
     onRename: (String) -> Unit,
     onPick: (Turn) -> Unit,
+    onNewProject: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var contextOpen by rememberSaveable(session?.id) { mutableStateOf(false) }
+    var toolsOpen by rememberSaveable(session?.id) { mutableStateOf(false) }
+    var mcpOpen by rememberSaveable(session?.id) { mutableStateOf(false) }
+    var timelineOpen by rememberSaveable(session?.id) { mutableStateOf(false) }
     dev.eightsix.opencode.core.ui.OcModalSheet(onDismissRequest = onDismiss, modifier = modifier) {
         LazyColumn(
-            Modifier.navigationBarsPadding().padding(horizontal = 16.dp),
+            Modifier.navigationBarsPadding().padding(horizontal = 16.dp).testTag("session-info-list"),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             item(key = "title") { TitleEditor(session?.title.orEmpty(), onRename) }
@@ -74,23 +84,148 @@ fun SessionInfoSheet(
                     Fact(OcIcons.FolderOpen, session?.location?.directory.orEmpty())
                 }
             }
-            item(key = "ctx-title") { Heading(stringResource(R.string.ctx_title)) }
-            contextItems(context)
-            item(key = "tl-title") { Heading(stringResource(R.string.timeline_title)) }
-            timelineItems(turns, onPick)
+            item(key = "new-project") {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable(role = Role.Button, onClick = onNewProject)
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    OcIcon(OcIcons.Add, null, Modifier.size(20.dp))
+                    Text(
+                        stringResource(R.string.session_new_project),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            item(key = "ctx-title") {
+                SectionHeader(stringResource(R.string.info_context_setup), contextOpen) { contextOpen = !contextOpen }
+            }
+            if (contextOpen) contextItems(context)
+            item(key = "tools-title") {
+                SectionHeader(stringResource(R.string.info_tools), toolsOpen) { toolsOpen = !toolsOpen }
+            }
+            if (toolsOpen) {
+                item(key = "tools") { SessionTools(context) }
+            }
+            item(key = "mcp-title") {
+                SectionHeader(stringResource(R.string.info_mcp), mcpOpen) { mcpOpen = !mcpOpen }
+            }
+            if (mcpOpen) {
+                item(key = "mcp") { LocationMcpServers(context) }
+            }
+            item(key = "tl-title") {
+                SectionHeader(stringResource(R.string.timeline_title), timelineOpen) { timelineOpen = !timelineOpen }
+            }
+            if (timelineOpen) timelineItems(turns, onPick)
             item(key = "end") { Column(Modifier.padding(bottom = 24.dp)) {} }
         }
     }
 }
 
 @Composable
-private fun Heading(text: String) {
-    Text(
-        text,
-        Modifier.padding(top = 20.dp, bottom = 8.dp).semantics { heading() },
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-    )
+private fun SectionHeader(
+    text: String,
+    expanded: Boolean,
+    onClick: () -> Unit,
+) {
+    val state = stringResource(if (expanded) R.string.info_expanded else R.string.info_collapsed)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics {
+                heading()
+                stateDescription = state
+            }.padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        OcIcon(if (expanded) OcIcons.ExpandLess else OcIcons.ExpandMore, null)
+    }
+}
+
+@Composable
+private fun SessionTools(context: ContextState) {
+    val usage = context.usage
+    val tools = usage?.tools
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when {
+            context.failed -> {
+                Text(stringResource(R.string.info_tools_unavailable))
+            }
+
+            usage == null -> {
+                Text(stringResource(R.string.info_loading))
+            }
+
+            tools == null -> {
+                Text(stringResource(R.string.info_tools_unavailable))
+            }
+
+            else -> {
+                val description =
+                    when (usage.toolsSource) {
+                        "live" -> R.string.info_tools_live
+                        "estimated" -> R.string.info_tools_estimated
+                        else -> R.string.info_tools_unknown_source
+                    }
+                Text(
+                    stringResource(description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (tools.isEmpty()) {
+                    Text(stringResource(R.string.info_tools_empty))
+                } else {
+                    tools.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocationMcpServers(context: ContextState) {
+    val servers = context.mcpServers
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(R.string.info_mcp_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        when {
+            context.mcpFailed -> {
+                Text(stringResource(R.string.info_mcp_unavailable))
+            }
+
+            servers == null -> {
+                Text(stringResource(R.string.info_loading))
+            }
+
+            servers.isEmpty() -> {
+                Text(stringResource(R.string.info_mcp_empty))
+            }
+
+            else -> {
+                servers.sortedBy { it.name.lowercase() }.forEach { server ->
+                    Column {
+                        Text(server.title?.takeIf { it.isNotBlank() } ?: server.name, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            server.status.type,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

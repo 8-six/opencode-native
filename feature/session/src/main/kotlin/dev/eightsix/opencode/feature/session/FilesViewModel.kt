@@ -20,6 +20,38 @@ import kotlinx.coroutines.launch
 /** Key of the project root in [FilesState.children]. */
 internal const val ROOT = ""
 
+/** Resolves a tree path relative to its base directory into a normalized absolute directory. */
+internal fun resolveProjectDirectory(
+    base: String,
+    relative: String,
+): String {
+    val raw = if (relative.startsWith("/")) relative else "${base.trimEnd('/')}/$relative"
+    val parts = ArrayDeque<String>()
+    for (part in raw.split('/')) {
+        when (part) {
+            "", "." -> Unit
+            ".." -> if (parts.isNotEmpty()) parts.removeLast()
+            else -> parts.addLast(part)
+        }
+    }
+    return "/" + parts.joinToString("/")
+}
+
+/** A directory inherits a common descendant status; mixed statuses use modified. */
+internal fun directoryStatuses(files: Map<String, String>): Map<String, String> {
+    val result = mutableMapOf<String, String>()
+    for ((path, status) in files) {
+        val parts = path.split('/').dropLast(1)
+        var directory = ""
+        for (part in parts) {
+            directory = if (directory.isEmpty()) part else "$directory/$part"
+            val previous = result[directory]
+            result[directory] = if (previous == null || previous == status) status else "modified"
+        }
+    }
+    return result
+}
+
 /** An open file: its first 64 KiB as text, or a reason there is no text. */
 data class FilePreview(
     val entry: FsEntry,
@@ -47,6 +79,9 @@ data class FilesState(
     val base: String? = null,
     /** Patches of the working tree, for the Changed view. */
     val diffs: List<dev.eightsix.opencode.core.model.FileDiff>? = null,
+    val creating: Boolean = false,
+    val createError: AppError? = null,
+    val createdSessionId: String? = null,
 )
 
 @HiltViewModel(assistedFactory = FilesViewModel.Factory::class)
@@ -150,6 +185,28 @@ class FilesViewModel
         }
 
         fun closePreview() = _state.update { it.copy(preview = null) }
+
+        /** Creates a session in the picked absolute directory and exposes its id once ready. */
+        fun createProject(directory: String) {
+            if (_state.value.creating) return
+            _state.update { it.copy(creating = true, createError = null) }
+            viewModelScope.launch {
+                runCatching { api().sessionCreate(directory) }.fold(
+                    onSuccess = { created ->
+                        val conn = manager.connections.value[serverId] ?: manager.connection(serverId)
+                        conn?.live?.putSession(created)
+                        dev.eightsix.opencode.core.data.session.FreshSessions
+                            .add(created.id)
+                        _state.update { it.copy(creating = false, createdSessionId = created.id) }
+                    },
+                    onFailure = { e ->
+                        _state.update { it.copy(creating = false, createError = e.asAppError()) }
+                    },
+                )
+            }
+        }
+
+        fun consumeCreatedSession() = _state.update { it.copy(createdSessionId = null) }
 
         fun search(query: String) {
             _state.update { it.copy(query = query, results = if (query.isBlank()) null else it.results) }

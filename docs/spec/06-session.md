@@ -44,6 +44,10 @@ breadcrumb chip "↑ parent title" under the bar that navigates to the parent.
   5. Panels: Review, Files, Context, Terminal, Shells, /btw, Goal, Details
 
 ### 2.3 Session info sheet (`OcSheet`)
+Show collapsed sections for context, setup and rules together; tools in the last captured
+or estimated session prompt; MCP servers configured for the session location; and timeline.
+Distinguish the source of tool information and do not imply MCP availability bypasses session
+permissions. Show loading, empty and unavailable states independently.
 Key/value rows (`OcKeyValueRow`): Created, Last activity, Agent (tap → agent picker), Model (tap
 → model picker), Location (directory, copy), Project, Parent/fork origin (link), Cost, Tokens
 (in/out/reasoning/cache r/w), Outcome. Editable: Title (inline `OutlinedTextField`, Save → `PATCH`),
@@ -69,8 +73,14 @@ bottom, Panels, Stop (if busy), Compose (expands composer & focuses). Expand/col
   keys items by message id (+ content index for assistant parts).
 - Initial scroll: to `messageId` if given (highlight row with `primaryContainer` 24% fading out
   over 1.2 s `slowEffects`), else to bottom.
-- Follow mode: while the user is within 48dp of the bottom, new content keeps the list pinned;
-  scrolling up exits follow mode and shows M8 pill ("N new" or "Jump to latest").
+- Follow mode: while the user is within 48dp of the bottom (reverse-layout index 0), new content
+  keeps the list pinned and a new inline question form scrolls into view. Scrolling up beyond 48dp
+  exits follow mode: the transcript stays put when new messages arrive and a floating jump-to-latest
+  button (rounded square, down arrow, trailing edge above the composer) appears. While follow is
+  off, the button counts new messages since leaving followed content ("N new", exposed as the
+  accessibility state description). Tapping the button scrolls to the latest item, re-enables
+  follow and clears the count; with reduced motion it scrolls without animation and the button's
+  enter/exit uses a fade only.
 
 ### 3.2 Message → row mapping (`TranscriptItem` sealed in `:feature:session/model`)
 | Message type | Row composable | Notes |
@@ -82,7 +92,7 @@ bottom, Panels, Stop (if busy), Compose (expands composer & focuses). Expand/col
 | `skill` | `SkillRow`: `auto_awesome` icon + "Skill · *name*" + expandable text (markdown) |
 | `shell` | `ShellRow`: terminal glyph `$ command`, status chip (running spinner / exit code success|error / timeout / killed), output in `OcCodeBlock` (mono, max 12 lines collapsed, "Show all"), truncated notice "Output truncated — open in Shells" |
 | `compaction` (running/completed/failed) | `CompactionRow`: divider-like row with `compress` icon "Compacting history…" (LoadingIndicator) / "History compacted" (expand shows summary markdown) / failed (error) |
-| `idle` | `TurnEndRow`: only when outcome ≠ succeeded: "Stopped" (interrupted) or error card; succeeded idle renders nothing (but drives unread & notifications) |
+| `idle` | `TurnEndRow`: only when outcome ≠ succeeded: compact "Session interrupted" divider when interrupted (deduplicated with the preceding assistant interruption) or error card; succeeded idle renders nothing (but drives unread & notifications). An assistant turn with an aborted/interrupted error or interrupted tool shows one compact "Session interrupted" divider in the compacted-context style instead of red error cards; "Continuing after restart" messages remain quiet notes. |
 | `agent-switched` | `MarkerRow` "Switched to *agent*" with agent avatar |
 | `model-switched` | `MarkerRow` "Model: *name* (*variant*)" |
 | `location-switched` | `MarkerRow` "Moved to *dir*" |
@@ -184,15 +194,18 @@ Selected item becomes an atomic chip span in the text (`InputChip`-styled inline
 
 ### 4.4 Agent / model / variant pickers
 - `OcAgentChip`: tonal small button with agent color dot + name. Tap → `AgentPickerSheet`
-  (primary/all agents; description; current checked). Change → `POST …/agent` {agent} (session.switchAgent),
+  (a list of primary agents, with descriptions and the current agent checked; fall back to all agents if no primary agents are available). Change → `POST …/agent` {agent} (session.switchAgent),
   applies from next model call; show marker row on event.
 - `OcModelChip`: provider icon + model short name + variant badge. Tap → `ModelPickerSheet`
+  with a scrollable provider-grouped list and a search field fixed below it. Each row shows the
+  model, provider and chosen variant; the current model remains visible even when hidden.
   (`OcSheet`, full height): search field; sections "Recent", "Favorites", then providers
   (sticky headers) listing `model.list?types=chat` enabled models; row: name, context window
   ("200K"), cost per 1M in/out, capability icons (image input, reasoning, tools), status badge
-  (beta/alpha/deprecated). Variant: if `variants` non-empty, a `ButtonGroup` row at sheet
-  bottom ("Default", variant ids e.g. "low"/"medium"/"high"). Selection → `POST …/model`
-  {model: {id, providerID, variant}}. Long-press row → favorite toggle. "Manage models" → 08 §5.
+  (beta/alpha/deprecated). Each model's overflow menu offers its available variants and Default.
+  Variant preferences are local to the device and scoped to server and model. Changing the active
+  model's variant sends `POST …/model`; changing another model's variant applies when it is selected.
+  The overflow menu also provides favorite and hide actions. "Manage models" → 08 §5.
 
 ### 4.5 Slash commands
 Typing `/` at position 0 opens autocomplete with **Commands** (`GET /api/command`: name +

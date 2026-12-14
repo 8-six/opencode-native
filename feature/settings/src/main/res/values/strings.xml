@@ -75,4 +75,7 @@
     <string name="settings_text_size">Chat text size</string>
     <string name="settings_hide_recents">Hide from recent apps</string>
     <string name="settings_hide_recents_desc">The app does not appear in the app switcher.</string>
+    <string name="settings_security_section">Privacy and security</string>
+    <string name="settings_app_lock">Require authentication</string>
+    <string name="settings_app_lock_desc">Ask for the device password, PIN, pattern or biometrics when opening or resuming OpenCode</string>
 </resources>

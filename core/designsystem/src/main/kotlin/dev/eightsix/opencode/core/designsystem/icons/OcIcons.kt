@@ -145,4 +145,19 @@ object OcIcons {
     val CloudDownload = R.drawable.ic_cloud_download_24
     val Checklist = R.drawable.ic_checklist_24
     val DataObject = R.drawable.ic_data_object_24
+    val Markdown = R.drawable.ic_markdown_24
+    val Html = R.drawable.ic_html_24
+    val Css = R.drawable.ic_css_24
+    val Javascript = R.drawable.ic_javascript_24
+    val Php = R.drawable.ic_php_24
+    val CodeBlocks = R.drawable.ic_code_blocks_24
+    val TableChart = R.drawable.ic_table_chart_24
+    val Database = R.drawable.ic_database_24
+    val PictureAsPdf = R.drawable.ic_picture_as_pdf_24
+    val AudioFile = R.drawable.ic_audio_file_24
+    val VideoFile = R.drawable.ic_video_file_24
+    val Movie = R.drawable.ic_movie_24
+    val FolderZip = R.drawable.ic_folder_zip_24
+    val Docs = R.drawable.ic_docs_24
+    val TextSnippet = R.drawable.ic_text_snippet_24
 }

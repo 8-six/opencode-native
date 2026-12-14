@@ -2,6 +2,13 @@
 
 package dev.eightsix.opencode.feature.session
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -68,6 +75,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -79,26 +87,41 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.data.session.Mentions
 import dev.eightsix.opencode.core.data.session.SlashCommands
 import dev.eightsix.opencode.core.data.session.TranscriptState
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.model.FormInfo
+import dev.eightsix.opencode.core.model.MotionPreference
 import dev.eightsix.opencode.core.model.PermissionRequest
 import dev.eightsix.opencode.core.model.ToolRowMode
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.userMessage
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -111,6 +134,7 @@ fun SessionScreen(
     onOpenTerminal: () -> Unit,
     onOpenFiles: (String) -> Unit,
     onOpenFile: (directory: String, path: String) -> Unit,
+    onNewProject: () -> Unit,
     modifier: Modifier = Modifier,
     key: String? = null,
     viewModel: SessionViewModel =
@@ -124,6 +148,7 @@ fun SessionScreen(
     val sheet by viewModel.sheet.collectAsState()
     val appPrefs by viewModel.prefs.collectAsState()
     val jobs by viewModel.jobs.collectAsState()
+    val goal by viewModel.goal.collectAsState()
     val contextState by viewModel.context.collectAsState()
     val listState = rememberLazyListState()
     val view = androidx.compose.ui.platform.LocalView.current
@@ -144,6 +169,8 @@ fun SessionScreen(
     LaunchedEffect(state.session?.id) { viewModel.loadLabels() }
     val commands by viewModel.commands.collectAsState()
     val files by viewModel.files.collectAsState()
+    val questionForm = state.forms.firstOrNull { isQuestionForm(it) }
+    val dockForm = state.forms.firstOrNull { !isQuestionForm(it) }
     val effectiveModel =
         state.session?.model
             ?: state.messages
@@ -172,11 +199,11 @@ fun SessionScreen(
                 )
             }
             state.permissions.firstOrNull()?.let { PermissionDock(it, viewModel::reply) }
-            state.forms.firstOrNull()?.let { form ->
+            dockForm?.let { form ->
                 FormDock(form, onSubmit = { viewModel.replyForm(form.id, it) }, onDismiss = { viewModel.dismissForm(form.id) })
             }
             state.session?.revert?.let { RevertBar(viewModel::revertClear, viewModel::revertCommit) }
-            WorkChips(jobs, todos, onOpen = { work = it })
+            WorkChips(jobs, todos, goal, onOpen = { work = it })
             Composer(
                 state,
                 modelLabel = modelName,
@@ -240,18 +267,21 @@ fun SessionScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = {
-                        state.session
-                            ?.location
-                            ?.directory
-                            ?.let(onOpenFiles)
-                    }) {
-                        OcIcon(OcIcons.FolderOpen, stringResource(R.string.session_files))
-                    }
-                    IconButton(onClick = onOpenTerminal) { OcIcon(OcIcons.Terminal, stringResource(R.string.session_terminal)) }
                     var menu by remember { mutableStateOf(false) }
                     IconButton(onClick = { menu = true }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.session_menu)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        MenuRow(OcIcons.FolderOpen, R.string.session_files) {
+                            menu = false
+                            state.session
+                                ?.location
+                                ?.directory
+                                ?.let(onOpenFiles)
+                        }
+                        MenuRow(OcIcons.Terminal, R.string.session_terminal) {
+                            menu = false
+                            onOpenTerminal()
+                        }
+                        HorizontalDivider()
                         MenuRow(OcIcons.Archive, R.string.session_archive) {
                             menu = false
                             viewModel.archive(onBack)
@@ -287,6 +317,11 @@ fun SessionScreen(
                     info = false
                     scope.launch { listState.animateScrollToItem((state.messages.size - 1 - turn.messageIndex).coerceAtLeast(0)) }
                 },
+                onNewProject = {
+                    info = false
+                    viewModel.closeContext()
+                    onNewProject()
+                },
                 onDismiss = {
                     info = false
                     viewModel.closeContext()
@@ -295,15 +330,26 @@ fun SessionScreen(
         }
         work?.let { kind ->
             val empty =
-                if (kind ==
-                    WorkKind.Todos
-                ) {
-                    todos.none { it.open }
-                } else {
-                    jobs.none { (it.kind == "subagent") == (kind == WorkKind.Agents) }
+                when (kind) {
+                    WorkKind.Todos -> todos.none { it.open }
+                    WorkKind.Goal -> goal == null
+                    WorkKind.Agents -> jobs.none { it.kind == "subagent" }
+                    WorkKind.Commands -> jobs.none { it.kind != "subagent" }
                 }
             LaunchedEffect(empty) { if (empty) work = null }
-            WorkSheet(kind, jobs, todos, viewModel::cancelJob, onDismiss = { work = null })
+            WorkSheet(
+                kind,
+                jobs,
+                todos,
+                goal,
+                viewModel::cancelJob,
+                viewModel::goalCommand,
+                onOpenSession = { childId ->
+                    work = null
+                    onOpenSession(childId)
+                },
+                onDismiss = { work = null },
+            )
         }
         sheet?.let {
             if (agentSheet) {
@@ -331,6 +377,7 @@ fun SessionScreen(
                             serverId,
                             appPrefs.favoriteModels,
                             appPrefs.hiddenModels,
+                            appPrefs.modelVariants,
                             viewModel::toggleFavoriteModel,
                             viewModel::setModelHidden,
                         ),
@@ -371,7 +418,7 @@ fun SessionScreen(
                         }
                     }
 
-                    state.messages.isEmpty() -> {
+                    state.messages.isEmpty() && questionForm == null -> {
                         OcEmptyState(
                             OcIcons.Chat,
                             stringResource(R.string.session_empty),
@@ -389,6 +436,9 @@ fun SessionScreen(
                             LocalToolDisplay provides
                                 ToolDisplay(appPrefs.toolRows == ToolRowMode.Compact, appPrefs.groupTools, appPrefs.thinking),
                             LocalTranscriptList provides listState,
+                            LocalToolMediaLoader provides { media ->
+                                runCatching { viewModel.readToolMedia(media) }.getOrNull()
+                            },
                             androidx.compose.ui.platform.LocalDensity provides
                                 androidx.compose.ui.unit.Density(
                                     androidx.compose.ui.platform.LocalDensity.current.density,
@@ -411,13 +461,15 @@ fun SessionScreen(
                                 0.dp,
                                 viewModel::loadOlder,
                                 viewModel::revertTo,
+                                questionForm = questionForm,
+                                onReplyForm = viewModel::replyForm,
+                                onDismissForm = viewModel::dismissForm,
+                                reduceMotion = appPrefs.motion == MotionPreference.Reduced,
                             )
                         }
                     }
                 }
-                if (popup) {
-                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = SCRIM_ALPHA)))
-                }
+                PopupScrim(popup)
             }
             bottomContent()
         }
@@ -425,14 +477,18 @@ fun SessionScreen(
 }
 
 @Composable
-private fun Transcript(
+internal fun Transcript(
     state: TranscriptState,
     list: androidx.compose.foundation.lazy.LazyListState,
     bottomInset: androidx.compose.ui.unit.Dp,
     onLoadOlder: () -> Unit,
     onRevert: (String) -> Unit,
+    questionForm: FormInfo?,
+    onReplyForm: (String, kotlinx.serialization.json.JsonObject) -> Unit,
+    onDismissForm: (String) -> Unit,
+    reduceMotion: Boolean = false,
 ) {
-    val items = remember(state.messages) { state.messages.asReversed() }
+    val items = remember(state.messages) { withoutDuplicateInterruptedMarkers(state.messages).asReversed() }
     val currentLoadOlder by rememberUpdatedState(onLoadOlder)
     val hasOlder = state.olderCursor != null
     LaunchedEffect(list, hasOlder) {
@@ -444,17 +500,180 @@ private fun Transcript(
         }
     }
     val newestId = items.firstOrNull()?.id
-    LaunchedEffect(newestId) { if (newestId != null) list.animateScrollToItem(0) }
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        state = list,
-        reverseLayout = true,
-        contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = bottomInset + 10.dp),
-    ) {
-        // Spacing sits on each message, not between items, so a message that draws nothing adds no gap.
-        items(items, key = { it.id }) { MessageItem(it, onRevert, Modifier.animateItem().padding(vertical = 6.dp)) }
-        if (state.loadingOlder) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+    val questionId = questionForm?.id
+
+    val thresholdPx = with(LocalDensity.current) { FOLLOW_THRESHOLD.roundToPx() }
+    val atEnd by remember(list, thresholdPx) {
+        derivedStateOf {
+            list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset <= thresholdPx
+        }
     }
+    val scope = rememberCoroutineScope()
+    val newestState = rememberUpdatedState(newestId)
+    val questionState = rememberUpdatedState(questionId)
+    val reduceMotionState = rememberUpdatedState(reduceMotion)
+    var following by remember { mutableStateOf(true) }
+    var pendingNew by remember { mutableIntStateOf(0) }
+    var autoScrolling by remember { mutableStateOf(false) }
+    val tracking = remember { FollowTracking() }
+    val latestScroll = remember { LatestScroll() }
+
+    fun scrollToLatest() {
+        val generation = ++latestScroll.generation
+        autoScrolling = true
+        latestScroll.job?.cancel()
+        latestScroll.job =
+            scope.launch {
+                try {
+                    if (reduceMotionState.value) list.scrollToItem(0) else list.animateScrollToItem(0)
+                } finally {
+                    if (latestScroll.generation == generation) autoScrolling = false
+                }
+            }
+    }
+
+    LaunchedEffect(list, thresholdPx) {
+        snapshotFlow {
+            FollowSnapshot(
+                newestId = newestState.value,
+                questionId = questionState.value,
+                atEnd = atEnd,
+                autoScrolling = autoScrolling,
+            )
+        }.collect { snapshot ->
+            val newestChanged = snapshot.newestId != null && snapshot.newestId != tracking.newestId
+            val questionChanged = snapshot.questionId != null && snapshot.questionId != tracking.questionId
+            tracking.newestId = snapshot.newestId
+            tracking.questionId = snapshot.questionId
+            if (following && (newestChanged || questionChanged)) {
+                pendingNew = 0
+                scrollToLatest()
+            } else if (!following && newestChanged) {
+                pendingNew += 1
+            }
+            if (snapshot.atEnd) {
+                following = true
+                pendingNew = 0
+            } else if (!autoScrolling && !snapshot.autoScrolling) {
+                following = false
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            state = list,
+            reverseLayout = true,
+            contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = bottomInset + 10.dp),
+        ) {
+            questionForm?.let { form ->
+                item(key = "question-" + form.id) {
+                    QuestionCard(
+                        form,
+                        onSubmit = { onReplyForm(form.id, it) },
+                        onDismiss = { onDismissForm(form.id) },
+                        modifier = Modifier.padding(vertical = 6.dp),
+                    )
+                }
+            }
+            // Spacing sits on each message, not between items, so a message that draws nothing adds no gap.
+            items(items, key = { it.id }) { MessageItem(it, onRevert, Modifier.padding(vertical = 6.dp)) }
+            if (state.loadingOlder) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        }
+        AnimatedVisibility(
+            visible = !atEnd && !autoScrolling,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp),
+            enter =
+                if (reduceMotion) {
+                    fadeIn(tween(120))
+                } else {
+                    fadeIn(tween(160)) + slideInVertically(tween(200)) { height -> height / 2 }
+                },
+            exit =
+                if (reduceMotion) {
+                    fadeOut(tween(100))
+                } else {
+                    fadeOut(tween(120)) + slideOutVertically(tween(160)) { height -> height / 2 }
+                },
+        ) {
+            JumpToLatestButton(
+                newCount = pendingNew,
+                onClick = {
+                    following = true
+                    pendingNew = 0
+                    scrollToLatest()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun JumpToLatestButton(
+    newCount: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val label = stringResource(R.string.session_jump_to_latest)
+    val newLabel = if (newCount > 0) pluralStringResource(R.plurals.session_new_messages, newCount, newCount) else null
+    Surface(
+        onClick = onClick,
+        modifier =
+            modifier
+                .semantics(mergeDescendants = true) {
+                    contentDescription = label
+                    role = Role.Button
+                    if (newLabel != null) stateDescription = newLabel
+                },
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        tonalElevation = 0.dp,
+        shadowElevation = 6.dp,
+    ) {
+        Row(
+            Modifier
+                .heightIn(min = 48.dp)
+                .widthIn(min = 48.dp)
+                .padding(horizontal = if (newLabel != null) 16.dp else 0.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            OcIcon(
+                OcIcons.ArrowUpward,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp).rotate(180f),
+            )
+            if (newLabel != null) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    newLabel,
+                    Modifier.clearAndSetSemantics {},
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+    }
+}
+
+private data class FollowSnapshot(
+    val newestId: String?,
+    val questionId: String?,
+    val atEnd: Boolean,
+    val autoScrolling: Boolean,
+)
+
+private class FollowTracking {
+    var newestId: String? = null
+    var questionId: String? = null
+}
+
+private class LatestScroll {
+    var generation: Int = 0
+    var job: Job? = null
 }
 
 @Composable
@@ -530,44 +749,18 @@ private fun Composer(
         } else {
             commands.filter { it.name.startsWith(query, ignoreCase = true) }.take(MAX_SUGGESTIONS)
         }
-    val popupOpen = (mention != null && files.isNotEmpty()) || slashMatches.isNotEmpty()
+    val mentionFiles =
+        if (mention == null) {
+            emptyList()
+        } else {
+            files.filter { it.path.contains(mention.substringAfterLast('/'), ignoreCase = true) }
+        }
+    val showMention = mention != null && mentionFiles.isNotEmpty()
+    val showSlash = !showMention && query != null && slashMatches.isNotEmpty()
+    val popupOpen = showMention || showSlash
     val currentOnPopup by rememberUpdatedState(onPopupChange)
     LaunchedEffect(popupOpen) { currentOnPopup(popupOpen) }
     Column {
-        if (mention != null && files.isNotEmpty()) {
-            SuggestionList(mention) {
-                files.filter { it.path.contains(mention.orEmpty().substringAfterLast('/'), ignoreCase = true) }.forEach { f ->
-                    ListItem(
-                        headlineContent = { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        supportingContent =
-                            f.path.takeIf { it != f.name }?.let { p ->
-                                { Text(p, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) }
-                            },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier =
-                            Modifier.clickable {
-                                val inserted = Mentions.insert(head, f.path)
-                                value = TextFieldValue(inserted + text.drop(head.length), TextRange(inserted.length))
-                            },
-                    )
-                }
-            }
-        }
-        if (query != null) {
-            val matches = slashMatches
-            if (matches.isNotEmpty()) {
-                SuggestionList(query) {
-                    matches.forEach { cmd ->
-                        ListItem(
-                            headlineContent = { Text("/" + cmd.name) },
-                            supportingContent = cmd.description?.let { d -> { Text(d, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            modifier = Modifier.clickable { setText("/" + cmd.name + " ") },
-                        )
-                    }
-                }
-            }
-        }
         state.inbox.forEach { item ->
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -582,7 +775,6 @@ private fun Composer(
                 }
             }
         }
-        AttachmentStrip(attachments, onRemove = { onAttachmentsChange(attachments - it) })
         val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val field: @Composable (Modifier) -> Unit = { m ->
             TextField(
@@ -628,6 +820,44 @@ private fun Composer(
                 .background(MaterialTheme.colorScheme.background)
                 .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         ) {
+            if (popupOpen) {
+                Box(Modifier.fillMaxWidth().height(0.dp)) {
+                    SuggestionPopup {
+                        val resetKey: Any? = if (showMention) mention else query
+                        SuggestionList(resetKey) {
+                            if (showMention) {
+                                mentionFiles.forEach { f ->
+                                    ListItem(
+                                        headlineContent = { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        supportingContent =
+                                            f.path.takeIf { it != f.name }?.let { p ->
+                                                { Text(p, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) }
+                                            },
+                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                        modifier =
+                                            Modifier.clickable {
+                                                val inserted = Mentions.insert(head, f.path)
+                                                value = TextFieldValue(inserted + text.drop(head.length), TextRange(inserted.length))
+                                            },
+                                    )
+                                }
+                            } else {
+                                slashMatches.forEach { cmd ->
+                                    ListItem(
+                                        headlineContent = { Text("/" + cmd.name) },
+                                        supportingContent =
+                                            cmd.description?.let { d ->
+                                                { Text(d, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                            },
+                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                        modifier = Modifier.clickable { setText("/" + cmd.name + " ") },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             Surface(
                 Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.extraLarge,
@@ -635,21 +865,25 @@ private fun Composer(
                 tonalElevation = 2.dp,
                 shadowElevation = 4.dp,
             ) {
-                if (landscape) {
-                    // One row: the keyboard leaves little height in landscape, and the text must stay visible.
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        attach()
-                        field(Modifier.weight(1f))
-                        AgentChip(agentLabel, onAgents)
-                        ModelChip(modelLabel, variantLabel, providerId, onModels, Modifier.widthIn(max = 200.dp))
-                        send()
-                    }
-                } else {
-                    Column(Modifier.padding(bottom = 4.dp)) {
+                Column(Modifier.padding(bottom = 4.dp)) {
+                    AttachmentStrip(
+                        attachments,
+                        onRemove = { index -> onAttachmentsChange(attachments.filterIndexed { i, _ -> i != index }) },
+                    )
+                    if (landscape) {
+                        // One row: the keyboard leaves little height in landscape, and the text must stay visible.
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            attach()
+                            field(Modifier.weight(1f))
+                            AgentChip(agentLabel, onAgents)
+                            ModelChip(modelLabel, variantLabel, providerId, onModels, Modifier.widthIn(max = 200.dp))
+                            send()
+                        }
+                    } else {
                         field(Modifier.fillMaxWidth())
                         Row(
                             Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
@@ -675,18 +909,52 @@ private fun Composer(
 }
 
 @Composable
+private fun PopupScrim(visible: Boolean) {
+    AnimatedVisibility(visible = visible, enter = fadeIn(tween(120)), exit = fadeOut(tween(100))) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = SCRIM_ALPHA)))
+    }
+}
+
+@Composable
+private fun SuggestionPopup(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    val gap = with(density) { 8.dp.roundToPx() }
+    val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
+    Popup(
+        alignment = Alignment.BottomCenter,
+        offset = IntOffset(0, -gap),
+        properties = PopupProperties(focusable = false),
+    ) {
+        AnimatedVisibility(
+            visibleState = visibleState,
+            enter =
+                fadeIn(tween(120)) +
+                    slideInVertically(tween(180)) { it / 4 },
+            exit = fadeOut(tween(100)),
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
 private fun SuggestionList(
     resetKey: Any?,
     content: @Composable () -> Unit,
 ) {
-    val maxHeight = (LocalConfiguration.current.screenHeightDp * SUGGESTION_MAX_SCREEN_FRACTION).dp
+    val config = LocalConfiguration.current
+    val width = minOf(config.screenWidthDp.dp - 32.dp, 560.dp)
+    val maxHeight = minOf(280.dp, config.screenHeightDp.dp * SUGGESTION_MAX_SCREEN_FRACTION)
     Surface(
-        Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().heightIn(max = maxHeight),
+        Modifier.widthIn(min = width, max = width).heightIn(max = maxHeight),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 3.dp,
+        shadowElevation = 6.dp,
     ) { androidx.compose.runtime.key(resetKey) { Column(Modifier.verticalScroll(rememberScrollState())) { content() } } }
 }
 
+private val FOLLOW_THRESHOLD = 48.dp
 private const val SCRIM_ALPHA = 0.32f
 private const val PERCENT = 100f
 private const val MAX_RESOURCES = 3

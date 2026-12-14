@@ -41,6 +41,7 @@ import dev.eightsix.opencode.core.ui.FilesRoute
 import dev.eightsix.opencode.core.ui.HomeRoute
 import dev.eightsix.opencode.core.ui.IntegrationsRoute
 import dev.eightsix.opencode.core.ui.McpRoute
+import dev.eightsix.opencode.core.ui.MemoryRoute
 import dev.eightsix.opencode.core.ui.OnboardingRoute
 import dev.eightsix.opencode.core.ui.ServerListRoute
 import dev.eightsix.opencode.core.ui.ServerSettingsRoute
@@ -54,6 +55,7 @@ import dev.eightsix.opencode.feature.connect.ServerListScreen
 import dev.eightsix.opencode.feature.home.HomeScreen
 import dev.eightsix.opencode.feature.home.IntegrationsScreen
 import dev.eightsix.opencode.feature.home.McpScreen
+import dev.eightsix.opencode.feature.home.MemoryScreen
 import dev.eightsix.opencode.feature.home.ServerSettingsScreen
 import dev.eightsix.opencode.feature.session.FilesScreen
 import dev.eightsix.opencode.feature.session.SessionScreen
@@ -142,6 +144,7 @@ fun OpenCodeApp(
                         onOpenServerSettings = { backStack.add(ServerSettingsRoute(key.serverId)) },
                         onOpenTerminal = { backStack.add(TerminalRoute(key.serverId, it)) },
                         onOpenFiles = { backStack.add(FilesRoute(key.serverId, it)) },
+                        onNewProject = { backStack.add(FilesRoute(key.serverId, directory = "/", picker = true)) },
                     )
                 }
                 entry<ServerSettingsRoute> { key ->
@@ -150,7 +153,11 @@ fun OpenCodeApp(
                         onBack = { backStack.removeLastOrNull() },
                         onOpenMcp = { backStack.add(McpRoute(key.serverId)) },
                         onOpenIntegrations = { backStack.add(IntegrationsRoute(key.serverId)) },
+                        onOpenMemory = { backStack.add(MemoryRoute(key.serverId)) },
                     )
+                }
+                entry<MemoryRoute> { key ->
+                    MemoryScreen(key.serverId, onBack = { backStack.removeLastOrNull() })
                 }
                 entry<IntegrationsRoute> { key ->
                     IntegrationsScreen(key.serverId, onBack = { backStack.removeLastOrNull() })
@@ -170,10 +177,21 @@ fun OpenCodeApp(
                         onOpenTerminal = { backStack.add(TerminalRoute(key.serverId, key.sessionId)) },
                         onOpenFiles = { backStack.add(FilesRoute(key.serverId, it)) },
                         onOpenFile = { dir, path -> backStack.add(FilesRoute(key.serverId, dir, path)) },
+                        onNewProject = { backStack.add(FilesRoute(key.serverId, directory = "/", picker = true)) },
                     )
                 }
                 entry<FilesRoute> { key ->
-                    FilesScreen(key.serverId, key.directory, onBack = { backStack.removeLastOrNull() }, initialFile = key.file)
+                    FilesScreen(
+                        key.serverId,
+                        key.directory,
+                        onBack = { backStack.removeLastOrNull() },
+                        initialFile = key.file,
+                        picker = key.picker,
+                        onOpenSession = { id ->
+                            backStack.removeLastOrNull()
+                            backStack.add(SessionRoute(key.serverId, id))
+                        },
+                    )
                 }
                 entry<TerminalRoute> { key ->
                     TerminalScreen(key.serverId, key.sessionId, onBack = { backStack.removeLastOrNull() })
@@ -226,6 +244,7 @@ private fun HomeEntry(
     onOpenServerSettings: () -> Unit,
     onOpenTerminal: (String) -> Unit,
     onOpenFiles: (String) -> Unit,
+    onNewProject: () -> Unit,
 ) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -249,6 +268,7 @@ private fun HomeEntry(
                         onOpenTerminal = { onOpenTerminal(open) },
                         onOpenFiles = onOpenFiles,
                         onOpenFile = { dir, _ -> onOpenFiles(dir) },
+                        onNewProject = onNewProject,
                         modifier = Modifier.weight(DETAIL_WEIGHT),
                         key = open,
                     )

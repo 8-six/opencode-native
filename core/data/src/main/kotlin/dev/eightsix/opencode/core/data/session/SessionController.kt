@@ -15,9 +15,13 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Owns the transcript of one open session (06): initial load, live SSE reduction, resync after
@@ -31,6 +35,9 @@ class SessionController(
 ) {
     private val _state = MutableStateFlow(TranscriptState())
     val state: StateFlow<TranscriptState> = _state.asStateFlow()
+    private val _goal = MutableStateFlow<SessionGoal?>(null)
+    val goal: StateFlow<SessionGoal?> = _goal.asStateFlow()
+    private val goalRevision = AtomicLong()
 
     private var jobs = emptyList<Job>()
 
@@ -42,6 +49,19 @@ class SessionController(
         jobs =
             listOf(
                 scope.launch { connection.resyncs.collect { load() } },
+                scope.launch { connection.resyncs.collect { refreshGoal() } },
+                scope.launch {
+                    state.mapNotNull { it.session?.location?.directory }.distinctUntilChanged().collect { refreshGoal() }
+                },
+                scope.launch {
+                    connection.events.collect { event ->
+                        val (matches, goal) = goalEvent(event, sessionId)
+                        if (matches) {
+                            goalRevision.incrementAndGet()
+                            _goal.value = goal
+                        }
+                    }
+                },
                 scope.launch {
                     connection.events.filter { it.sessionId == sessionId }.collect { event ->
                         val reduced = TranscriptReducer.reduce(_state.value, event)
@@ -84,6 +104,28 @@ class SessionController(
         jobs.forEach(Job::cancel)
         jobs = emptyList()
     }
+
+    private suspend fun refreshGoal() {
+        val directory =
+            state.value.session
+                ?.location
+                ?.directory ?: return
+        val revision = goalRevision.incrementAndGet()
+        try {
+            val result = connection.api.rpcCall("opencode.goal", "get", directory, buildJsonObject { put("sessionID", sessionId) })
+            if (goalRevision.get() == revision) _goal.value = goalSnapshot(result)
+        } catch (_: AppError) {
+            // Optional RPC: leave the last known state unchanged when unavailable.
+        } catch (_: java.io.IOException) {
+            // The next reconnect will retry.
+        }
+    }
+
+    suspend fun goalCommand(action: String): OcResult<Unit> =
+        ocResult {
+            connection.api.sessionCommand(sessionId, "goal", action)
+            refreshGoal()
+        }
 
     suspend fun load() {
         val api = connection.api
@@ -167,6 +209,14 @@ class SessionController(
 
     suspend fun commands(): List<dev.eightsix.opencode.core.model.CommandInfo> =
         commandCache ?: connection.api.commandList(directory).also { commandCache = it }
+
+    suspend fun contextUsage(): OcResult<kotlinx.serialization.json.JsonElement> =
+        ocResult { connection.api.experimentalSessionContextUsage(sessionId) }
+
+    suspend fun locationMcpServers(): OcResult<List<dev.eightsix.opencode.core.model.McpServer>> {
+        val location = directory ?: return OcResult.Failure(AppError.Unavailable)
+        return ocResult { connection.api.mcpList(location) }
+    }
 
     suspend fun rename(title: String): OcResult<Unit> =
         ocResult {
