@@ -170,4 +170,14 @@
     <string name="ctx_more">Show %1$d more</string>
     <string name="ctx_less">Show less</string>
     <string name="files_clean">clean</string>
+    <string name="sheet_favorites">Favorites</string>
+    <string name="sheet_favorite">Add to favorites</string>
+    <string name="sheet_unfavorite">Remove from favorites</string>
+    <string name="sheet_hide_model">Hide this model</string>
+    <string name="sheet_show_model">Show this model</string>
+    <string name="sheet_hide_provider">Hide provider</string>
+    <string name="sheet_show_provider">Show provider</string>
+    <string name="sheet_show_hidden">Show %1$d hidden</string>
+    <string name="sheet_hide_hidden">Hide the hidden ones</string>
+    <string name="sheet_more">More actions</string>
 </resources>

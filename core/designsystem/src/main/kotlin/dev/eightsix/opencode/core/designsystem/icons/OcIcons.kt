@@ -56,6 +56,8 @@ object OcIcons {
     val Key = R.drawable.ic_key_24
     val Lock = R.drawable.ic_lock_24
     val LockOpen = R.drawable.ic_lock_open_24
+    val Star = R.drawable.ic_star_24
+    val StarFilled = R.drawable.ic_star_filled_24
     val Visibility = R.drawable.ic_visibility_24
     val VisibilityOff = R.drawable.ic_visibility_off_24
     val Edit = R.drawable.ic_edit_24

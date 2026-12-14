@@ -44,6 +44,9 @@ enum class Delivery(
 data class AppPrefs(
     val themeMode: ThemeMode = ThemeMode.System,
     val palette: ThemePalette = ThemePalette.Material,
+    /** Model keys as server/provider/model; a key whose model part is a star stands for a whole provider. */
+    val favoriteModels: Set<String> = emptySet(),
+    val hiddenModels: Set<String> = emptySet(),
     val colorSource: ColorSourceKind = ColorSourceKind.Dynamic,
     val seedColor: Int = 0xFF4F46E5.toInt(),
     val contrast: ContrastLevel = ContrastLevel.Standard,

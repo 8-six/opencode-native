@@ -326,6 +326,14 @@ fun SessionScreen(
                     onModel = viewModel::chooseModel,
                     onEffort = viewModel::chooseEffort,
                     onDismiss = viewModel::closeSheet,
+                    visibility =
+                        ModelVisibility(
+                            serverId,
+                            appPrefs.favoriteModels,
+                            appPrefs.hiddenModels,
+                            viewModel::toggleFavoriteModel,
+                            viewModel::setModelHidden,
+                        ),
                 )
             }
         }

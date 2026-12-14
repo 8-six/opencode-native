@@ -189,6 +189,23 @@ class SessionViewModel
             viewModelScope.launch { report(c.switchModel(ref)) }
         }
 
+        fun toggleFavoriteModel(key: String) {
+            viewModelScope.launch {
+                prefsStore.update {
+                    it.copy(favoriteModels = if (key in it.favoriteModels) it.favoriteModels - key else it.favoriteModels + key)
+                }
+            }
+        }
+
+        fun setModelHidden(
+            key: String,
+            hidden: Boolean,
+        ) {
+            viewModelScope.launch {
+                prefsStore.update { it.copy(hiddenModels = if (hidden) it.hiddenModels + key else it.hiddenModels - key) }
+            }
+        }
+
         fun chooseAgent(id: String) {
             val c = controller.value ?: return
             sheet.value = null
