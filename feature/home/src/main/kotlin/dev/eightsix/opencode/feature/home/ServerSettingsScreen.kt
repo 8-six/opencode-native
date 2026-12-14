@@ -1,5 +1,7 @@
 package dev.eightsix.opencode.feature.home
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -108,9 +110,7 @@ fun ServerSettingsScreen(
                         )
                     }
                 }
-                groupSection(R.string.server_settings_plugins, state.plugins, { "g" + it.id }) { p ->
-                    OcSettingRow(OcIcons.Extension, p.id, null)
-                }
+                pluginSection(state.plugins)
                 groupSection(R.string.server_settings_saved, state.saved, { "s" + it.id }) { s ->
                     OcSettingRow(OcIcons.Shield, s.action, s.resource) {
                         IconButton(onClick = { viewModel.removeSaved(s.id) }) {
@@ -122,3 +122,59 @@ fun ServerSettingsScreen(
         }
     }
 }
+
+private fun androidx.compose.foundation.lazy.LazyListScope.pluginSection(plugins: List<dev.eightsix.opencode.core.model.PluginInfo>) {
+    if (plugins.isEmpty()) return
+    val (official, other) = plugins.partition { it.id.startsWith("opencode.") }
+    item(key = "plugins-title") {
+        dev.eightsix.opencode.core.ui
+            .OcGroupTitle(R.string.server_settings_plugins, Modifier.padding(top = 24.dp))
+    }
+    if (official.isNotEmpty()) {
+        item(key = "plugins-official") { OfficialPlugins(official, isOnly = other.isEmpty()) }
+    }
+    items(other.size, key = { "g" + other[it].id }) { i ->
+        Surface(
+            Modifier.padding(top = 2.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            shape = groupedShape(i, other.size),
+        ) { OcSettingRow(OcIcons.Extension, other[i].id, null) }
+    }
+}
+
+@Composable
+private fun OfficialPlugins(
+    plugins: List<dev.eightsix.opencode.core.model.PluginInfo>,
+    isOnly: Boolean,
+) {
+    var open by androidx.compose.runtime.saveable
+        .rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    Surface(
+        Modifier.padding(bottom = if (isOnly) 0.dp else 2.dp).animateSize(),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = if (isOnly) groupedShape(0, 1) else groupedShape(0, 2),
+    ) {
+        Column {
+            OcSettingRow(
+                OcIcons.Extension,
+                stringResource(R.string.server_settings_plugins_official),
+                pluralStringResource(R.plurals.server_settings_plugin_count, plugins.size, plugins.size),
+                Modifier.clickable(role = Role.Button) { open = !open },
+            )
+            if (open) {
+                Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(vertical = 4.dp)) {
+                    plugins.forEach {
+                        Text(
+                            it.id.removePrefix("opencode."),
+                            Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun Modifier.animateSize(): Modifier = this.animateContentSize()

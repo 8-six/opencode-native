@@ -1,5 +1,7 @@
 package dev.eightsix.opencode.feature.home
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +18,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -151,7 +155,7 @@ fun IntegrationsScreen(
                                 if (canExpand) OcIcons.Key else OcIcons.LockOpen,
                                 i.name,
                                 pluralStringResource(R.plurals.server_settings_connections, i.connections.size, i.connections.size),
-                                Modifier.clickable(role = Role.Button) {
+                                Modifier.animateContentSize().clickable(role = Role.Button) {
                                     if (canExpand) open = if (expanded) open - i.id else open + i.id else connecting = i
                                 },
                             ) {
@@ -160,23 +164,21 @@ fun IntegrationsScreen(
                                 }
                             }
                             if (expanded) {
-                                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                                i.connections.forEach { conn ->
-                                    ListItem(
-                                        headlineContent = {
-                                            Text(connectionLabel(conn), maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-                                        },
-                                        leadingContent = { OcIcon(OcIcons.Check, null) },
-                                        colors =
-                                            androidx.compose.material3.ListItemDefaults
-                                                .colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                                    )
-                                }
-                                if (i.methods.any { it.type != "env" }) {
-                                    TextButton(onClick = { connecting = i }, Modifier.padding(start = 8.dp, bottom = 4.dp)) {
-                                        OcIcon(OcIcons.Add, null, Modifier.size(18.dp))
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(stringResource(R.string.integration_add_another))
+                                Column(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+                                    i.connections.forEach { conn ->
+                                        ConnectionRow(
+                                            conn,
+                                            onRename = { id, label -> viewModel.renameCredential(id, label) },
+                                            onActivate = viewModel::activateCredential,
+                                            onRemove = viewModel::removeCredential,
+                                        )
+                                    }
+                                    if (i.methods.any { it.type != "env" }) {
+                                        TextButton(onClick = { connecting = i }, Modifier.padding(start = 8.dp, bottom = 4.dp)) {
+                                            OcIcon(OcIcons.Add, null, Modifier.size(18.dp))
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(stringResource(R.string.integration_add_another))
+                                        }
                                     }
                                 }
                             }
@@ -185,6 +187,97 @@ fun IntegrationsScreen(
                 }
             }
         }
+    }
+}
+
+/** One stored connection. Credentials can be renamed, made active or removed; environment variables are read-only. */
+@Composable
+private fun ConnectionRow(
+    conn: kotlinx.serialization.json.JsonElement,
+    onRename: (String, String) -> Unit,
+    onActivate: (String) -> Unit,
+    onRemove: (String) -> Unit,
+) {
+    val o = conn as? JsonObject
+    val id = (o?.get("id") as? kotlinx.serialization.json.JsonPrimitive)?.content
+    val isCredential = (o?.get("type") as? kotlinx.serialization.json.JsonPrimitive)?.content == "credential" && id != null
+    val method = (o?.get("method") as? kotlinx.serialization.json.JsonPrimitive)?.content
+    val status = (o?.get("status") as? kotlinx.serialization.json.JsonPrimitive)?.content
+    var menu by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf(false) }
+    val label = connectionLabel(conn)
+    ListItem(
+        headlineContent = { Text(label, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
+        supportingContent = { listOfNotNull(method, status).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Text(it) } },
+        leadingContent = { OcIcon(if (status == "active" || status == null) OcIcons.Check else OcIcons.Key, null) },
+        trailingContent = {
+            if (isCredential) {
+                Box {
+                    IconButton(onClick = { menu = true }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.integration_manage)) }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.integration_rename)) },
+                            leadingIcon = { OcIcon(OcIcons.Edit, null) },
+                            onClick = {
+                                menu = false
+                                renaming = true
+                            },
+                        )
+                        if (status != "active") {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.integration_use)) },
+                                leadingIcon = { OcIcon(OcIcons.Check, null) },
+                                onClick = {
+                                    menu = false
+                                    onActivate(id!!)
+                                },
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.integration_remove)) },
+                            leadingIcon = { OcIcon(OcIcons.Delete, null) },
+                            onClick = {
+                                menu = false
+                                removing = true
+                            },
+                        )
+                    }
+                }
+            }
+        },
+        colors =
+            androidx.compose.material3.ListItemDefaults
+                .colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+    )
+    if (renaming) {
+        var text by remember { mutableStateOf(label) }
+        AlertDialog(
+            onDismissRequest = { renaming = false },
+            title = { Text(stringResource(R.string.integration_rename)) },
+            text = { OutlinedTextField(text, { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            confirmButton = {
+                TextButton(enabled = text.isNotBlank(), onClick = {
+                    renaming = false
+                    onRename(id!!, text.trim())
+                }) { Text(stringResource(R.string.integration_save)) }
+            },
+            dismissButton = { TextButton(onClick = { renaming = false }) { Text(stringResource(R.string.integration_dismiss)) } },
+        )
+    }
+    if (removing) {
+        AlertDialog(
+            onDismissRequest = { removing = false },
+            title = { Text(stringResource(R.string.integration_remove)) },
+            text = { Text(stringResource(R.string.integration_remove_confirm, label)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    removing = false
+                    onRemove(id!!)
+                }) { Text(stringResource(R.string.integration_remove)) }
+            },
+            dismissButton = { TextButton(onClick = { removing = false }) { Text(stringResource(R.string.integration_dismiss)) } },
+        )
     }
 }
 

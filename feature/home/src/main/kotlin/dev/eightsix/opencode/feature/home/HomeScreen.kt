@@ -119,23 +119,8 @@ fun HomeScreen(
                 }
             }
         }
-    val withSessions =
-        remember(state.projects, state.rows) {
-            val used =
-                state.rows
-                    .map {
-                        it.session.location.directory
-                            .trimEnd('/')
-                    }.toSet()
-            state.projects.filter { it.canonical.trimEnd('/') in used }
-        }
-    val grouped =
-        remember(rows) {
-            rows.groupBy {
-                it.session.location.directory
-                    .trimEnd('/')
-            }
-        }
+    val allProjects = remember(state.projects) { state.projects.distinctBy { it.canonical.trimEnd('/') } }
+    val grouped = remember(rows) { groupByDate(rows) }
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -190,13 +175,13 @@ fun HomeScreen(
             }
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 96.dp)) {
-                if (withSessions.size >= 2) {
+                if (allProjects.isNotEmpty()) {
                     item(key = "projects") {
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            items(withSessions, key = { it.canonical }) { p ->
+                            items(allProjects, key = { it.canonical.trimEnd('/') }) { p ->
                                 val dir = p.canonical.trimEnd('/')
                                 val count =
                                     state.rows.count {
@@ -208,10 +193,18 @@ fun HomeScreen(
                                         it.busy && it.session.location.directory
                                             .trimEnd('/') == dir
                                     }
-                                ProjectCard(p.displayName, p.canonical, count, busy, project == dir) {
+                                ProjectCard(
+                                    p.displayName,
+                                    p.canonical,
+                                    count,
+                                    busy,
+                                    project == dir,
+                                    onNew = { viewModel.createSession(p.canonical, onOpenSession) },
+                                ) {
                                     project = if (project == dir) null else dir
                                 }
                             }
+                            item(key = "open-folder") { OpenFolderCard { folderPicker = true } }
                         }
                     }
                 }
@@ -260,21 +253,20 @@ fun HomeScreen(
                         }
                     }
                 }
-                grouped.forEach { (project, group) ->
-                    if (grouped.size > 1) {
-                        item(key = "h:$project") {
-                            Text(
-                                project.substringAfterLast('/'),
-                                Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                grouped.forEach { (label, group) ->
+                    item(key = "h:$label") {
+                        Text(
+                            stringResource(label.res),
+                            Modifier.animateItem().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     itemsIndexed(group, key = { _, r -> r.session.id }) { index, row ->
                         SessionListItem(
                             row,
                             position = groupedShape(index, group.size),
+                            modifier = Modifier.animateItem(),
                             onClick = { onOpenSession(row.session.id) },
                             onLongClick = { viewModel.togglePin(row.session.id) },
                         )
@@ -353,6 +345,7 @@ private fun ProjectCard(
     sessions: Int,
     busy: Boolean,
     selected: Boolean,
+    onNew: () -> Unit,
     onClick: () -> Unit,
 ) {
     Surface(
@@ -366,6 +359,9 @@ private fun ProjectCard(
                 OcIcon(if (selected) OcIcons.FolderFill else OcIcons.Folder, null, Modifier.size(20.dp))
                 Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (busy) Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+                IconButton(onClick = onNew, Modifier.size(32.dp)) {
+                    OcIcon(OcIcons.Add, stringResource(R.string.home_new_session), Modifier.size(20.dp))
+                }
             }
             Text(
                 path,
@@ -480,6 +476,7 @@ private fun SessionListItem(
     position: Shape,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val session = row.session
     val pinLabel = stringResource(R.string.home_pin_toggle)
@@ -488,17 +485,21 @@ private fun SessionListItem(
         trailingContent = {
             val ago =
                 DateUtils.getRelativeTimeSpanString(session.time.updated, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                when {
-                    row.busy -> LoadingIndicator(Modifier.size(32.dp))
-                    row.needsInput -> OcIcon(OcIcons.Notifications, stringResource(R.string.home_filter_needs_input))
-                    row.pinned -> OcIcon(OcIcons.PushPin, null)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                    when {
+                        row.needsInput -> OcIcon(OcIcons.Notifications, stringResource(R.string.home_filter_needs_input))
+                        row.pinned -> OcIcon(OcIcons.PushPin, null)
+                    }
                 }
-                Text(
-                    relativeTime(session.time.updated),
-                    Modifier.semantics { contentDescription = ago },
-                    style = MaterialTheme.typography.labelMedium,
-                )
+                // Fixed slot: the pin icon never shifts with the width of the time text.
+                Box(Modifier.width(44.dp), contentAlignment = Alignment.CenterEnd) {
+                    if (row.busy) {
+                        LoadingIndicator(Modifier.size(28.dp))
+                    } else {
+                        SessionTime(session.time.updated, Modifier.semantics { contentDescription = ago })
+                    }
+                }
             }
         },
         colors =
@@ -507,7 +508,7 @@ private fun SessionListItem(
                     if (row.needsInput) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainer,
             ),
         modifier =
-            Modifier
+            modifier
                 .padding(horizontal = 16.dp, vertical = 1.dp)
                 .clip(position)
                 .combinedClickable(role = Role.Button, onLongClickLabel = pinLabel, onClick = onClick, onLongClick = onLongClick)
@@ -524,3 +525,75 @@ private enum class HomeFilter(
 }
 
 private enum class ProjectPick { NewSession, Files }
+
+/** Time since [epochMs] in mono; under a minute it is a primary dot instead of the word "now". */
+@Composable
+private fun SessionTime(
+    epochMs: Long,
+    modifier: Modifier = Modifier,
+) {
+    val minutes = ((System.currentTimeMillis() - epochMs) / 60_000).coerceAtLeast(0)
+    if (minutes < 1) {
+        Box(modifier.size(10.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+    } else {
+        Text(
+            relativeTime(epochMs),
+            modifier,
+            style = MaterialTheme.typography.labelMedium,
+            fontFamily = FontFamily.Monospace,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun OpenFolderCard(onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.width(144.dp).height(96.dp),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            OcIcon(OcIcons.FolderOpen, null)
+            Text(stringResource(R.string.home_other_folder), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+private enum class DateGroup(
+    val res: Int,
+) {
+    Pinned(R.string.home_group_pinned),
+    Today(R.string.home_group_today),
+    Yesterday(R.string.home_group_yesterday),
+    Week(R.string.home_group_week),
+    Month(R.string.home_group_month),
+    Older(R.string.home_group_older),
+}
+
+private fun groupByDate(rows: List<SessionRow>): List<Pair<DateGroup, List<SessionRow>>> {
+    val zone = java.time.ZoneId.systemDefault()
+    val today = java.time.LocalDate.now(zone)
+
+    fun group(row: SessionRow): DateGroup {
+        if (row.pinned) return DateGroup.Pinned
+        val days =
+            java.time.temporal.ChronoUnit.DAYS.between(
+                java.time.Instant
+                    .ofEpochMilli(row.session.time.updated)
+                    .atZone(zone)
+                    .toLocalDate(),
+                today,
+            )
+        return when {
+            days <= 0 -> DateGroup.Today
+            days == 1L -> DateGroup.Yesterday
+            days < 7 -> DateGroup.Week
+            days < 30 -> DateGroup.Month
+            else -> DateGroup.Older
+        }
+    }
+    val byGroup = rows.groupBy(::group)
+    return DateGroup.entries.mapNotNull { g -> byGroup[g]?.let { g to it } }
+}

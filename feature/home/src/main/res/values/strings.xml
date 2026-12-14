@@ -75,4 +75,21 @@
         <item quantity="one">%d session</item>
         <item quantity="other">%d sessions</item>
     </plurals>
+    <string name="home_group_pinned">Pinned</string>
+    <string name="home_group_today">Today</string>
+    <string name="home_group_yesterday">Yesterday</string>
+    <string name="home_group_week">This week</string>
+    <string name="home_group_month">This month</string>
+    <string name="home_group_older">Older</string>
+    <string name="integration_manage">Manage connection</string>
+    <string name="integration_rename">Rename</string>
+    <string name="integration_use">Use this one</string>
+    <string name="integration_remove">Remove</string>
+    <string name="integration_remove_confirm">Remove “%1$s”? The stored secret is deleted from the server.</string>
+    <string name="integration_save">Save</string>
+    <string name="server_settings_plugins_official">Official plugins</string>
+    <plurals name="server_settings_plugin_count">
+        <item quantity="one">%d plugin</item>
+        <item quantity="other">%d plugins</item>
+    </plurals>
 </resources>

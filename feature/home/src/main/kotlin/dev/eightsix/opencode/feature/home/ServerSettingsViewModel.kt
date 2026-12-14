@@ -227,6 +227,23 @@ class ServerSettingsViewModel
             _state.update { it.copy(connectError = error as? AppError ?: AppError.Network(java.io.IOException(error.message))) }
         }
 
+        fun renameCredential(
+            id: String,
+            label: String,
+        ) = mutate { api -> api.credentialUpdate(id, buildJsonObject { put("label", label) }) }
+
+        fun activateCredential(id: String) = mutate { api -> api.credentialActivate(id) }
+
+        fun removeCredential(id: String) = mutate { api -> api.credentialRemove(id) }
+
+        private fun mutate(block: suspend (dev.eightsix.opencode.core.network.OpenCodeApi) -> Unit) {
+            val api = manager.connections.value[serverId]?.api ?: return
+            viewModelScope.launch {
+                runCatching { block(api) }.onFailure(::fail)
+                refresh()
+            }
+        }
+
         fun removeSaved(id: String) {
             val api = manager.connections.value[serverId]?.api ?: return
             viewModelScope.launch {
