@@ -19,6 +19,11 @@ data class HomeRoute(
 ) : NavKey
 
 @Serializable
+data class IntegrationsRoute(
+    val serverId: String,
+) : NavKey
+
+@Serializable
 data class McpRoute(
     val serverId: String,
 ) : NavKey

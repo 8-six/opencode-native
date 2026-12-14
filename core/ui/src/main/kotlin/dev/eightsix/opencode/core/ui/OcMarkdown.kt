@@ -1,5 +1,6 @@
 package dev.eightsix.opencode.core.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -216,19 +217,30 @@ private fun MdTable(
     val scrolls = LocalScrollWideTables.current
     val opener = LocalPathOpener.current
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(12.dp)) {
-        Column((if (scrolls) Modifier.horizontalScroll(rememberScrollState()) else Modifier.fillMaxWidth()).padding(8.dp)) {
+        Column((if (scrolls) Modifier.horizontalScroll(rememberScrollState()) else Modifier.fillMaxWidth())) {
+            var index = 0
+            val stripe = MaterialTheme.colorScheme.surfaceContainerHigh
             var section = table.firstChild
             while (section != null) {
                 val header = section is TableHead
                 var row = section.firstChild
                 while (row != null) {
-                    Row {
+                    val bg =
+                        if (header) {
+                            stripe
+                        } else if (index % 2 == 1) {
+                            stripe
+                        } else {
+                            androidx.compose.ui.graphics.Color.Transparent
+                        }
+                    if (!header) index++
+                    Row(Modifier.background(bg)) {
                         var cell = row.firstChild
                         while (cell != null) {
                             Text(
                                 inline(cell, link, codeBg, opener),
                                 (if (scrolls) Modifier.width(CellWidth) else Modifier.weight(1f))
-                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
                                 style = typo.bodyMedium,
                                 fontWeight = if (header) FontWeight.SemiBold else null,
                             )

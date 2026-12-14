@@ -56,12 +56,12 @@ fun ServerSettingsScreen(
     serverId: String,
     onBack: () -> Unit,
     onOpenMcp: () -> Unit,
+    onOpenIntegrations: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ServerSettingsViewModel =
         hiltViewModel<ServerSettingsViewModel, ServerSettingsViewModel.Factory>(creationCallback = { it.create(serverId) }),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var connecting by remember { mutableStateOf<IntegrationInfo?>(null) }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -76,25 +76,6 @@ fun ServerSettingsScreen(
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            ConnectDialogs(
-                connecting,
-                state,
-                ConnectActions(
-                    onClose = { connecting = null },
-                    onDismissError = viewModel::dismissConnectError,
-                    onCancel = viewModel::cancelAttempt,
-                    onComplete = viewModel::completeOauth,
-                    onKey = viewModel::connectKey,
-                    onMethod = viewModel::connectMethod,
-                ),
-            )
-            var query by rememberSaveable { mutableStateOf("") }
-            val integrations =
-                remember(state.integrations, query) {
-                    state.integrations
-                        .filter { it.name.contains(query.trim(), ignoreCase = true) }
-                        .sortedByDescending { it.connections.isNotEmpty() }
-                }
             LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
                 if (state.failed) {
                     item(key = "failed") {
@@ -116,52 +97,15 @@ fun ServerSettingsScreen(
                         ) { OcIcon(OcIcons.ChevronRight, null) }
                     }
                 }
-                groupSection(R.string.server_settings_providers, state.providers, { "p" + it.id }) { p ->
-                    OcSettingRow(
-                        OcIcons.SmartToy,
-                        p.name,
-                        p.activation.replaceFirstChar { it.uppercase() },
-                    )
-                }
-                if (state.integrations.isNotEmpty()) {
-                    item(key = "integrations-title") { OcGroupTitle(R.string.server_settings_integrations, Modifier.padding(top = 24.dp)) }
-                    item(key = "integrations-search") {
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                            placeholder = { Text(stringResource(R.string.server_settings_search)) },
-                            leadingIcon = { OcIcon(OcIcons.Search, null) },
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.large,
-                        )
-                    }
-                    if (integrations.isEmpty()) {
-                        item(key = "integrations-none") {
-                            Text(
-                                stringResource(R.string.server_settings_no_match),
-                                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    items(integrations.size, key = { "i" + integrations[it].id }) { n ->
-                        val i = integrations[n]
-                        Surface(
-                            Modifier.padding(top = if (n == 0) 0.dp else 2.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            shape = groupedShape(n, integrations.size),
-                        ) {
-                            OcSettingRow(
-                                if (i.connections.isEmpty()) OcIcons.LockOpen else OcIcons.Key,
-                                i.name,
-                                pluralStringResource(R.plurals.server_settings_connections, i.connections.size, i.connections.size),
-                            ) {
-                                if (i.methods.any { it.type != "env" }) {
-                                    TextButton(onClick = { connecting = i }) { Text(stringResource(R.string.integration_connect)) }
-                                }
-                            }
-                        }
+                item(key = "integrations") {
+                    val connected = state.integrations.count { it.connections.isNotEmpty() }
+                    Surface(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.surfaceContainer, shape = groupedShape(0, 1)) {
+                        OcSettingRow(
+                            OcIcons.Key,
+                            stringResource(R.string.server_settings_integrations),
+                            pluralStringResource(R.plurals.server_settings_connected, connected, connected, state.integrations.size),
+                            Modifier.clickable(role = Role.Button, onClick = onOpenIntegrations),
+                        ) { OcIcon(OcIcons.ChevronRight, null) }
                     }
                 }
                 groupSection(R.string.server_settings_plugins, state.plugins, { "g" + it.id }) { p ->
@@ -176,97 +120,5 @@ fun ServerSettingsScreen(
                 }
             }
         }
-    }
-}
-
-private class ConnectActions(
-    val onClose: () -> Unit,
-    val onDismissError: () -> Unit,
-    val onCancel: () -> Unit,
-    val onComplete: (String?) -> Unit,
-    val onKey: (String, String) -> Unit,
-    val onMethod: (String, IntegrationMethod) -> Unit,
-)
-
-@Composable
-private fun ConnectDialogs(
-    connecting: IntegrationInfo?,
-    state: ServerSettingsState,
-    actions: ConnectActions,
-) {
-    val onClose = actions.onClose
-    val uriHandler = LocalUriHandler.current
-    state.connectError?.let {
-        AlertDialog(
-            onDismissRequest = actions.onDismissError,
-            text = { Text(it.userMessage()) },
-            confirmButton = { TextButton(onClick = actions.onDismissError) { Text(stringResource(R.string.integration_dismiss)) } },
-        )
-    }
-    val attempt = state.attempt
-    if (attempt != null) {
-        var code by remember(attempt.attemptId) { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = actions.onCancel,
-            title = { Text(stringResource(R.string.integration_signing_in)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    attempt.instructions?.let { Text(it) }
-                    attempt.url?.let { url ->
-                        TextButton(onClick = { uriHandler.openUri(url) }) { Text(stringResource(R.string.integration_open)) }
-                    }
-                    if (attempt.needsCode) {
-                        OutlinedTextField(
-                            code,
-                            { code = it },
-                            label = { Text(stringResource(R.string.integration_code)) },
-                        )
-                    }
-                    Text(attempt.message ?: attempt.status, style = MaterialTheme.typography.bodySmall)
-                }
-            },
-            confirmButton = {
-                if (attempt.needsCode) {
-                    TextButton(enabled = code.isNotBlank(), onClick = { actions.onComplete(code.trim()) }) {
-                        Text(stringResource(R.string.integration_submit))
-                    }
-                }
-            },
-            dismissButton = { TextButton(onClick = actions.onCancel) { Text(stringResource(R.string.integration_dismiss)) } },
-        )
-    } else if (connecting != null) {
-        var key by remember(connecting.id) { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = onClose,
-            title = { Text(connecting.name) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    connecting.methods.filter { it.type == "key" }.forEach { _ ->
-                        OutlinedTextField(
-                            key,
-                            { key = it },
-                            label = { Text(stringResource(R.string.integration_key)) },
-                            visualTransformation = PasswordVisualTransformation(),
-                            singleLine = true,
-                        )
-                        TextButton(
-                            enabled = key.isNotBlank(),
-                            onClick = {
-                                actions.onKey(connecting.id, key.trim())
-                                onClose()
-                            },
-                        ) { Text(stringResource(R.string.integration_save_key)) }
-                    }
-                    connecting.methods.filter { it.type != "key" && it.type != "env" && it.id != null }.forEach { method ->
-                        TextButton(onClick = {
-                            actions.onMethod(connecting.id, method)
-                            onClose()
-                        }) { Text(method.label ?: method.type) }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.integration_dismiss)) } },
-        )
     }
 }

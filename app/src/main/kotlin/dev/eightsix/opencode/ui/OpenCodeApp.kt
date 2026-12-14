@@ -39,6 +39,7 @@ import dev.eightsix.opencode.core.ui.AddServerRoute
 import dev.eightsix.opencode.core.ui.EditServerRoute
 import dev.eightsix.opencode.core.ui.FilesRoute
 import dev.eightsix.opencode.core.ui.HomeRoute
+import dev.eightsix.opencode.core.ui.IntegrationsRoute
 import dev.eightsix.opencode.core.ui.McpRoute
 import dev.eightsix.opencode.core.ui.OnboardingRoute
 import dev.eightsix.opencode.core.ui.ServerListRoute
@@ -51,6 +52,7 @@ import dev.eightsix.opencode.feature.connect.EditServerScreen
 import dev.eightsix.opencode.feature.connect.OnboardingScreen
 import dev.eightsix.opencode.feature.connect.ServerListScreen
 import dev.eightsix.opencode.feature.home.HomeScreen
+import dev.eightsix.opencode.feature.home.IntegrationsScreen
 import dev.eightsix.opencode.feature.home.McpScreen
 import dev.eightsix.opencode.feature.home.ServerSettingsScreen
 import dev.eightsix.opencode.feature.session.FilesScreen
@@ -147,7 +149,11 @@ fun OpenCodeApp(
                         key.serverId,
                         onBack = { backStack.removeLastOrNull() },
                         onOpenMcp = { backStack.add(McpRoute(key.serverId)) },
+                        onOpenIntegrations = { backStack.add(IntegrationsRoute(key.serverId)) },
                     )
+                }
+                entry<IntegrationsRoute> { key ->
+                    IntegrationsScreen(key.serverId, onBack = { backStack.removeLastOrNull() })
                 }
                 entry<McpRoute> { key ->
                     McpScreen(

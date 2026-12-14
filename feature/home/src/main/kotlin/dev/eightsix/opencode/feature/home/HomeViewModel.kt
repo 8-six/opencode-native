@@ -98,6 +98,16 @@ class HomeViewModel
             viewModelScope.launch { servers.togglePin(serverId, sessionId) }
         }
 
+        /** Sub-folders of [path] on the server, for the folder picker. Empty when it cannot be read. */
+        suspend fun listFolders(path: String): List<String> {
+            val api = connection.value?.api ?: return emptyList()
+            return runCatching { api.fsList(path) }
+                .getOrDefault(emptyList())
+                .filter { it.isDirectory && !it.name.startsWith('.') }
+                .map { it.name }
+                .sorted()
+        }
+
         fun createSession(
             directory: String,
             onCreate: (String) -> Unit,

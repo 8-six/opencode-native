@@ -16,7 +16,7 @@
     <string name="home_offline">Offline</string>
     <string name="home_unauthorized">Sign-in rejected</string>
     <string name="home_search">Search sessions</string>
-    <string name="mcp_title">MCP servers</string>
+    <string name="mcp_title">MCP</string>
     <string name="mcp_empty">No MCP servers configured</string>
     <string name="mcp_refresh">Refresh</string>
     <string name="mcp_status_connected">Connected</string>
@@ -62,4 +62,13 @@
     <string name="mcp_local">Local</string>
     <string name="mcp_url">URL</string>
     <string name="mcp_command">Command</string>
+    <string name="integration_add_another">Add another</string>
+    <plurals name="server_settings_connected">
+        <item quantity="one">%1$d of %2$d connected</item>
+        <item quantity="other">%1$d of %2$d connected</item>
+    </plurals>
+    <string name="integration_env_hint">The server also reads %1$s from its environment.</string>
+    <string name="home_other_folder">New project folder</string>
+    <string name="home_other_folder_hint">Browse the server and start a session in any folder</string>
+    <string name="home_use_folder">Use this folder</string>
 </resources>

@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -90,6 +91,7 @@ fun HomeScreen(
 ) {
     val state by viewModel.state.collectAsState()
     var picking by remember { mutableStateOf<ProjectPick?>(null) }
+    var folderPicker by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(HomeFilter.All) }
     val rows =
@@ -145,15 +147,7 @@ fun HomeScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = {
-                    if (state.projects.size ==
-                        1
-                    ) {
-                        viewModel.createSession(state.projects[0].canonical, onOpenSession)
-                    } else {
-                        picking = ProjectPick.NewSession
-                    }
-                },
+                onClick = { picking = ProjectPick.NewSession },
                 icon = { OcIcon(OcIcons.Add, null) },
                 text = { Text(stringResource(R.string.home_new_session)) },
             )
@@ -274,9 +268,102 @@ fun HomeScreen(
                         },
                 )
             }
+            if (mode == ProjectPick.NewSession) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.home_other_folder)) },
+                    supportingContent = { Text(stringResource(R.string.home_other_folder_hint)) },
+                    leadingContent = { OcIcon(OcIcons.Add, null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier =
+                        Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                            picking = null
+                            folderPicker = true
+                        },
+                )
+            }
             Spacer(Modifier.height(24.dp))
         }
     }
+    if (folderPicker) {
+        FolderPickerDialog(
+            start =
+                state.projects
+                    .firstOrNull()
+                    ?.canonical
+                    ?.substringBeforeLast('/', "")
+                    ?.ifEmpty { "/" } ?: "/",
+            list = viewModel::listFolders,
+            onDismiss = { folderPicker = false },
+            onPick = {
+                folderPicker = false
+                viewModel.createSession(it, onOpenSession)
+            },
+        )
+    }
+}
+
+@Composable
+private fun FolderPickerDialog(
+    start: String,
+    list: suspend (String) -> List<String>,
+    onDismiss: () -> Unit,
+    onPick: (String) -> Unit,
+) {
+    var path by remember { mutableStateOf(start) }
+    var folders by remember { mutableStateOf<List<String>?>(null) }
+    val currentList by androidx.compose.runtime.rememberUpdatedState(list)
+    androidx.compose.runtime.LaunchedEffect(path) {
+        folders = null
+        folders = currentList(path)
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.home_other_folder)) },
+        text = {
+            Column {
+                Text(
+                    path,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.MiddleEllipsis,
+                )
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.height(320.dp)) {
+                    if (path != "/") {
+                        item(key = "..") {
+                            ListItem(
+                                headlineContent = { Text("..") },
+                                leadingContent = { OcIcon(OcIcons.ArrowUpward, null) },
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                modifier =
+                                    Modifier.clickable(role = Role.Button) {
+                                        path = path.trimEnd('/').substringBeforeLast('/').ifEmpty { "/" }
+                                    },
+                            )
+                        }
+                    }
+                    val shown = folders
+                    if (shown == null) {
+                        item(key = "loading") {
+                            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                        }
+                    } else {
+                        items(shown.size, key = { shown[it] }) { n ->
+                            ListItem(
+                                headlineContent = { Text(shown[n], maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                leadingContent = { OcIcon(OcIcons.Folder, null) },
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                modifier = Modifier.clickable(role = Role.Button) { path = path.trimEnd('/') + "/" + shown[n] },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onPick(path) }) { Text(stringResource(R.string.home_use_folder)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
