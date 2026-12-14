@@ -45,10 +45,22 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.model.FileDiff
+import dev.eightsix.opencode.core.ui.DarkSyntax
+import dev.eightsix.opencode.core.ui.LightSyntax
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.Syntax
+import dev.eightsix.opencode.core.ui.highlight
 
 /** The status colors of a changed file, as in a code editor's Git panel. */
+internal fun statusLetter(status: String): String =
+    when (status.lowercase()) {
+        "added", "new", "untracked" -> "A"
+        "deleted", "removed" -> "D"
+        "renamed" -> "R"
+        else -> "M"
+    }
+
 internal data class ChangeStyle(
     val letter: String,
     val color: Color,
@@ -65,60 +77,27 @@ internal fun changeStyle(status: String): ChangeStyle {
     }
 }
 
-/** Full-screen list of the files the session changed, like the Git panel of a code editor: a summary, grouped files, inline patches. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun ChangesSheet(
-    diffs: List<FileDiff>,
-    onDismiss: () -> Unit,
-) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(stringResource(R.string.changes_title))
-                            if (diffs.isNotEmpty()) {
-                                Text(
-                                    pluralStr(diffs.size) + "  +" + diffs.sumOf { it.additions } + "  −" + diffs.sumOf { it.deletions },
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onDismiss) {
-                            OcIcon(OcIcons.Close, stringResource(dev.eightsix.opencode.core.ui.R.string.action_dismiss))
-                        }
-                    },
-                )
-            },
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        ) { padding ->
-            if (diffs.isEmpty()) {
-                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                    OcEmptyState(OcIcons.Difference, stringResource(R.string.changes_empty))
-                }
-            } else {
-                val groups = diffs.groupBy { changeStyle(it.status).letter }.toSortedMap(compareBy { "MADR".indexOf(it) })
-                LazyColumn(Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                    groups.forEach { (letter, files) ->
-                        item(key = "g$letter") {
-                            val style = changeStyle(files.first().status)
-                            Text(
-                                groupTitle(letter) + " · " + files.size,
-                                Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = style.color,
-                            )
-                        }
-                        items(files, key = { it.file }) { DiffRow(it) }
-                    }
-                }
-            }
+/** The git changes as list rows: a summary line, then the files grouped by status, each with its patch one tap away. */
+internal fun androidx.compose.foundation.lazy.LazyListScope.changesItems(diffs: List<FileDiff>) {
+    val groups = diffs.groupBy { statusLetter(it.status) }.toSortedMap(compareBy { "MADR".indexOf(it) })
+    item(key = "summary") {
+        Text(
+            pluralStr(diffs.size) + "  +" + diffs.sumOf { it.additions } + "  −" + diffs.sumOf { it.deletions },
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    groups.forEach { (letter, files) ->
+        item(key = "g$letter") {
+            Text(
+                groupTitle(letter) + " · " + files.size,
+                Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = changeStyle(files.first().status).color,
+            )
         }
+        items(files, key = { "d" + it.file }) { DiffRow(it) }
     }
 }
 
@@ -156,11 +135,19 @@ private fun DiffRow(diff: FileDiff) {
                 fontWeight = FontWeight.Bold,
             )
             Column(Modifier.weight(1f)) {
-                Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, color = style.color)
+                Text(
+                    name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = style.color,
+                )
                 if (dir.isNotEmpty()) {
                     Text(
                         dir,
                         style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.MiddleEllipsis,
@@ -177,9 +164,8 @@ private fun DiffRow(diff: FileDiff) {
             ) {
                 Text("−" + diff.deletions, style = MaterialTheme.typography.labelMedium, color = changeStyle("deleted").color)
             }
-            OcIcon(if (open) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(18.dp))
         }
-        if (open) Patch(diff.patch)
+        if (open) Patch(diff.patch, diff.file)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
     }
 }
@@ -225,14 +211,58 @@ private fun parsePatch(patch: String): List<PatchLine> {
 }
 
 @Composable
-private fun Patch(patch: String) {
+private fun Patch(
+    patch: String,
+    file: String,
+) {
     val lines = androidx.compose.runtime.remember(patch) { parsePatch(patch) }
     val dark = isSystemInDarkTheme()
-    val addBg = if (dark) Color(0x332E7D32) else Color(0x332E7D32)
+    val addBg = Color(0x332E7D32)
     val delBg = if (dark) Color(0x33C62828) else Color(0x22C62828)
+    val addInk = changeStyle("added").color
+    val delInk = changeStyle("deleted").color
+    val hunkInk = MaterialTheme.colorScheme.primary
+    val lang = Syntax.language(file)
+    val texts =
+        androidx.compose.runtime.remember(lines, lang, dark, addInk, delInk, hunkInk) {
+            val colors = if (dark) DarkSyntax else LightSyntax
+            lines.map { l ->
+                androidx.compose.ui.text.buildAnnotatedString {
+                    when (l.kind) {
+                        '@' -> {
+                            pushStyle(
+                                androidx.compose.ui.text
+                                    .SpanStyle(color = hunkInk),
+                            )
+                            append(l.text)
+                            pop()
+                        }
+
+                        else -> {
+                            val ink =
+                                if (l.kind == '+') {
+                                    addInk
+                                } else if (l.kind == '-') {
+                                    delInk
+                                } else {
+                                    Color.Unspecified
+                                }
+                            pushStyle(
+                                androidx.compose.ui.text
+                                    .SpanStyle(color = ink, fontWeight = FontWeight.Bold),
+                            )
+                            append(if (l.kind == ' ') " " else l.kind.toString())
+                            pop()
+                            append(" ")
+                            append(highlight(l.text, lang, colors))
+                        }
+                    }
+                }
+            }
+        }
     Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
         Column(Modifier.horizontalScroll(rememberScrollState()).width(IntrinsicSize.Max)) {
-            lines.forEach { l ->
+            lines.forEachIndexed { i, l ->
                 val bg =
                     when (l.kind) {
                         '+' -> addBg
@@ -244,18 +274,11 @@ private fun Patch(patch: String) {
                     Gutter(l.old)
                     Gutter(l.new)
                     Text(
-                        (if (l.kind == '+' || l.kind == '-') l.kind.toString() else " ") + if (l.kind == '@') l.text else " " + l.text,
+                        texts[i],
                         Modifier.padding(end = 12.dp),
                         style = MaterialTheme.typography.bodySmall,
                         fontFamily = FontFamily.Monospace,
                         softWrap = false,
-                        color =
-                            when (l.kind) {
-                                '+' -> changeStyle("added").color
-                                '-' -> changeStyle("deleted").color
-                                '@' -> MaterialTheme.colorScheme.primary
-                                else -> MaterialTheme.colorScheme.onSurface
-                            },
                     )
                 }
             }

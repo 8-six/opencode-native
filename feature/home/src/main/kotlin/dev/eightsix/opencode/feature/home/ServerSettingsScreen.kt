@@ -94,7 +94,7 @@ fun ServerSettingsScreen(
                             stringResource(R.string.mcp_title),
                             null,
                             Modifier.clickable(role = Role.Button, onClick = onOpenMcp),
-                        ) { OcIcon(OcIcons.ChevronRight, null) }
+                        )
                     }
                 }
                 item(key = "integrations") {
@@ -105,7 +105,7 @@ fun ServerSettingsScreen(
                             stringResource(R.string.server_settings_integrations),
                             pluralStringResource(R.plurals.server_settings_connected, connected, connected, state.integrations.size),
                             Modifier.clickable(role = Role.Button, onClick = onOpenIntegrations),
-                        ) { OcIcon(OcIcons.ChevronRight, null) }
+                        )
                     }
                 }
                 groupSection(R.string.server_settings_plugins, state.plugins, { "g" + it.id }) { p ->

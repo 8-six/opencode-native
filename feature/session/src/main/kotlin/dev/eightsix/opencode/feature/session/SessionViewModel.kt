@@ -207,7 +207,6 @@ class SessionViewModel
         }
 
         val files = MutableStateFlow<List<dev.eightsix.opencode.core.model.FsEntry>>(emptyList())
-        val diff = MutableStateFlow<List<dev.eightsix.opencode.core.model.FileDiff>?>(null)
 
         fun searchFiles(query: String) {
             val c = controller.value ?: return
@@ -216,20 +215,6 @@ class SessionViewModel
 
         fun clearFiles() {
             files.value = emptyList()
-        }
-
-        fun loadDiff() {
-            val c = controller.value ?: return
-            viewModelScope.launch {
-                when (val r = c.diff()) {
-                    is OcResult.Success -> diff.value = r.value
-                    is OcResult.Failure -> report(OcResult.Failure(r.error))
-                }
-            }
-        }
-
-        fun closeDiff() {
-            diff.value = null
         }
 
         fun fork(onOpen: (String) -> Unit) {

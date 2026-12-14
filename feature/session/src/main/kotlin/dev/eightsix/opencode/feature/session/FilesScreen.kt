@@ -76,6 +76,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.model.FsEntry
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.Syntax
+import dev.eightsix.opencode.core.ui.rememberHighlightedAsync
 import dev.eightsix.opencode.core.ui.userMessage
 import kotlinx.coroutines.launch
 
@@ -209,7 +211,7 @@ private fun TreePane(
                 }
 
                 state.changedOnly -> {
-                    changedItems(state, actions)
+                    changedItems(state)
                 }
 
                 else -> {
@@ -300,24 +302,14 @@ private val IGNORED_NAMES =
 /** The server has no ignore list, so the usual build and tool folders are dimmed by name. */
 private fun isIgnoredName(name: String) = name in IGNORED_NAMES
 
-private fun androidx.compose.foundation.lazy.LazyListScope.changedItems(
-    state: FilesState,
-    actions: TreeActions,
-) {
-    val files = state.status.values.sortedBy { it.file }
-    items(files, key = { "c" + it.file }) { s ->
-        val style = changeStyle(s.status)
-        val entry = FsEntry(s.file)
-        ListItem(
-            headlineContent = { Text(entry.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, color = style.color) },
-            supportingContent = {
-                Text(s.file.substringBeforeLast('/', ""), maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-            },
-            leadingContent = { OcIcon(fileIcon(entry), null) },
-            trailingContent = { Text(style.letter, style = MaterialTheme.typography.labelLarge, color = style.color) },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            modifier = Modifier.clickable(role = Role.Button) { actions.open(entry) },
-        )
+private fun androidx.compose.foundation.lazy.LazyListScope.changedItems(state: FilesState) {
+    val diffs = state.diffs
+    if (diffs == null) {
+        item(key = "loading") { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { LoadingIndicator() } }
+    } else if (diffs.isEmpty()) {
+        item(key = "none") { Notice(stringResource(R.string.changes_empty)) }
+    } else {
+        changesItems(diffs)
     }
 }
 
@@ -363,7 +355,6 @@ private fun TreeRow(
                 Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                     when {
                         loading -> LoadingIndicator(Modifier.size(20.dp))
-                        entry.isDirectory -> OcIcon(if (expanded) OcIcons.ExpandMore else OcIcons.ChevronRight, null)
                     }
                 }
                 Spacer(Modifier.width(4.dp))
@@ -509,7 +500,7 @@ private fun PreviewPane(
                             )
                         }
                     }
-                    CodeView(text)
+                    CodeView(text, preview.entry.name)
                 }
             }
         }
@@ -517,7 +508,11 @@ private fun PreviewPane(
 }
 
 @Composable
-private fun CodeView(text: String) {
+private fun CodeView(
+    text: String,
+    name: String,
+) {
+    val highlighted by rememberHighlightedAsync(text.removeSuffix("\n"), Syntax.language(name))
     val lines = text.removeSuffix("\n").lines()
     val style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, lineHeight = CODE_LINE_HEIGHT)
     Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow).verticalScroll(rememberScrollState())) {
@@ -529,7 +524,7 @@ private fun CodeView(text: String) {
             textAlign = TextAlign.End,
         )
         Text(
-            lines.joinToString("\n"),
+            highlighted,
             Modifier.horizontalScroll(rememberScrollState()).padding(end = 16.dp, top = 12.dp, bottom = 12.dp),
             style = style,
             softWrap = false,

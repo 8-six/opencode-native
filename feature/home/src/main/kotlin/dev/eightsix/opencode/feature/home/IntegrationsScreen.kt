@@ -155,9 +155,7 @@ fun IntegrationsScreen(
                                     if (canExpand) open = if (expanded) open - i.id else open + i.id else connecting = i
                                 },
                             ) {
-                                if (canExpand) {
-                                    OcIcon(if (expanded) OcIcons.ExpandLess else OcIcons.ExpandMore, null)
-                                } else if (i.methods.any { it.type != "env" }) {
+                                if (!canExpand && i.methods.any { it.type != "env" }) {
                                     FilledTonalButton(onClick = { connecting = i }) { Text(stringResource(R.string.integration_connect)) }
                                 }
                             }

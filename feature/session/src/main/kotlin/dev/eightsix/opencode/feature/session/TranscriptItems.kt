@@ -267,7 +267,6 @@ private fun Thinking(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OcIcon(if (shown) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(20.dp))
             Text(
                 if (done == null) {
                     stringResource(R.string.session_thinking)
@@ -316,7 +315,6 @@ private fun ThinkingRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            OcIcon(if (shown) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(20.dp))
             Text(stringResource(R.string.session_thought), style = MaterialTheme.typography.bodyMedium, color = dim)
             Text(
                 part.text
@@ -421,7 +419,6 @@ private fun InstructionsNote(
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.labelLarge,
                 )
-                OcIcon(if (open) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(16.dp))
             }
             if (sources.isNotEmpty()) {
                 Text(
@@ -476,7 +473,34 @@ private fun ToolRun(
             }
         }
     }
+    val list = LocalTranscriptList.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val headerY = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     Column {
+        if (folded) {
+            val stateText = stringResource(if (open) R.string.session_tool_expanded else R.string.session_tool_collapsed)
+            val actionLabel = stringResource(if (open) R.string.session_collapse else R.string.session_expand)
+            val live = run.any { it is ToolPart && (it.state is ToolState.Streaming || it.state is ToolState.Running) }
+            val failed = run.any { it is ToolPart && it.state is ToolState.Error }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .trackY(headerY)
+                    .clickable(role = Role.Button, onClickLabel = actionLabel) {
+                        toggleAnchored(list, scope, headerY) { open = !open }
+                    }.semantics(mergeDescendants = true) { stateDescription = stateText }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (live) LoadingIndicator(Modifier.size(24.dp))
+                Text(
+                    pluralStringResource(R.plurals.tools_used, run.size, run.size),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         if (!display.slim) {
             if (!folded || open) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { rows() }
@@ -488,29 +512,6 @@ private fun ToolRun(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(vertical = 4.dp)) { rows() }
-            }
-        }
-        if (folded) {
-            val stateText = stringResource(if (open) R.string.session_tool_expanded else R.string.session_tool_collapsed)
-            val actionLabel = stringResource(if (open) R.string.session_collapse else R.string.session_expand)
-            val live = run.any { it is ToolPart && (it.state is ToolState.Streaming || it.state is ToolState.Running) }
-            val failed = run.any { it is ToolPart && it.state is ToolState.Error }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(role = Role.Button, onClickLabel = actionLabel) { open = !open }
-                    .semantics(mergeDescendants = true) { stateDescription = stateText }
-                    .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OcIcon(if (open) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(20.dp))
-                if (live) LoadingIndicator(Modifier.size(24.dp))
-                Text(
-                    pluralStringResource(R.plurals.tools_used, run.size, run.size),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }

@@ -138,7 +138,7 @@ private fun Block(
         }
 
         is FencedCodeBlock -> {
-            CodeBlock(node.literal.trimEnd('\n'))
+            CodeBlock(node.literal.trimEnd('\n'), node.info)
         }
 
         is IndentedCodeBlock -> {
@@ -256,14 +256,17 @@ private fun MdTable(
 }
 
 @Composable
-private fun CodeBlock(code: String) {
+private fun CodeBlock(
+    code: String,
+    info: String? = null,
+) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(
-            code,
+            rememberHighlighted(code, Syntax.language(info?.trim()?.substringBefore(' '))),
             fontFamily = FontFamily.Monospace,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.horizontalScroll(rememberScrollState()).padding(12.dp),

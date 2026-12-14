@@ -125,3 +125,9 @@ account_circle
 edit_note
 note_add
 arrow_drop_down
+article
+edit_document
+manage_search
+cloud_download
+checklist
+data_object

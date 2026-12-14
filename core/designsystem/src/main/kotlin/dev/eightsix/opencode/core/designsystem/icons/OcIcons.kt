@@ -137,4 +137,10 @@ object OcIcons {
     val EditNote = R.drawable.ic_edit_note_24
     val NoteAdd = R.drawable.ic_note_add_24
     val ArrowDropDown = R.drawable.ic_arrow_drop_down_24
+    val Article = R.drawable.ic_article_24
+    val EditDocument = R.drawable.ic_edit_document_24
+    val ManageSearch = R.drawable.ic_manage_search_24
+    val CloudDownload = R.drawable.ic_cloud_download_24
+    val Checklist = R.drawable.ic_checklist_24
+    val DataObject = R.drawable.ic_data_object_24
 }

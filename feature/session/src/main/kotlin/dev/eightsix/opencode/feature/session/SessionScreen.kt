@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package dev.eightsix.opencode.feature.session
 
 import androidx.compose.foundation.background
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -130,7 +133,6 @@ fun SessionScreen(
     LaunchedEffect(state.session?.id) { viewModel.loadLabels() }
     val commands by viewModel.commands.collectAsState()
     val files by viewModel.files.collectAsState()
-    val diff by viewModel.diff.collectAsState()
     val effectiveModel =
         state.session?.model
             ?: state.messages
@@ -185,12 +187,14 @@ fun SessionScreen(
                 onPopupChange = { popup = it },
             )
             // The list scrolls behind the floating composer; only the system bar keeps a solid background.
-            Spacer(
-                Modifier
-                    .fillMaxWidth()
-                    .windowInsetsBottomHeight(WindowInsets.navigationBars)
-                    .background(MaterialTheme.colorScheme.background),
-            )
+            if (!WindowInsets.isImeVisible) {
+                Spacer(
+                    Modifier
+                        .fillMaxWidth()
+                        .windowInsetsBottomHeight(WindowInsets.navigationBars)
+                        .background(MaterialTheme.colorScheme.background),
+                )
+            }
         }
     }
     Scaffold(
@@ -229,22 +233,21 @@ fun SessionScreen(
                     }) {
                         OcIcon(OcIcons.FolderOpen, stringResource(R.string.session_files))
                     }
-                    IconButton(onClick = { viewModel.loadDiff() }) { OcIcon(OcIcons.Difference, stringResource(R.string.session_changes)) }
                     IconButton(onClick = onOpenTerminal) { OcIcon(OcIcons.Terminal, stringResource(R.string.session_terminal)) }
                     var menu by remember { mutableStateOf(false) }
                     IconButton(onClick = { menu = true }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.session_menu)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        MenuRow(OcIcons.ForkRight, R.string.session_fork) {
+                        MenuRow(OcIcons.Archive, R.string.session_archive) {
                             menu = false
-                            viewModel.fork(onOpenSession)
+                            viewModel.archive(onBack)
                         }
                         MenuRow(OcIcons.Compress, R.string.session_compact) {
                             menu = false
                             viewModel.compact()
                         }
-                        MenuRow(OcIcons.Archive, R.string.session_archive) {
+                        MenuRow(OcIcons.ForkRight, R.string.session_fork) {
                             menu = false
-                            viewModel.archive(onBack)
+                            viewModel.fork(onOpenSession)
                         }
                         HorizontalDivider()
                         MenuRow(OcIcons.Delete, R.string.session_delete, destructive = true) {
@@ -256,7 +259,6 @@ fun SessionScreen(
             )
         },
     ) { padding ->
-        diff?.let { ChangesSheet(it, viewModel::closeDiff) }
         if (info) {
             SessionInfoSheet(
                 session = state.session,
@@ -536,19 +538,7 @@ private fun Composer(
                 }
             }
         }
-        attachments.forEach { a ->
-            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    a.name ?: stringResource(R.string.session_attachment),
-                    Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                IconButton(onClick = { onAttachmentsChange(attachments - a) }) {
-                    OcIcon(OcIcons.Close, stringResource(R.string.session_attachment_remove))
-                }
-            }
-        }
+        AttachmentStrip(attachments, onRemove = { onAttachmentsChange(attachments - it) })
         val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val field: @Composable (Modifier) -> Unit = { m ->
             TextField(
@@ -718,7 +708,7 @@ private fun ModelChip(
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(
-            Modifier.fillMaxHeight().padding(start = 14.dp, end = 8.dp),
+            Modifier.fillMaxHeight().padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -733,7 +723,6 @@ private fun ModelChip(
             if (variant != null && cfg.screenWidthDp >= 320) {
                 Text(variant, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
             }
-            OcIcon(OcIcons.ArrowDropDown, null, Modifier.size(20.dp))
         }
     }
 }

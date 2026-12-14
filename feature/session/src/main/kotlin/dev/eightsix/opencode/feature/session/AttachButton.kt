@@ -6,13 +6,21 @@ import android.provider.OpenableColumns
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -86,3 +94,80 @@ private fun java.io.InputStream.readUpTo(limit: Int): ByteArray {
 }
 
 private const val BUFFER_BYTES = 64 * 1024
+
+/** Thumbnails of the files waiting to be sent, each with a remove badge. Images are decoded small and off the main thread. */
+@Composable
+fun AttachmentStrip(
+    items: List<PromptFileInput>,
+    onRemove: (PromptFileInput) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (items.isEmpty()) return
+    androidx.compose.foundation.lazy.LazyRow(
+        modifier,
+        contentPadding =
+            androidx.compose.foundation.layout
+                .PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement =
+            androidx.compose.foundation.layout.Arrangement
+                .spacedBy(8.dp),
+    ) {
+        items(items.size, key = { items[it].uri.hashCode() * 31 + it }) { i ->
+            val item = items[i]
+            Box(Modifier.size(THUMB)) {
+                Surface(
+                    Modifier.fillMaxSize(),
+                    shape = androidx.compose.material3.MaterialTheme.shapes.large,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHighest,
+                ) {
+                    val bitmap by produceState<android.graphics.Bitmap?>(null, item.uri) {
+                        value = withContext(Dispatchers.Default) { thumb(item.uri) }
+                    }
+                    val shown = bitmap
+                    if (shown != null) {
+                        androidx.compose.foundation.Image(
+                            shown.asImageBitmap(),
+                            item.name,
+                            Modifier.fillMaxSize(),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        )
+                    } else {
+                        Box(contentAlignment = Alignment.Center) { OcIcon(OcIcons.AttachFile, null) }
+                    }
+                }
+                Surface(
+                    onClick = { onRemove(item) },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(24.dp),
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color =
+                        androidx.compose.material3.MaterialTheme.colorScheme.scrim
+                            .copy(alpha = 0.6f),
+                    contentColor = androidx.compose.ui.graphics.Color.White,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        OcIcon(OcIcons.Close, stringResource(R.string.session_attachment_remove), Modifier.size(16.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val THUMB = 72.dp
+private const val THUMB_PX = 256
+
+private fun thumb(dataUrl: String): android.graphics.Bitmap? {
+    val bytes = runCatching { Base64.decode(dataUrl.substringAfter("base64,"), Base64.DEFAULT) }.getOrNull() ?: return null
+    val bounds =
+        android.graphics.BitmapFactory
+            .Options()
+            .apply { inJustDecodeBounds = true }
+    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    var sample = 1
+    while (bounds.outWidth / (sample * 2) >= THUMB_PX && bounds.outHeight / (sample * 2) >= THUMB_PX) sample *= 2
+    val opts =
+        android.graphics.BitmapFactory
+            .Options()
+            .apply { inSampleSize = sample }
+    return android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+}

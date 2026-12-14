@@ -51,7 +51,13 @@ import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.model.ToolContent
 import dev.eightsix.opencode.core.model.ToolPart
 import dev.eightsix.opencode.core.model.ToolState
+import dev.eightsix.opencode.core.ui.DarkSyntax
+import dev.eightsix.opencode.core.ui.Lang
+import dev.eightsix.opencode.core.ui.LightSyntax
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.Syntax
+import dev.eightsix.opencode.core.ui.highlight
+import dev.eightsix.opencode.core.ui.rememberHighlighted
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -83,14 +89,14 @@ private fun kindOf(name: String): ToolKind =
 private fun toolIcon(kind: ToolKind): Int =
     when (kind) {
         ToolKind.Bash -> OcIcons.Terminal
-        ToolKind.Read -> OcIcons.Description
-        ToolKind.Write -> OcIcons.NoteAdd
-        ToolKind.Edit -> OcIcons.EditNote
-        ToolKind.Search -> OcIcons.Search
-        ToolKind.Fetch -> OcIcons.Language
-        ToolKind.Task -> OcIcons.AccountTree
-        ToolKind.Todo -> OcIcons.TaskAlt
-        ToolKind.Code -> OcIcons.Code
+        ToolKind.Read -> OcIcons.Article
+        ToolKind.Write -> OcIcons.EditDocument
+        ToolKind.Edit -> OcIcons.Edit
+        ToolKind.Search -> OcIcons.ManageSearch
+        ToolKind.Fetch -> OcIcons.CloudDownload
+        ToolKind.Task -> OcIcons.SmartToy
+        ToolKind.Todo -> OcIcons.Checklist
+        ToolKind.Code -> OcIcons.DataObject
         ToolKind.Other -> OcIcons.Build
     }
 
@@ -146,23 +152,13 @@ private fun subtitleOf(
         }
     }
 
-@Composable
-private fun titleOf(
-    kind: ToolKind,
-    name: String,
-): String =
-    when (kind) {
-        ToolKind.Bash -> stringResource(R.string.tool_bash)
-        ToolKind.Read -> stringResource(R.string.tool_read)
-        ToolKind.Write -> stringResource(R.string.tool_write)
-        ToolKind.Edit -> stringResource(R.string.tool_edit)
-        ToolKind.Search -> stringResource(R.string.tool_search)
-        ToolKind.Fetch -> stringResource(R.string.tool_fetch)
-        ToolKind.Task -> stringResource(R.string.tool_task)
-        ToolKind.Todo -> stringResource(R.string.tool_todo)
-        ToolKind.Code -> stringResource(R.string.tool_code)
-        ToolKind.Other -> name.substringAfterLast('.').replace('_', ' ').replaceFirstChar { it.uppercase() }
-    }
+/** The tool's own name, one word: "bash", "webfetch" and "mcp_server_tool" show as "Bash", "Webfetch", "Tool". */
+private fun titleOf(name: String): String =
+    name
+        .substringAfterLast('.')
+        .substringAfterLast('_')
+        .ifEmpty { name }
+        .replaceFirstChar { it.uppercase() }
 
 /** How tool calls render: one slim line each, optionally folded into groups. Provided by the session screen from the preferences. */
 data class ToolDisplay(
@@ -172,6 +168,31 @@ data class ToolDisplay(
 )
 
 val LocalToolDisplay = androidx.compose.runtime.compositionLocalOf { ToolDisplay() }
+
+/** Records where a header sits on screen. */
+internal fun Modifier.trackY(state: androidx.compose.runtime.MutableFloatState): Modifier =
+    onGloballyPositioned { state.floatValue = it.positionInRoot().y }
+
+/**
+ * Toggles a fold and keeps its header where it was. The transcript is a reversed list, so a row that grows would
+ * otherwise push its header up the screen instead of opening downwards.
+ */
+internal fun toggleAnchored(
+    list: androidx.compose.foundation.lazy.LazyListState?,
+    scope: kotlinx.coroutines.CoroutineScope,
+    headerY: androidx.compose.runtime.MutableFloatState,
+    toggle: () -> Unit,
+) {
+    val before = headerY.floatValue
+    toggle()
+    if (list == null) return
+    scope.launch {
+        withFrameNanos { }
+        withFrameNanos { }
+        val drift = headerY.floatValue - before
+        if (drift != 0f) list.scrollBy(-drift)
+    }
+}
 
 /** The transcript list, so a tool that closes can keep its header where it was. */
 val LocalTranscriptList = androidx.compose.runtime.compositionLocalOf<androidx.compose.foundation.lazy.LazyListState?> { null }
@@ -249,7 +270,7 @@ fun ToolCard(
     var open by rememberSaveable(tool.id) { mutableStateOf(false) }
     val list = LocalTranscriptList.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var headerY by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val headerY = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val state = tool.state
     val kind = kindOf(tool.name)
     val input = inputOf(state)
@@ -281,31 +302,14 @@ fun ToolCard(
         Column {
             Row(
                 Modifier
-                    .onGloballyPositioned { headerY = it.positionInRoot().y }
+                    .trackY(headerY)
                     .clickable(enabled = hasBody, role = Role.Button, onClickLabel = actionLabel) {
-                        if (open && list != null) {
-                            // Closing shrinks the card; scroll by the header's drift so it stays under the finger.
-                            val before = headerY
-                            open = false
-                            scope.launch {
-                                withFrameNanos { }
-                                withFrameNanos { }
-                                val drift = headerY - before
-                                if (drift != 0f) list.scrollBy(-drift)
-                            }
-                        } else {
-                            open = !open
-                        }
+                        toggleAnchored(list, scope, headerY) { open = !open }
                     }.semantics(mergeDescendants = true) { if (hasBody) stateDescription = if (open) expandedText else collapsedText }
                     .padding(horizontal = 16.dp, vertical = if (slim) 8.dp else 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (slim) 10.dp else 12.dp),
             ) {
-                if (hasBody) {
-                    OcIcon(if (open) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(if (slim) 20.dp else 24.dp))
-                } else {
-                    Spacer(Modifier.size(if (slim) 20.dp else 24.dp))
-                }
                 if (slim) {
                     val tint = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                     if (live) {
@@ -321,7 +325,7 @@ fun ToolCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            titleOf(kind, tool.name),
+                            titleOf(tool.name),
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -350,7 +354,7 @@ fun ToolCard(
                     }
                     Column(Modifier.weight(1f)) {
                         Text(
-                            titleOf(kind, tool.name),
+                            titleOf(tool.name),
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -359,6 +363,7 @@ fun ToolCard(
                             Text(
                                 it,
                                 style = MaterialTheme.typography.bodyMedium,
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -388,6 +393,7 @@ private fun ToolBody(
     output: String,
     state: ToolState,
 ) {
+    val fileLang = Syntax.language(input.str("filePath", "path", "file"))
     when (kind) {
         ToolKind.Bash -> {
             input.str("command")?.let { Mono("$ $it", MaterialTheme.colorScheme.primary) }
@@ -395,14 +401,14 @@ private fun ToolBody(
         }
 
         ToolKind.Write -> {
-            input.str("content")?.let { DiffLines(it.lines().map { l -> "+$l" }) }
+            input.str("content")?.let { DiffLines(it.lines().map { l -> "+$l" }, fileLang) }
         }
 
         ToolKind.Edit -> {
             val old = input.str("oldString", "old_string")
             val new = input.str("newString", "new_string")
             if (old != null && new != null) {
-                DiffLines(old.lines().map { "-$it" } + new.lines().map { "+$it" })
+                DiffLines(old.lines().map { "-$it" } + new.lines().map { "+$it" }, fileLang)
             } else {
                 Mono(output)
             }
@@ -413,11 +419,11 @@ private fun ToolBody(
         }
 
         ToolKind.Read -> {
-            Mono(output)
+            Mono(output, lang = fileLang)
         }
 
         ToolKind.Code -> {
-            input.str("code")?.let { Mono(it) }
+            input.str("code")?.let { Mono(it, lang = Syntax.language("ts")) }
             Mono(readable(output))
         }
 
@@ -439,6 +445,7 @@ private fun ToolBody(
 private fun Mono(
     text: String,
     color: Color = Color.Unspecified,
+    lang: Lang? = null,
 ) {
     if (text.isBlank()) return
     val lines = text.lines()
@@ -452,7 +459,7 @@ private fun Mono(
         }
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = MaterialTheme.shapes.small) {
         Text(
-            shown,
+            rememberHighlighted(shown, lang),
             Modifier
                 .fillMaxWidth()
                 .heightIn(max = MAX_BODY_HEIGHT)
@@ -468,10 +475,24 @@ private fun Mono(
 }
 
 @Composable
-private fun DiffLines(lines: List<String>) {
+private fun DiffLines(
+    lines: List<String>,
+    lang: Lang? = null,
+) {
     val dark = isSystemInDarkTheme()
     val add = if (dark) Color(0xFF1E4D2B) else Color(0xFFC6EBCB)
     val del = MaterialTheme.colorScheme.errorContainer
+    val colors = if (dark) DarkSyntax else LightSyntax
+    val shownLines =
+        remember(lines, lang, dark) {
+            lines.take(MAX_DIFF_LINES).map { line ->
+                androidx.compose.ui.text.buildAnnotatedString {
+                    append(line.take(1))
+                    append(" ")
+                    append(highlight(line.drop(1), lang, colors))
+                }
+            }
+        }
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = MaterialTheme.shapes.small) {
         BoxWithConstraints {
             val full = maxWidth
@@ -483,12 +504,12 @@ private fun DiffLines(lines: List<String>) {
                     .widthIn(min = full)
                     .width(IntrinsicSize.Max),
             ) {
-                lines.take(MAX_DIFF_LINES).forEach { line ->
+                shownLines.forEachIndexed { i, line ->
                     Text(
                         line,
                         Modifier
                             .fillMaxWidth()
-                            .background(if (line.startsWith("+")) add else del)
+                            .background(if (lines[i].startsWith("+")) add else del)
                             .padding(horizontal = 12.dp, vertical = 2.dp),
                         style = MaterialTheme.typography.bodyMedium,
                         fontFamily = FontFamily.Monospace,
