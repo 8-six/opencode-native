@@ -54,6 +54,8 @@ data class AppPrefs(
     val groupTools: Boolean = true,
     val thinking: ThinkingMode = ThinkingMode.Expanded,
     val showFooters: Boolean = true,
+    /** Wide Markdown tables scroll sideways instead of squeezing their columns. */
+    val scrollWideTables: Boolean = true,
     val enterToSend: Boolean = false,
     val busyDelivery: Delivery = Delivery.Steer,
     val confirmStop: Boolean = false,

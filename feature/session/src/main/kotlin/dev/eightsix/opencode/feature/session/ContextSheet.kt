@@ -142,60 +142,43 @@ private fun bucketColor(index: Int): Color {
     ]
 }
 
-/** Context usage like the opencode desktop Context tab: total, cache hit, a stacked bar and per-bucket rows. */
-@OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun ContextSheet(
-    state: ContextState,
-    onDismiss: () -> Unit,
-) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        val usage = state.usage
-        when {
-            usage != null -> {
-                val session = usage.buckets.filter { it.id !in SETUP_IDS }
-                val setup = usage.buckets.filter { it.id in SETUP_IDS }
-                LazyColumn(Modifier.navigationBarsPadding().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    item {
-                        Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                stringResource(R.string.ctx_title),
-                                style = MaterialTheme.typography.titleLarge,
-                                modifier = Modifier.semantics { heading() },
+/** The context section of the session drawer: total, cache hit, one stacked bar and per-bucket rows. */
+internal fun androidx.compose.foundation.lazy.LazyListScope.contextItems(state: ContextState) {
+    val usage = state.usage
+    when {
+        usage != null -> {
+            val session = usage.buckets.filter { it.id !in SETUP_IDS }
+            val setup = usage.buckets.filter { it.id in SETUP_IDS }
+            item(key = "ctx-head") {
+                Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        compactTokens(usage.measured) + (if (usage.limit > 0) " / " + compactTokens(usage.limit) else "") +
+                            " · " + stringResource(R.string.ctx_cached, usage.cachePercent),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    Row(Modifier.fillMaxWidth().height(10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        usage.buckets.forEachIndexed { i, b ->
+                            Box(
+                                Modifier
+                                    .weight(b.tokens.toFloat().coerceAtLeast(1f))
+                                    .height(10.dp)
+                                    .background(bucketColor(i), RoundedCornerShape(2.dp)),
                             )
-                            Text(
-                                compactTokens(usage.measured) + (if (usage.limit > 0) " / " + compactTokens(usage.limit) else "") +
-                                    " · " + stringResource(R.string.ctx_cached, usage.cachePercent),
-                                style = MaterialTheme.typography.headlineSmall,
-                            )
-                            Row(Modifier.fillMaxWidth().height(10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                usage.buckets.forEachIndexed { i, b ->
-                                    Box(
-                                        Modifier
-                                            .weight(b.tokens.toFloat().coerceAtLeast(1f))
-                                            .height(10.dp)
-                                            .background(bucketColor(i), RoundedCornerShape(2.dp)),
-                                    )
-                                }
-                            }
                         }
                     }
-                    bucketRows(R.string.ctx_session, session, usage)
-                    bucketRows(R.string.ctx_setup, setup, usage)
-                    item { Box(Modifier.height(16.dp)) }
                 }
             }
+            bucketRows(R.string.ctx_session, session, usage)
+            bucketRows(R.string.ctx_setup, setup, usage)
+        }
 
-            state.failed -> {
-                Text(
-                    stringResource(R.string.ctx_failed),
-                    Modifier.padding(24.dp).navigationBarsPadding(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        state.failed -> {
+            item(key = "ctx-failed") { Text(stringResource(R.string.ctx_failed), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
 
-            else -> {
-                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
+        else -> {
+            item(key = "ctx-loading") {
+                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
             }
         }
     }

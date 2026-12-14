@@ -32,6 +32,8 @@
     <string name="settings_thinking_collapsed">Collapsed</string>
     <string name="settings_thinking_grouped">Grouped</string>
     <string name="settings_group_tools">Group tool calls</string>
+    <string name="settings_wide_tables">Scroll wide tables</string>
+    <string name="settings_wide_tables_desc">Let large tables scroll sideways instead of squeezing the columns</string>
     <string name="settings_group_tools_desc">Fold consecutive tool calls into one row</string>
     <string name="settings_behavior">Behavior</string>
     <string name="settings_enter_to_send">Enter sends the message</string>

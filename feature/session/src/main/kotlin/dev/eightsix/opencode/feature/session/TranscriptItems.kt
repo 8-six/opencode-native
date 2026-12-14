@@ -2,22 +2,31 @@ package dev.eightsix.opencode.feature.session
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -30,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -57,9 +67,12 @@ import dev.eightsix.opencode.core.model.ToolContent
 import dev.eightsix.opencode.core.model.ToolPart
 import dev.eightsix.opencode.core.model.ToolState
 import dev.eightsix.opencode.core.model.UserMessage
+import dev.eightsix.opencode.core.ui.OcErrorCard
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcMarkdown
 import dev.eightsix.opencode.core.ui.groupedShape
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 @Composable
 fun MessageItem(
@@ -81,7 +94,11 @@ fun MessageItem(
         }
 
         is SystemMessage -> {
-            Note(message.description ?: message.text, modifier)
+            if ((message.metadata?.get("notice") as? JsonPrimitive)?.contentOrNull == "instructions") {
+                InstructionsNote(message, modifier)
+            } else {
+                Note(message.description ?: message.text, modifier)
+            }
         }
 
         is SkillMessage -> {
@@ -93,7 +110,7 @@ fun MessageItem(
         }
 
         is CompactionMessage -> {
-            Note(stringResource(R.string.session_compaction), modifier)
+            CompactionDivider(message, modifier)
         }
 
         is AgentSwitchedMessage -> {
@@ -102,9 +119,21 @@ fun MessageItem(
 
         is IdleMessage -> {
             when (message.outcome) {
-                "failed" -> Note(message.error?.message ?: stringResource(R.string.session_idle_failed), modifier, error = true)
-                "interrupted" -> Note(stringResource(R.string.session_idle_interrupted), modifier)
-                else -> Unit
+                "failed" -> {
+                    OcErrorCard(
+                        message.error?.message ?: stringResource(R.string.session_idle_failed),
+                        modifier,
+                        errorTitle(message.error?.type),
+                    )
+                }
+
+                "interrupted" -> {
+                    Note(stringResource(R.string.session_idle_interrupted), modifier)
+                }
+
+                else -> {
+                    Unit
+                }
             }
         }
 
@@ -198,11 +227,25 @@ private fun AssistantBlock(
                 }
             }
         }
-        message.error?.let { Note(it.message, error = true) }
+        message.error?.let { OcErrorCard(it.message, title = errorTitle(it.type)) }
     }
 }
 
-/** Reasoning shown by itself: a quiet header with the text below. Open by default (Settings > Conversation). */
+@Composable
+private fun errorTitle(type: String?): String? =
+    type
+        ?.takeIf { it.isNotBlank() && it != "unknown" }
+        ?.replace('_', ' ')
+        ?.replace('-', ' ')
+        ?.replaceFirstChar { it.uppercase() }
+        ?: stringResource(R.string.session_error_title)
+
+private fun duration(ms: Long): String {
+    val s = ms / 1000.0
+    return if (s < 60) String.format(java.util.Locale.US, "%.1fs", s) else "%dm %ds".format((s / 60).toInt(), (s % 60).toInt())
+}
+
+/** Reasoning by itself: a dim title and the text in a quote block (left bar), like a Markdown ">". Open by default (Settings). */
 @Composable
 private fun Thinking(
     part: ReasoningPart,
@@ -210,27 +253,52 @@ private fun Thinking(
     key: String,
 ) {
     var shown by rememberSaveable(key) { mutableStateOf(open) }
-    val running = part.time?.completed == null
+    val done = part.time?.completed
     val stateText = stringResource(if (shown) R.string.session_tool_expanded else R.string.session_tool_collapsed)
     val actionLabel = stringResource(if (shown) R.string.session_collapse else R.string.session_expand)
-    Column(Modifier.fillMaxWidth().animateContentSize()) {
+    val dim = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = DIM)
+    Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier
+                .fillMaxWidth()
                 .clickable(role = Role.Button, onClickLabel = actionLabel) { shown = !shown }
                 .semantics(mergeDescendants = true) { stateDescription = stateText }
-                .padding(vertical = 8.dp),
+                .padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (running) LoadingIndicator(Modifier.size(24.dp)) else OcIcon(OcIcons.Psychology, null, Modifier.size(20.dp))
-            Text(
-                stringResource(if (running) R.string.session_thinking else R.string.session_thought),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             OcIcon(if (shown) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(20.dp))
+            Text(
+                if (done == null) {
+                    stringResource(R.string.session_thinking)
+                } else {
+                    stringResource(R.string.session_thought_for, duration((done - (part.time?.created ?: done)).coerceAtLeast(0)))
+                },
+                style = MaterialTheme.typography.labelLarge,
+                color = dim,
+            )
         }
-        if (shown) Text(part.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (shown) QuoteBlock(part.text, dim)
+    }
+}
+
+private const val DIM = 0.7f
+
+@Composable
+private fun QuoteBlock(
+    text: String,
+    color: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        Box(
+            Modifier
+                .width(3.dp)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(2.dp))
+                .background(MaterialTheme.colorScheme.outlineVariant),
+        )
+        Text(text.trim(), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyMedium, color = color)
     }
 }
 
@@ -241,14 +309,15 @@ private fun ThinkingRow(
     key: String,
 ) {
     var shown by rememberSaveable(key) { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().animateContentSize()) {
+    val dim = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = DIM)
+    Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier.clickable(role = Role.Button) { shown = !shown }.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            OcIcon(OcIcons.Psychology, null, Modifier.size(20.dp))
-            Text(stringResource(R.string.session_thought), style = MaterialTheme.typography.bodyMedium)
+            OcIcon(if (shown) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(20.dp))
+            Text(stringResource(R.string.session_thought), style = MaterialTheme.typography.bodyMedium, color = dim)
             Text(
                 part.text
                     .trim()
@@ -257,19 +326,121 @@ private fun ThinkingRow(
                     .orEmpty(),
                 Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = dim,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            OcIcon(if (shown) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(20.dp))
         }
-        if (shown) {
+        if (shown) QuoteBlock(part.text, dim, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+    }
+}
+
+/** "Compacted 172.9k → 2.8k" between two rules; tap to read the summary. */
+@Composable
+private fun CompactionDivider(
+    message: CompactionMessage,
+    modifier: Modifier = Modifier,
+) {
+    var open by rememberSaveable(message.id) { mutableStateOf(false) }
+    val usage = message.tokens
+    val label =
+        when {
+            message.status == "running" -> {
+                stringResource(R.string.session_compacting)
+            }
+
+            usage != null -> {
+                val before = usage.input + usage.cache.read + usage.cache.write
+                stringResource(R.string.session_compacted) + " · " + compact(before) + " → " + compact(usage.output)
+            }
+
+            else -> {
+                stringResource(R.string.session_compacted)
+            }
+        }
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            HorizontalDivider(Modifier.weight(1f))
+            Surface(
+                onClick = { open = !open },
+                enabled = message.summary.isNotBlank(),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = CircleShape,
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    OcIcon(OcIcons.Compress, null, Modifier.size(16.dp))
+                    Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            HorizontalDivider(Modifier.weight(1f))
+        }
+        if (open) {
             Text(
-                part.text,
-                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                style = MaterialTheme.typography.bodyMedium,
+                message.summary.trim(),
+                Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = SUMMARY_LINES,
+                overflow = TextOverflow.Ellipsis,
             )
+        }
+        message.error?.let { OcErrorCard(it.message, Modifier.padding(top = 8.dp), errorTitle(it.type)) }
+    }
+}
+
+private const val SUMMARY_LINES = 14
+
+private fun compact(n: Double): String = if (n >= 1000) String.format(java.util.Locale.US, "%.1fk", n / 1000) else n.toLong().toString()
+
+/** "Instructions updated" with the source names; tap to read what changed. */
+@Composable
+private fun InstructionsNote(
+    message: SystemMessage,
+    modifier: Modifier = Modifier,
+) {
+    var open by rememberSaveable(message.id) { mutableStateOf(false) }
+    val sources =
+        (message.metadata?.get("instructionSources") as? kotlinx.serialization.json.JsonArray)
+            .orEmpty()
+            .mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+    Surface(
+        onClick = { open = !open },
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OcIcon(OcIcons.Description, null, Modifier.size(18.dp))
+                Text(
+                    stringResource(R.string.session_instructions_updated),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                OcIcon(if (open) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(16.dp))
+            }
+            if (sources.isNotEmpty()) {
+                Text(
+                    sources.joinToString("  ·  "),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (open) {
+                Text(
+                    message.text.trim(),
+                    Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -281,11 +452,12 @@ private fun ThinkingRow(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ToolRun(
-    run: List<AssistantContent>,
+    rawRun: List<AssistantContent>,
     key: String,
 ) {
     val display = LocalToolDisplay.current
     var open by rememberSaveable(key) { mutableStateOf(false) }
+    val run = remember(rawRun) { rawRun.flatMap { if (it is ToolPart) splitExecute(it) else listOf(it) } }
     val folded = display.group && run.size >= 2
     val rows: @Composable () -> Unit = {
         run.forEachIndexed { i, item ->
@@ -325,19 +497,20 @@ private fun ToolRun(
             val failed = run.any { it is ToolPart && it.state is ToolState.Error }
             Row(
                 Modifier
+                    .fillMaxWidth()
                     .clickable(role = Role.Button, onClickLabel = actionLabel) { open = !open }
                     .semantics(mergeDescendants = true) { stateDescription = stateText }
                     .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                OcIcon(if (open) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(20.dp))
                 if (live) LoadingIndicator(Modifier.size(24.dp))
                 Text(
                     pluralStringResource(R.plurals.tools_used, run.size, run.size),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OcIcon(if (open) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(20.dp))
             }
         }
     }

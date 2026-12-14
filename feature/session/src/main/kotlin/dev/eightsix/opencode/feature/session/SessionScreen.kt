@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -101,6 +103,7 @@ fun SessionScreen(
     onOpenSession: (String) -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenFiles: (String) -> Unit,
+    onOpenFile: (directory: String, path: String) -> Unit,
     modifier: Modifier = Modifier,
     key: String? = null,
     viewModel: SessionViewModel =
@@ -117,7 +120,7 @@ fun SessionScreen(
     val contextState by viewModel.context.collectAsState()
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    var timeline by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf(false) }
     var work by remember { mutableStateOf<WorkKind?>(null) }
     var popup by remember { mutableStateOf(false) }
     val todos = remember(state.messages) { todosOf(state.messages) }
@@ -128,7 +131,6 @@ fun SessionScreen(
     val commands by viewModel.commands.collectAsState()
     val files by viewModel.files.collectAsState()
     val diff by viewModel.diff.collectAsState()
-    var renaming by remember { mutableStateOf(false) }
     val effectiveModel =
         state.session?.model
             ?: state.messages
@@ -141,7 +143,7 @@ fun SessionScreen(
     var barPx by remember { mutableIntStateOf(0) }
     val barDp = with(androidx.compose.ui.platform.LocalDensity.current) { barPx.toDp() }
     val bottomContent: @Composable () -> Unit = {
-        Column(Modifier.navigationBarsPadding().displayCutoutPadding()) {
+        Column(Modifier.displayCutoutPadding()) {
             actionError?.let {
                 Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(it.userMessage(), Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
@@ -182,6 +184,13 @@ fun SessionScreen(
                 onClearMention = viewModel::clearFiles,
                 onPopupChange = { popup = it },
             )
+            // The list scrolls behind the floating composer; only the system bar keeps a solid background.
+            Spacer(
+                Modifier
+                    .fillMaxWidth()
+                    .windowInsetsBottomHeight(WindowInsets.navigationBars)
+                    .background(MaterialTheme.colorScheme.background),
+            )
         }
     }
     Scaffold(
@@ -193,6 +202,15 @@ fun SessionScreen(
                 title = {
                     Text(
                         state.session?.title ?: stringResource(R.string.session_untitled),
+                        Modifier
+                            .clickable(
+                                role = androidx.compose.ui.semantics.Role.Button,
+                                onClickLabel = stringResource(R.string.session_info),
+                            ) {
+                                viewModel.openContext()
+                                info = true
+                            }.fillMaxWidth()
+                            .padding(vertical = 8.dp),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -203,30 +221,19 @@ fun SessionScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = {
+                        state.session
+                            ?.location
+                            ?.directory
+                            ?.let(onOpenFiles)
+                    }) {
+                        OcIcon(OcIcons.FolderOpen, stringResource(R.string.session_files))
+                    }
                     IconButton(onClick = { viewModel.loadDiff() }) { OcIcon(OcIcons.Difference, stringResource(R.string.session_changes)) }
                     IconButton(onClick = onOpenTerminal) { OcIcon(OcIcons.Terminal, stringResource(R.string.session_terminal)) }
                     var menu by remember { mutableStateOf(false) }
                     IconButton(onClick = { menu = true }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.session_menu)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        MenuRow(OcIcons.FolderOpen, R.string.session_files) {
-                            menu = false
-                            state.session
-                                ?.location
-                                ?.directory
-                                ?.let(onOpenFiles)
-                        }
-                        MenuRow(OcIcons.DataUsage, R.string.session_context) {
-                            menu = false
-                            viewModel.openContext()
-                        }
-                        MenuRow(OcIcons.History, R.string.session_timeline) {
-                            menu = false
-                            timeline = true
-                        }
-                        MenuRow(OcIcons.Edit, R.string.session_rename) {
-                            menu = false
-                            renaming = true
-                        }
                         MenuRow(OcIcons.ForkRight, R.string.session_fork) {
                             menu = false
                             viewModel.fork(onOpenSession)
@@ -250,15 +257,22 @@ fun SessionScreen(
         },
     ) { padding ->
         diff?.let { ChangesSheet(it, viewModel::closeDiff) }
-        if (contextState.open) ContextSheet(contextState, viewModel::closeContext)
-        if (timeline) {
-            TimelineSheet(
+        if (info) {
+            SessionInfoSheet(
+                session = state.session,
+                messageCount = state.messages.size,
+                modelName = modelName,
+                context = contextState,
                 turns = remember(state.messages) { turnsOf(state.messages) },
+                onRename = viewModel::rename,
                 onPick = { turn ->
-                    timeline = false
+                    info = false
                     scope.launch { listState.animateScrollToItem((state.messages.size - 1 - turn.messageIndex).coerceAtLeast(0)) }
                 },
-                onDismiss = { timeline = false },
+                onDismiss = {
+                    info = false
+                    viewModel.closeContext()
+                },
             )
         }
         work?.let { kind ->
@@ -301,16 +315,6 @@ fun SessionScreen(
                 },
             )
         }
-        if (renaming) {
-            RenameDialog(
-                state.session?.title.orEmpty(),
-                onConfirm = {
-                    renaming = false
-                    viewModel.rename(it)
-                },
-                onDismiss = { renaming = false },
-            )
-        }
         Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
             when {
                 !state.loaded -> {
@@ -333,9 +337,25 @@ fun SessionScreen(
                 }
 
                 else -> {
+                    val directory =
+                        state.session
+                            ?.location
+                            ?.directory
+                            .orEmpty()
                     CompositionLocalProvider(
                         LocalToolDisplay provides
                             ToolDisplay(appPrefs.toolRows == ToolRowMode.Compact, appPrefs.groupTools, appPrefs.thinking),
+                        LocalTranscriptList provides listState,
+                        dev.eightsix.opencode.core.ui.LocalScrollWideTables provides appPrefs.scrollWideTables,
+                        dev.eightsix.opencode.core.ui.LocalPathOpener provides { path ->
+                            if (path.startsWith(directory + "/")) {
+                                onOpenFile(directory, path.removePrefix(directory + "/"))
+                            } else if (path.startsWith("/")) {
+                                onOpenFile(path.substringBeforeLast('/', "/").ifEmpty { "/" }, path.substringAfterLast('/'))
+                            } else {
+                                onOpenFile(directory, path.removePrefix("./"))
+                            }
+                        },
                     ) {
                         Transcript(
                             state,
@@ -355,7 +375,6 @@ fun SessionScreen(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .wrapContentHeight(align = Alignment.Bottom, unbounded = true)
-                    .background(MaterialTheme.colorScheme.background)
                     .onSizeChanged { barPx = it.height },
             ) { bottomContent() }
         }
@@ -537,6 +556,7 @@ private fun Composer(
                 onValueChange = { value = it },
                 modifier = m,
                 placeholder = { Text(stringResource(R.string.session_composer_hint)) },
+                textStyle = MaterialTheme.typography.bodyLarge,
                 maxLines = if (landscape) 2 else MAX_LINES,
                 colors =
                     TextFieldDefaults.colors(
@@ -552,12 +572,12 @@ private fun Composer(
         }
         val send: @Composable () -> Unit = {
             if (state.isBusy && text.isBlank()) {
-                FilledIconButton(onClick = onStop, modifier = Modifier.size(48.dp)) {
+                FilledIconButton(onClick = onStop, modifier = Modifier.size(44.dp)) {
                     OcIcon(OcIcons.Stop, stringResource(R.string.session_stop))
                 }
             } else {
                 FilledIconButton(
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(44.dp),
                     onClick = {
                         onSend(text, attachments)
                         setText("")
@@ -571,6 +591,8 @@ private fun Composer(
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 2.dp,
+            shadowElevation = 4.dp,
         ) {
             if (landscape) {
                 // One row: the keyboard leaves little height in landscape, and the text must stay visible.
@@ -592,8 +614,14 @@ private fun Composer(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        attach()
-                        ModelChip(modelLabel, variantLabel, onModels, Modifier.weight(1f))
+                        Row(
+                            Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            attach()
+                            ModelChip(modelLabel, variantLabel, onModels, Modifier.weight(1f, fill = false))
+                        }
                         send()
                     }
                 }
@@ -684,14 +712,15 @@ private fun ModelChip(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(48.dp),
+        modifier = modifier.height(40.dp),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        color = androidx.compose.ui.graphics.Color.Transparent,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(
-            Modifier.fillMaxHeight().padding(horizontal = 16.dp),
+            Modifier.fillMaxHeight().padding(start = 14.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
                 label,
@@ -704,6 +733,7 @@ private fun ModelChip(
             if (variant != null && cfg.screenWidthDp >= 320) {
                 Text(variant, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
             }
+            OcIcon(OcIcons.ArrowDropDown, null, Modifier.size(20.dp))
         }
     }
 }

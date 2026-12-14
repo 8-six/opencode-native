@@ -49,6 +49,7 @@ data class ServerSettingsRoute(
 data class FilesRoute(
     val serverId: String,
     val directory: String,
+    val file: String? = null,
 ) : NavKey
 
 @Serializable

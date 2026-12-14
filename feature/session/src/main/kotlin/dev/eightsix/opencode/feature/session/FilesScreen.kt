@@ -1,9 +1,14 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    androidx.compose.foundation.ExperimentalFoundationApi::class,
+)
 
 package dev.eightsix.opencode.feature.session
 
 import android.content.ClipData
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -23,10 +28,12 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -79,19 +86,22 @@ fun FilesScreen(
     directory: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    initialFile: String? = null,
     viewModel: FilesViewModel =
         hiltViewModel<FilesViewModel, FilesViewModel.Factory>(creationCallback = { it.create(serverId, directory) }),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val preview = state.preview
-    var searching by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    BackHandler(enabled = preview != null) { viewModel.closePreview() }
+    LaunchedEffect(initialFile) { initialFile?.let { viewModel.open(FsEntry(it)) } }
+    // A file opened from a link in the chat goes back to the chat, not to the tree.
+    val closePreview = { if (initialFile != null && preview?.entry?.path == initialFile) onBack() else viewModel.closePreview() }
+    BackHandler(enabled = preview != null) { closePreview() }
     if (preview != null) {
-        PreviewPane(preview, onBack = viewModel::closePreview, onRetry = { viewModel.open(preview.entry) }, modifier = modifier)
+        PreviewPane(preview, onBack = closePreview, onRetry = { viewModel.open(preview.entry) }, modifier = modifier)
     } else {
-        val actions = TreeActions(viewModel::search, viewModel::refresh, viewModel::toggle, viewModel::open)
-        TreePane(state, actions, TreeUi(searching, { searching = it }, listState), onBack, modifier)
+        val actions = TreeActions(viewModel::search, viewModel::refresh, viewModel::toggle, viewModel::open, viewModel::toggleChangedOnly)
+        TreePane(state, actions, TreeUi(listState), onBack, modifier)
     }
 }
 
@@ -104,9 +114,7 @@ private fun TreePane(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val searching = ui.searching
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(searching) { if (searching && state.query.isEmpty()) focus.requestFocus() }
+    val searching = state.query.isNotBlank()
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -131,10 +139,6 @@ private fun TreePane(
                     }
                 },
                 actions = {
-                    IconButton(onClick = {
-                        ui.onSearching(!searching)
-                        if (searching) actions.search("")
-                    }) { OcIcon(if (searching) OcIcons.Close else OcIcons.Search, stringResource(R.string.files_search)) }
                     IconButton(onClick = actions.refresh) { OcIcon(OcIcons.Sync, stringResource(R.string.files_refresh)) }
                 },
             )
@@ -145,17 +149,40 @@ private fun TreePane(
             state = ui.listState,
             contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp),
         ) {
-            if (searching) {
-                item(key = "search") {
-                    OutlinedTextField(
-                        value = state.query,
-                        onValueChange = actions.search,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(focus),
-                        placeholder = { Text(stringResource(R.string.files_search_hint)) },
-                        leadingIcon = { OcIcon(OcIcons.Search, null) },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.large,
-                    )
+            stickyHeader(key = "search") {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = state.query,
+                            onValueChange = actions.search,
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text(stringResource(R.string.files_search_hint)) },
+                            leadingIcon = { OcIcon(OcIcons.Search, null) },
+                            trailingIcon = {
+                                if (state.query.isNotEmpty()) {
+                                    IconButton(onClick = { actions.search("") }) {
+                                        OcIcon(OcIcons.Close, stringResource(R.string.files_clear))
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            shape = CircleShape,
+                        )
+                        if (state.status.isNotEmpty()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = !state.changedOnly,
+                                    onClick = { if (state.changedOnly) actions.toggleChanged() },
+                                    label = { Text(stringResource(R.string.files_all)) },
+                                )
+                                FilterChip(
+                                    selected = state.changedOnly,
+                                    onClick = { if (!state.changedOnly) actions.toggleChanged() },
+                                    label = { Text(stringResource(R.string.files_changed, state.status.size)) },
+                                )
+                            }
+                        }
+                    }
                 }
             }
             val results = state.results
@@ -165,8 +192,11 @@ private fun TreePane(
                         item(key = "none") { Notice(stringResource(R.string.files_no_matches)) }
                     }
                     items(results.orEmpty(), key = { "r" + it.path }) { e ->
+                        val st = state.status[e.path]?.let { changeStyle(it.status) }
                         ListItem(
-                            headlineContent = { Text(e.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
+                            headlineContent = {
+                                Text(e.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, color = st?.color ?: Color.Unspecified)
+                            },
                             supportingContent =
                                 e.path.takeIf { it != e.name }?.let { p ->
                                     { Text(p, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) }
@@ -176,6 +206,10 @@ private fun TreePane(
                             modifier = Modifier.clickable(role = Role.Button) { actions.open(e) },
                         )
                     }
+                }
+
+                state.changedOnly -> {
+                    changedItems(state, actions)
                 }
 
                 else -> {
@@ -217,6 +251,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.treeItems(
         }
     }
     walk(ROOT, 0)
+    val dirtyDirs =
+        state.status.keys
+            .flatMap { p -> p.split('/').dropLast(1).runningReduce { acc, s -> "$acc/$s" } }
+            .toSet()
     items(rows.size, key = { rows[it].first?.path ?: ("empty" + it) }) { i ->
         val (entry, depth) = rows[i]
         if (entry == null) {
@@ -233,6 +271,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.treeItems(
                 depth,
                 expanded = entry.path in state.expanded,
                 loading = entry.path in state.loading,
+                status = state.status[entry.path],
+                dirty = entry.isDirectory && dirtyDirs.contains(entry.path),
                 onClick = { if (entry.isDirectory) actions.toggle(entry) else actions.open(entry) },
             )
         }
@@ -240,8 +280,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.treeItems(
 }
 
 internal class TreeUi(
-    val searching: Boolean,
-    val onSearching: (Boolean) -> Unit,
     val listState: LazyListState,
 )
 
@@ -250,9 +288,38 @@ internal class TreeActions(
     val refresh: () -> Unit,
     val toggle: (FsEntry) -> Unit,
     val open: (FsEntry) -> Unit,
+    val toggleChanged: () -> Unit,
 )
 
 private val INDENT = 20.dp
+private const val IGNORED_ALPHA = 0.5f
+
+private val IGNORED_NAMES =
+    setOf(".git", "build", "node_modules", "target", ".gradle", "dist", ".idea", ".next", "__pycache__", ".DS_Store")
+
+/** The server has no ignore list, so the usual build and tool folders are dimmed by name. */
+private fun isIgnoredName(name: String) = name in IGNORED_NAMES
+
+private fun androidx.compose.foundation.lazy.LazyListScope.changedItems(
+    state: FilesState,
+    actions: TreeActions,
+) {
+    val files = state.status.values.sortedBy { it.file }
+    items(files, key = { "c" + it.file }) { s ->
+        val style = changeStyle(s.status)
+        val entry = FsEntry(s.file)
+        ListItem(
+            headlineContent = { Text(entry.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, color = style.color) },
+            supportingContent = {
+                Text(s.file.substringBeforeLast('/', ""), maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+            },
+            leadingContent = { OcIcon(fileIcon(entry), null) },
+            trailingContent = { Text(style.letter, style = MaterialTheme.typography.labelLarge, color = style.color) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = Modifier.clickable(role = Role.Button) { actions.open(entry) },
+        )
+    }
+}
 
 @Composable
 private fun TreeRow(
@@ -260,11 +327,36 @@ private fun TreeRow(
     depth: Int,
     expanded: Boolean,
     loading: Boolean,
+    status: dev.eightsix.opencode.core.model.VcsFileStatus?,
+    dirty: Boolean,
     onClick: () -> Unit,
 ) {
+    val change = status?.let { changeStyle(it.status) }
+    val dirtyColor = changeStyle("modified").color
+    val ignored = isIgnoredName(entry.name)
     val stateText = stringResource(if (expanded) R.string.files_expanded else R.string.files_collapsed)
     ListItem(
-        headlineContent = { Text(entry.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
+        headlineContent = {
+            Text(
+                entry.name,
+                maxLines = 1,
+                overflow = TextOverflow.MiddleEllipsis,
+                color =
+                    when {
+                        change != null -> change.color
+                        dirty -> dirtyColor
+                        ignored -> MaterialTheme.colorScheme.onSurface.copy(alpha = IGNORED_ALPHA)
+                        else -> Color.Unspecified
+                    },
+            )
+        },
+        trailingContent = {
+            if (change != null) {
+                Text(change.letter, style = MaterialTheme.typography.labelLarge, color = change.color)
+            } else if (dirty) {
+                Box(Modifier.size(8.dp).background(dirtyColor, CircleShape))
+            }
+        },
         leadingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.width(INDENT * depth))

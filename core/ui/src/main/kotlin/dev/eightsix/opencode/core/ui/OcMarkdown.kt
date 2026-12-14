@@ -59,6 +59,25 @@ private val parser: Parser =
         .extensions(listOf(StrikethroughExtension.create(), TablesExtension.create(), TaskListItemsExtension.create()))
         .build()
 
+/** Tables scroll sideways when true (Settings > Conversation). */
+val LocalScrollWideTables = androidx.compose.runtime.compositionLocalOf { true }
+
+/** Called with a file path found in the text (plain or in backticks); null leaves paths as plain text. */
+val LocalPathOpener = androidx.compose.runtime.compositionLocalOf<((String) -> Unit)?> { null }
+
+private val pathRegex =
+    Regex(
+        "(?<![\\w/.~@:-])(?:~|\\.{1,2})?(?:/[\\w.@+-]+)+\\.\\w{1,8}(?::\\d+)?(?![\\w/])" +
+            "|(?<![\\w/.@-])[\\w.@+-]+(?:/[\\w.@+-]+)+\\.\\w{1,8}(?::\\d+)?(?![\\w/])" +
+            "|(?<![\\w/.@-])[\\w-]+\\.(?:kt|kts|java|xml|json|md|toml|yml|yaml|rs|ts|tsx|js|py|sh|gradle|txt|sql|html|css|lock|properties)(?::\\d+)?(?![\\w/])",
+    )
+
+private fun isPath(s: String): Boolean = pathRegex.matchEntire(s) != null
+
+/** The path without a trailing :line. */
+private fun stripLine(raw: String): String =
+    if (raw.substringAfterLast(':', "").let { it.isNotEmpty() && it.all(Char::isDigit) }) raw.substringBeforeLast(':') else raw
+
 /** CommonMark renderer for assistant text (10 §8). Headings, lists, quotes, fenced code, inline styles and links. */
 @Composable
 fun OcMarkdown(
@@ -101,12 +120,12 @@ private fun Block(
 ) {
     when (node) {
         is Paragraph -> {
-            Text(inline(node, link, MaterialTheme.colorScheme.surfaceContainerHighest), style = typo.bodyLarge)
+            Text(inline(node, link, MaterialTheme.colorScheme.surfaceContainerHighest, LocalPathOpener.current), style = typo.bodyLarge)
         }
 
         is Heading -> {
             Text(
-                inline(node, link, MaterialTheme.colorScheme.surfaceContainerHighest),
+                inline(node, link, MaterialTheme.colorScheme.surfaceContainerHighest, LocalPathOpener.current),
                 style =
                     when (node.level) {
                         1 -> typo.headlineSmall;
@@ -194,8 +213,10 @@ private fun MdTable(
     typo: androidx.compose.material3.Typography,
 ) {
     val codeBg = MaterialTheme.colorScheme.surfaceContainerHighest
+    val scrolls = LocalScrollWideTables.current
+    val opener = LocalPathOpener.current
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(12.dp)) {
-        Column(Modifier.horizontalScroll(rememberScrollState()).padding(8.dp)) {
+        Column((if (scrolls) Modifier.horizontalScroll(rememberScrollState()) else Modifier.fillMaxWidth()).padding(8.dp)) {
             var section = table.firstChild
             while (section != null) {
                 val header = section is TableHead
@@ -205,8 +226,9 @@ private fun MdTable(
                         var cell = row.firstChild
                         while (cell != null) {
                             Text(
-                                inline(cell, link, codeBg),
-                                Modifier.width(CellWidth).padding(horizontal = 6.dp, vertical = 4.dp),
+                                inline(cell, link, codeBg, opener),
+                                (if (scrolls) Modifier.width(CellWidth) else Modifier.weight(1f))
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
                                 style = typo.bodyMedium,
                                 fontWeight = if (header) FontWeight.SemiBold else null,
                             )
@@ -241,18 +263,20 @@ private fun inline(
     parent: Node,
     link: androidx.compose.ui.graphics.Color,
     codeBg: androidx.compose.ui.graphics.Color,
-): AnnotatedString = buildAnnotatedString { appendInline(parent, link, codeBg) }
+    opener: ((String) -> Unit)? = null,
+): AnnotatedString = buildAnnotatedString { appendInline(parent, link, codeBg, opener) }
 
 private fun AnnotatedString.Builder.appendInline(
     parent: Node,
     linkColor: androidx.compose.ui.graphics.Color,
     codeBg: androidx.compose.ui.graphics.Color,
+    opener: ((String) -> Unit)?,
 ) {
     var n = parent.firstChild
     while (n != null) {
         when (n) {
             is MdText -> {
-                append(n.literal)
+                appendWithPaths(n.literal, linkColor, opener)
             }
 
             is SoftLineBreak -> {
@@ -264,34 +288,68 @@ private fun AnnotatedString.Builder.appendInline(
             }
 
             is Code -> {
-                withStyle(SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 0.9.em, background = codeBg)) { append(n.literal) }
+                val style = SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 0.9.em, background = codeBg)
+                if (opener != null && isPath(n.literal)) {
+                    withLink(pathLink(n.literal, linkColor, opener)) { withStyle(style) { append(n.literal) } }
+                } else {
+                    withStyle(style) { append(n.literal) }
+                }
             }
 
             is StrongEmphasis -> {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { appendInline(n, linkColor, codeBg) }
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { appendInline(n, linkColor, codeBg, opener) }
             }
 
             is Emphasis -> {
-                withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { appendInline(n, linkColor, codeBg) }
+                withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { appendInline(n, linkColor, codeBg, opener) }
             }
 
             is Strikethrough -> {
-                withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { appendInline(n, linkColor, codeBg) }
+                withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { appendInline(n, linkColor, codeBg, opener) }
             }
 
             is Link -> {
                 withLink(
                     LinkAnnotation
                         .Url(n.destination, TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))),
-                ) { appendInline(n, linkColor, codeBg) }
+                ) { appendInline(n, linkColor, codeBg, opener) }
             }
 
             else -> {
-                appendInline(n, linkColor, codeBg)
+                appendInline(n, linkColor, codeBg, opener)
             }
         }
         n = n.next
     }
+}
+
+private fun pathLink(
+    raw: String,
+    color: androidx.compose.ui.graphics.Color,
+    opener: (String) -> Unit,
+): LinkAnnotation =
+    LinkAnnotation.Clickable(
+        tag = raw,
+        styles = TextLinkStyles(SpanStyle(color = color, textDecoration = TextDecoration.Underline)),
+        linkInteractionListener = { opener(stripLine(raw)) },
+    )
+
+private fun AnnotatedString.Builder.appendWithPaths(
+    text: String,
+    color: androidx.compose.ui.graphics.Color,
+    opener: ((String) -> Unit)?,
+) {
+    if (opener == null) {
+        append(text)
+        return
+    }
+    var last = 0
+    for (m in pathRegex.findAll(text)) {
+        append(text.substring(last, m.range.first))
+        withLink(pathLink(m.value, color, opener)) { append(m.value) }
+        last = m.range.last + 1
+    }
+    append(text.substring(last))
 }
 
 @Suppress("unused")

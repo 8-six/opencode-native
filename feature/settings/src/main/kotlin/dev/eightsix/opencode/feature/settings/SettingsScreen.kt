@@ -171,6 +171,14 @@ fun SettingsScreen(
                         prefs.groupTools,
                     ) { v -> viewModel.update { it.copy(groupTools = v) } }
                 }
+                item {
+                    SwitchRow(
+                        OcIcons.WrapText,
+                        R.string.settings_wide_tables,
+                        R.string.settings_wide_tables_desc,
+                        prefs.scrollWideTables,
+                    ) { v -> viewModel.update { it.copy(scrollWideTables = v) } }
+                }
             }
             Group(R.string.settings_behavior) {
                 item {

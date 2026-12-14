@@ -48,12 +48,12 @@ fun AttachButton(
         }
     FilledTonalIconButton(
         onClick = { launcher.launch("image/*") },
-        modifier = modifier.size(48.dp),
+        modifier = modifier.size(44.dp),
         shape = shape,
         colors =
             androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.secondary,
-                contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSecondary,
+                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
             ),
     ) {
         OcIcon(OcIcons.Add, stringResource(R.string.session_attach))

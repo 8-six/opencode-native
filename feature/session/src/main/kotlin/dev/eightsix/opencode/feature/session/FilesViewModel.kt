@@ -40,6 +40,9 @@ data class FilesState(
     val preview: FilePreview? = null,
     val query: String = "",
     val results: List<FsEntry>? = null,
+    /** Git status of each changed file, keyed by its path relative to [directory]. */
+    val status: Map<String, dev.eightsix.opencode.core.model.VcsFileStatus> = emptyMap(),
+    val changedOnly: Boolean = false,
 )
 
 @HiltViewModel(assistedFactory = FilesViewModel.Factory::class)
@@ -64,7 +67,17 @@ class FilesViewModel
 
         init {
             load(ROOT)
+            loadStatus()
         }
+
+        private fun loadStatus() {
+            viewModelScope.launch {
+                val list = runCatching { api().vcsStatus(directory) }.getOrDefault(emptyList())
+                _state.update { it.copy(status = list.associateBy { s -> s.file }) }
+            }
+        }
+
+        fun toggleChangedOnly() = _state.update { it.copy(changedOnly = !it.changedOnly) }
 
         private suspend fun api() = manager.connections.value[serverId]?.api ?: manager.connection(serverId)?.api ?: error("Not connected")
 
@@ -86,10 +99,11 @@ class FilesViewModel
             }
         }
 
+        /** Reloads in place: the old rows stay until the new ones arrive, so the list keeps its scroll position. */
         fun refresh() {
-            _state.update { it.copy(children = emptyMap()) }
             load(ROOT)
             _state.value.expanded.forEach(::load)
+            loadStatus()
         }
 
         fun toggle(entry: FsEntry) {

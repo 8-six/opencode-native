@@ -163,10 +163,11 @@ fun OpenCodeApp(
                         onOpenSession = { backStack.add(SessionRoute(key.serverId, it)) },
                         onOpenTerminal = { backStack.add(TerminalRoute(key.serverId, key.sessionId)) },
                         onOpenFiles = { backStack.add(FilesRoute(key.serverId, it)) },
+                        onOpenFile = { dir, path -> backStack.add(FilesRoute(key.serverId, dir, path)) },
                     )
                 }
                 entry<FilesRoute> { key ->
-                    FilesScreen(key.serverId, key.directory, onBack = { backStack.removeLastOrNull() })
+                    FilesScreen(key.serverId, key.directory, onBack = { backStack.removeLastOrNull() }, initialFile = key.file)
                 }
                 entry<TerminalRoute> { key ->
                     TerminalScreen(key.serverId, key.sessionId, onBack = { backStack.removeLastOrNull() })
@@ -241,6 +242,7 @@ private fun HomeEntry(
                         onOpenSession = { selected = it },
                         onOpenTerminal = { onOpenTerminal(open) },
                         onOpenFiles = onOpenFiles,
+                        onOpenFile = { dir, _ -> onOpenFiles(dir) },
                         modifier = Modifier.weight(DETAIL_WEIGHT),
                         key = open,
                     )

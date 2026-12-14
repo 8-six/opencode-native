@@ -137,6 +137,7 @@ data class SystemMessage(
     override val time: MessageTime = MessageTime(),
     val text: String = "",
     val description: String? = null,
+    val metadata: JsonObject? = null,
 ) : Message
 
 @Serializable
@@ -173,6 +174,7 @@ data class CompactionMessage(
     val status: String = "running",
     val reason: String = "auto",
     val summary: String = "",
+    val tokens: TokenUsage? = null,
     val error: StructuredError? = null,
 ) : Message
 
