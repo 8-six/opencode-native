@@ -1,5 +1,6 @@
 package dev.eightsix.opencode.feature.session
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -190,38 +193,71 @@ private fun androidx.compose.foundation.lazy.LazyListScope.bucketRows(
     usage: ContextUsage,
 ) {
     if (rows.isEmpty()) return
-    item(key = "h$title") { SectionTitle(title, compactTokens(rows.sumOf { it.tokens })) }
-    items(rows.size, key = { rows[it].id }) { i ->
-        val b = rows[i]
-        androidx.compose.material3.Surface(
-            Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            shape = groupedShape(i, rows.size),
-        ) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.padding(end = 12.dp).size(12.dp).background(bucketColor(usage.buckets.indexOf(b)), CircleShape))
-                Column(Modifier.weight(1f)) {
-                    Text(bucketLabel(b.id), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+    item(key = "grid$title") { BucketGrid(title, rows, usage) }
+}
+
+/** Buckets two per row; six show by default so the section keeps a fixed height, the rest unfold on request. */
+@Composable
+private fun BucketGrid(
+    title: Int,
+    rows: List<ContextBucket>,
+    usage: ContextUsage,
+) {
+    var all by androidx.compose.runtime.saveable
+        .rememberSaveable(title) { androidx.compose.runtime.mutableStateOf(false) }
+    val shown = if (all) rows else rows.take(COLLAPSED_BUCKETS)
+    Column(Modifier.fillMaxWidth().animateContentSize()) {
+        SectionTitle(title, compactTokens(rows.sumOf { it.tokens }))
+        androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
+            Column(Modifier.fillMaxWidth().padding(8.dp)) {
+                shown.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth()) {
+                        pair.forEach { b -> BucketCell(b, usage.buckets.indexOf(b), Modifier.weight(1f)) }
+                        if (pair.size == 1) Box(Modifier.weight(1f))
+                    }
                 }
-                Column(Modifier.width(72.dp), horizontalAlignment = Alignment.End) {
-                    Text(compactTokens(b.tokens), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        percent(b.tokens, usage.total),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            }
+        }
+        if (rows.size > COLLAPSED_BUCKETS) {
+            androidx.compose.material3.TextButton(onClick = { all = !all }) {
+                Text(stringResource(if (all) R.string.ctx_less else R.string.ctx_more, rows.size - COLLAPSED_BUCKETS))
             }
         }
     }
 }
 
 @Composable
+private fun BucketCell(
+    b: ContextBucket,
+    index: Int,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier.height(40.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.padding(end = 8.dp).size(8.dp).background(bucketColor(index), CircleShape))
+        Text(
+            bucketLabel(b.id),
+            Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            compactTokens(b.tokens),
+            style = MaterialTheme.typography.labelLarge,
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private const val COLLAPSED_BUCKETS = 6
+
+@Composable
 private fun SectionTitle(
     title: Int,
     total: String,
 ) {
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 6.dp)) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp)) {
         Text(
             stringResource(title),
             Modifier.weight(1f).semantics { heading() },

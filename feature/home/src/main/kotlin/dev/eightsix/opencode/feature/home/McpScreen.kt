@@ -87,7 +87,8 @@ internal fun McpContent(
                     IconButton(onClick = onBack) { OcIcon(OcIcons.ArrowBack, stringResource(UiR.string.action_back)) }
                 },
                 actions = {
-                    IconButton(onClick = onRefresh, enabled = !state.loading) { OcIcon(OcIcons.Sync, stringResource(R.string.mcp_refresh)) }
+                    dev.eightsix.opencode.core.ui
+                        .RefreshButton(onClick = onRefresh, description = stringResource(R.string.mcp_refresh), loading = state.loading)
                 },
             )
         },

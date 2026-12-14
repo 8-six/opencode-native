@@ -183,6 +183,12 @@ class SessionViewModel
             viewModelScope.launch { report(c.switchModel(ref)) }
         }
 
+        /** Changes the effort without closing the sheet, so the slider stays where the user left it. */
+        fun chooseEffort(ref: dev.eightsix.opencode.core.model.ModelRef) {
+            val c = controller.value ?: return
+            viewModelScope.launch { report(c.switchModel(ref)) }
+        }
+
         fun chooseAgent(id: String) {
             val c = controller.value ?: return
             sheet.value = null

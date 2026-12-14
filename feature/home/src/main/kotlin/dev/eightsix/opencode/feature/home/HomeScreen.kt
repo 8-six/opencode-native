@@ -276,7 +276,7 @@ fun HomeScreen(
         }
     }
     picking?.let { mode ->
-        ModalBottomSheet(onDismissRequest = { picking = null }) {
+        dev.eightsix.opencode.core.ui.OcModalSheet(onDismissRequest = { picking = null }) {
             Text(
                 stringResource(if (mode == ProjectPick.Files) R.string.home_browse_files else R.string.home_choose_project),
                 Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
@@ -352,7 +352,12 @@ private fun ProjectCard(
         onClick = onClick,
         modifier = Modifier.width(176.dp),
         shape = MaterialTheme.shapes.large,
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        color =
+            androidx.compose.animation
+                .animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                    label = "project",
+                ).value,
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

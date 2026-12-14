@@ -38,9 +38,13 @@ fun OpenCodeTheme(
         }
     val context = LocalContext.current
     val scheme: ColorScheme =
-        remember(prefs.colorSource, prefs.seedColor, prefs.pureBlack, dark) {
+        remember(prefs.palette, prefs.colorSource, prefs.seedColor, prefs.pureBlack, dark) {
             val base =
                 when {
+                    paletteScheme(prefs.palette, dark) != null -> {
+                        paletteScheme(prefs.palette, dark)!!
+                    }
+
                     prefs.colorSource == ColorSourceKind.Dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
                         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
                     }

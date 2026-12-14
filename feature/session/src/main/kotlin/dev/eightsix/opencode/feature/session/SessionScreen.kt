@@ -126,8 +126,15 @@ fun SessionScreen(
     val jobs by viewModel.jobs.collectAsState()
     val contextState by viewModel.context.collectAsState()
     val listState = rememberLazyListState()
+    val view = androidx.compose.ui.platform.LocalView.current
+    val keepOn = appPrefs.keepScreenOn && state.isBusy
+    androidx.compose.runtime.DisposableEffect(keepOn) {
+        view.keepScreenOn = keepOn
+        onDispose { view.keepScreenOn = false }
+    }
     val scope = rememberCoroutineScope()
     var info by remember { mutableStateOf(false) }
+    var agentSheet by remember { mutableStateOf(false) }
     var work by remember { mutableStateOf<WorkKind?>(null) }
     var popup by remember { mutableStateOf(false) }
     val todos = remember(state.messages) { todosOf(state.messages) }
@@ -174,6 +181,12 @@ fun SessionScreen(
                 state,
                 modelLabel = modelName,
                 variantLabel = effectiveModel?.variant?.replaceFirstChar { it.uppercase() },
+                providerId = effectiveModel?.providerID,
+                agentLabel = (state.session?.agent ?: defaultAgentId)?.let { agentNames[it] ?: it },
+                onAgents = {
+                    agentSheet = true
+                    viewModel.openSheet()
+                },
                 onModels = viewModel::openSheet,
                 onSend = viewModel::send,
                 attachments = attachments,
@@ -266,6 +279,7 @@ fun SessionScreen(
                 session = state.session,
                 messageCount = state.messages.size,
                 modelName = modelName,
+                effort = effectiveModel?.variant?.replaceFirstChar { it.uppercase() },
                 context = contextState,
                 turns = remember(state.messages) { turnsOf(state.messages) },
                 onRename = viewModel::rename,
@@ -289,17 +303,31 @@ fun SessionScreen(
                     jobs.none { (it.kind == "subagent") == (kind == WorkKind.Agents) }
                 }
             LaunchedEffect(empty) { if (empty) work = null }
-            WorkSheet(kind, jobs, todos, viewModel::cancelJob) { work = null }
+            WorkSheet(kind, jobs, todos, viewModel::cancelJob, onDismiss = { work = null })
         }
         sheet?.let {
-            ModelSheet(
-                it,
-                current = effectiveModel,
-                currentAgent = state.session?.agent ?: defaultAgentId,
-                onModel = viewModel::chooseModel,
-                onAgent = viewModel::chooseAgent,
-                onDismiss = viewModel::closeSheet,
-            )
+            if (agentSheet) {
+                AgentSheet(
+                    it.agents,
+                    current = state.session?.agent ?: defaultAgentId,
+                    onAgent = {
+                        agentSheet = false
+                        viewModel.chooseAgent(it)
+                    },
+                    onDismiss = {
+                        agentSheet = false
+                        viewModel.closeSheet()
+                    },
+                )
+            } else {
+                ModelSheet(
+                    it,
+                    current = effectiveModel,
+                    onModel = viewModel::chooseModel,
+                    onEffort = viewModel::chooseEffort,
+                    onDismiss = viewModel::closeSheet,
+                )
+            }
         }
         if (confirmDelete) {
             androidx.compose.material3.AlertDialog(
@@ -353,6 +381,11 @@ fun SessionScreen(
                             LocalToolDisplay provides
                                 ToolDisplay(appPrefs.toolRows == ToolRowMode.Compact, appPrefs.groupTools, appPrefs.thinking),
                             LocalTranscriptList provides listState,
+                            androidx.compose.ui.platform.LocalDensity provides
+                                androidx.compose.ui.unit.Density(
+                                    androidx.compose.ui.platform.LocalDensity.current.density,
+                                    androidx.compose.ui.platform.LocalDensity.current.fontScale * appPrefs.transcriptTextPercent / PERCENT,
+                                ),
                             dev.eightsix.opencode.core.ui.LocalScrollWideTables provides appPrefs.scrollWideTables,
                             dev.eightsix.opencode.core.ui.LocalPathOpener provides { path ->
                                 if (path.startsWith(directory + "/")) {
@@ -411,7 +444,7 @@ private fun Transcript(
         contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = bottomInset + 10.dp),
     ) {
         // Spacing sits on each message, not between items, so a message that draws nothing adds no gap.
-        items(items, key = { it.id }) { MessageItem(it, onRevert, Modifier.padding(vertical = 6.dp)) }
+        items(items, key = { it.id }) { MessageItem(it, onRevert, Modifier.animateItem().padding(vertical = 6.dp)) }
         if (state.loadingOlder) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
     }
 }
@@ -446,6 +479,9 @@ private fun Composer(
     state: TranscriptState,
     modelLabel: String,
     variantLabel: String?,
+    providerId: String?,
+    agentLabel: String?,
+    onAgents: () -> Unit,
     onModels: () -> Unit,
     onSend: (String, List<dev.eightsix.opencode.core.network.PromptFileInput>) -> Unit,
     attachments: List<dev.eightsix.opencode.core.network.PromptFileInput>,
@@ -600,7 +636,8 @@ private fun Composer(
                     ) {
                         attach()
                         field(Modifier.weight(1f))
-                        ModelChip(modelLabel, variantLabel, onModels, Modifier.widthIn(max = 200.dp))
+                        AgentChip(agentLabel, onAgents)
+                        ModelChip(modelLabel, variantLabel, providerId, onModels, Modifier.widthIn(max = 200.dp))
                         send()
                     }
                 } else {
@@ -617,7 +654,8 @@ private fun Composer(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 attach()
-                                ModelChip(modelLabel, variantLabel, onModels, Modifier.weight(1f, fill = false))
+                                ModelChip(modelLabel, variantLabel, providerId, onModels, Modifier.weight(1f, fill = false))
+                                AgentChip(agentLabel, onAgents)
                             }
                             send()
                         }
@@ -642,6 +680,7 @@ private fun SuggestionList(
 }
 
 private const val SCRIM_ALPHA = 0.32f
+private const val PERCENT = 100f
 private const val MAX_RESOURCES = 3
 private const val MAX_SUGGESTIONS = 5
 private const val SUGGESTION_MAX_SCREEN_FRACTION = 0.4f
@@ -705,6 +744,7 @@ private fun modelLabel(id: String): String =
 private fun ModelChip(
     label: String,
     variant: String?,
+    providerId: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -720,6 +760,10 @@ private fun ModelChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            if (providerId != null) {
+                dev.eightsix.opencode.core.ui
+                    .ProviderBadge(providerId, size = 20.dp)
+            }
             Text(
                 label,
                 Modifier.weight(1f, fill = false),
@@ -731,6 +775,30 @@ private fun ModelChip(
             if (variant != null && cfg.screenWidthDp >= 320) {
                 Text(variant, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
             }
+        }
+    }
+}
+
+/** The active agent; opens its own drawer. */
+@Composable
+private fun AgentChip(
+    label: String?,
+    onClick: () -> Unit,
+) {
+    if (label == null) return
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.height(40.dp),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            OcIcon(OcIcons.SmartToy, null, Modifier.size(18.dp))
+            Text(label.replaceFirstChar { it.uppercase() }, maxLines = 1, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

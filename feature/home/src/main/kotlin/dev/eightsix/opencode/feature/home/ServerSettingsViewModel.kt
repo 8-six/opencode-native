@@ -25,6 +25,8 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -39,6 +41,26 @@ data class ServerSettingsState(
     val failed: Boolean = false,
     val attempt: ConnectAttempt? = null,
     val connectError: AppError? = null,
+)
+
+/** Live facts about the server: latency samples, identity, usage totals and the editable config keys. */
+data class Overview(
+    val name: String = "",
+    val url: String = "",
+    val info: dev.eightsix.opencode.core.model.ServerInfo? = null,
+    /** Round-trip time of the last samples in ms; null where the request failed. Oldest first. */
+    val latency: List<Int?> = emptyList(),
+    val stats: UsageStats? = null,
+    val config: kotlinx.serialization.json.JsonObject? = null,
+    val shells: List<String> = emptyList(),
+)
+
+data class UsageStats(
+    val sessions: Int,
+    val prompts: Int,
+    val steps: Int,
+    val cost: Double,
+    val activity: List<Int>,
 )
 
 /** An integration sign-in in progress: OAuth (open [url], maybe paste a code) or a server-side command. */
@@ -68,8 +90,52 @@ class ServerSettingsViewModel
         private val _state = MutableStateFlow(ServerSettingsState())
         val state: StateFlow<ServerSettingsState> = _state.asStateFlow()
 
+        private val _overview = MutableStateFlow(Overview())
+        val overview: StateFlow<Overview> = _overview.asStateFlow()
+
         init {
             refresh()
+            poll()
+        }
+
+        /** Pings the server every few seconds; the samples draw the pulse graph. */
+        private fun poll() {
+            viewModelScope.launch {
+                val conn = manager.connection(serverId) ?: return@launch
+                _overview.update { it.copy(name = conn.profile.name, url = conn.activeUrl) }
+                while (true) {
+                    val start = System.nanoTime()
+                    val info = runCatching { conn.api.serverInfo() }.getOrNull()
+                    val ms = info?.let { ((System.nanoTime() - start) / NANOS_PER_MS).toInt() }
+                    _overview.update { o ->
+                        o.copy(info = info ?: o.info, url = conn.activeUrl, latency = (o.latency + ms).takeLast(SAMPLES))
+                    }
+                    delay(POLL_PING_MS)
+                }
+            }
+        }
+
+        private suspend fun loadExtras() {
+            val api = manager.connection(serverId)?.api ?: return
+            val stats = runCatching { api.experimentalSessionStats(tools = "none") }.getOrNull()?.let(::parseStats)
+            val config = runCatching { api.configGet() }.getOrNull()?.let(::parseConfig)
+            val shells = runCatching { api.configShells() }.getOrNull()?.let(::parseShells).orEmpty()
+            _overview.update { it.copy(stats = stats, config = config ?: it.config, shells = shells) }
+        }
+
+        fun setShell(path: String) = patchConfig(buildJsonObject { put("shell", path) })
+
+        fun setExperimental(
+            key: String,
+            on: Boolean,
+        ) = patchConfig(buildJsonObject { put("experimental", buildJsonObject { put(key, on) }) })
+
+        private fun patchConfig(body: kotlinx.serialization.json.JsonObject) {
+            val api = manager.connections.value[serverId]?.api ?: return
+            viewModelScope.launch {
+                runCatching { api.experimentalConfigUpdate(body) }.onFailure(::fail)
+                loadExtras()
+            }
         }
 
         fun refresh() {
@@ -80,6 +146,7 @@ class ServerSettingsViewModel
                     return@launch
                 }
                 _state.update { it.copy(loading = true, failed = false) }
+                launch { loadExtras() }
                 coroutineScope {
                     val providers = async { runCatching { api.providerList() } }
                     val integrations = async { runCatching { api.integrationList() } }
@@ -253,7 +320,53 @@ class ServerSettingsViewModel
             }
         }
 
+        private fun parseStats(response: JsonElement): UsageStats? {
+            val d =
+                (response as? kotlinx.serialization.json.JsonObject)?.let { (it["data"] as? kotlinx.serialization.json.JsonObject) ?: it }
+                    ?: return null
+
+            fun num(k: String) = (d[k] as? kotlinx.serialization.json.JsonPrimitive)?.doubleOrNull ?: 0.0
+            val activity =
+                (d["activity"] as? kotlinx.serialization.json.JsonArray).orEmpty().map {
+                    ((it as? kotlinx.serialization.json.JsonObject)?.get("steps") as? kotlinx.serialization.json.JsonPrimitive)?.intOrNull
+                        ?: 0
+                }
+            return UsageStats(num("sessions").toInt(), num("prompts").toInt(), num("steps").toInt(), num("cost"), activity)
+        }
+
+        /** The config answer is a list of documents; the newest document's info wins key by key. */
+        private fun parseConfig(response: JsonElement): kotlinx.serialization.json.JsonObject? {
+            val list =
+                (response as? kotlinx.serialization.json.JsonArray)
+                    ?: ((response as? kotlinx.serialization.json.JsonObject)?.get("data") as? kotlinx.serialization.json.JsonArray)
+                    ?: return null
+            val merged = mutableMapOf<String, JsonElement>()
+            list.forEach { entry ->
+                ((entry as? kotlinx.serialization.json.JsonObject)?.get("info") as? kotlinx.serialization.json.JsonObject)?.let {
+                    merged += it
+                }
+            }
+            return kotlinx.serialization.json.JsonObject(merged)
+        }
+
+        private fun parseShells(response: JsonElement): List<String> {
+            val list =
+                (response as? kotlinx.serialization.json.JsonArray)
+                    ?: ((response as? kotlinx.serialization.json.JsonObject)?.get("data") as? kotlinx.serialization.json.JsonArray)
+                    ?: return emptyList()
+            return list.mapNotNull {
+                when (it) {
+                    is kotlinx.serialization.json.JsonPrimitive -> it.contentOrNull
+                    is kotlinx.serialization.json.JsonObject -> (it["path"] ?: it["name"])?.jsonPrimitive?.contentOrNull
+                    else -> null
+                }
+            }
+        }
+
         private companion object {
             const val POLL_MS = 2_000L
+            const val POLL_PING_MS = 3_000L
+            const val SAMPLES = 40
+            const val NANOS_PER_MS = 1_000_000L
         }
     }

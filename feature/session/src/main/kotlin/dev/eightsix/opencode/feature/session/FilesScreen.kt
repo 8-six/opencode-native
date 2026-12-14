@@ -8,6 +8,7 @@ package dev.eightsix.opencode.feature.session
 
 import android.content.ClipData
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -141,7 +143,8 @@ private fun TreePane(
                     }
                 },
                 actions = {
-                    IconButton(onClick = actions.refresh) { OcIcon(OcIcons.Sync, stringResource(R.string.files_refresh)) }
+                    dev.eightsix.opencode.core.ui
+                        .RefreshButton(onClick = actions.refresh, description = stringResource(R.string.files_refresh))
                 },
             )
         },
@@ -170,6 +173,7 @@ private fun TreePane(
                             singleLine = true,
                             shape = CircleShape,
                         )
+                        GitSummary(state)
                         if (state.status.isNotEmpty()) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(
@@ -276,6 +280,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.treeItems(
                 status = state.status[entry.path],
                 dirty = entry.isDirectory && dirtyDirs.contains(entry.path),
                 onClick = { if (entry.isDirectory) actions.toggle(entry) else actions.open(entry) },
+                modifier = Modifier.animateItem(),
             )
         }
     }
@@ -293,7 +298,8 @@ internal class TreeActions(
     val toggleChanged: () -> Unit,
 )
 
-private val INDENT = 20.dp
+private val INDENT = 16.dp
+private val ROW_HEIGHT = 36.dp
 private const val IGNORED_ALPHA = 0.5f
 
 private val IGNORED_NAMES =
@@ -322,55 +328,112 @@ private fun TreeRow(
     status: dev.eightsix.opencode.core.model.VcsFileStatus?,
     dirty: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val change = status?.let { changeStyle(it.status) }
     val dirtyColor = changeStyle("modified").color
     val ignored = isIgnoredName(entry.name)
     val stateText = stringResource(if (expanded) R.string.files_expanded else R.string.files_collapsed)
-    ListItem(
-        headlineContent = {
-            Text(
-                entry.name,
-                maxLines = 1,
-                overflow = TextOverflow.MiddleEllipsis,
-                color =
-                    when {
-                        change != null -> change.color
-                        dirty -> dirtyColor
-                        ignored -> MaterialTheme.colorScheme.onSurface.copy(alpha = IGNORED_ALPHA)
-                        else -> Color.Unspecified
-                    },
-            )
-        },
-        trailingContent = {
-            if (change != null) {
-                Text(change.letter, style = MaterialTheme.typography.labelLarge, color = change.color)
-            } else if (dirty) {
-                Box(Modifier.size(8.dp).background(dirtyColor, CircleShape))
-            }
-        },
-        leadingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(INDENT * depth))
-                Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                    when {
-                        loading -> LoadingIndicator(Modifier.size(20.dp))
-                    }
-                }
-                Spacer(Modifier.width(4.dp))
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = ROW_HEIGHT)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { if (entry.isDirectory) stateDescription = stateText }
+            .padding(start = 12.dp + INDENT * depth, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+            if (loading) {
+                LoadingIndicator(Modifier.size(18.dp))
+            } else {
                 CompositionLocalProvider(
                     LocalContentColor provides if (entry.isDirectory) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                ) {
-                    OcIcon(fileIcon(entry, expanded), null)
-                }
+                ) { OcIcon(fileIcon(entry, expanded), null, Modifier.size(20.dp)) }
             }
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier =
-            Modifier
-                .clickable(role = Role.Button, onClick = onClick)
-                .semantics { if (entry.isDirectory) stateDescription = stateText },
-    )
+        }
+        Text(
+            entry.name,
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.MiddleEllipsis,
+            color =
+                when {
+                    change != null -> change.color
+                    dirty -> dirtyColor
+                    ignored -> MaterialTheme.colorScheme.onSurface.copy(alpha = IGNORED_ALPHA)
+                    else -> Color.Unspecified
+                },
+        )
+        if (change != null) {
+            if (status.additions + status.deletions > 0) {
+                Text(
+                    "+${status.additions} -${status.deletions}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(change.letter, style = MaterialTheme.typography.labelLarge, color = change.color)
+        } else if (dirty) {
+            Box(Modifier.size(6.dp).background(dirtyColor, CircleShape))
+        }
+    }
+}
+
+/** Branch, base and the size of the working-tree change, in one line. */
+@Composable
+private fun GitSummary(state: FilesState) {
+    val branch = state.branch ?: return
+    val adds = state.status.values.sumOf { it.additions }
+    val dels = state.status.values.sumOf { it.deletions }
+    Row(
+        Modifier.fillMaxWidth().animateContentSize(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OcIcon(OcIcons.ForkRight, null, Modifier.size(18.dp))
+        Text(
+            branch,
+            Modifier.weight(1f, fill = false),
+            style = MaterialTheme.typography.labelLarge,
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+            overflow = TextOverflow.MiddleEllipsis,
+        )
+        state.base?.let {
+            Text("← $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+        Spacer(Modifier.weight(1f))
+        if (state.status.isEmpty()) {
+            Text(
+                stringResource(R.string.files_clean),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Text(
+                "${state.status.size}",
+                style = MaterialTheme.typography.labelMedium,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                "+$adds",
+                style = MaterialTheme.typography.labelMedium,
+                fontFamily = FontFamily.Monospace,
+                color = changeStyle("added").color,
+            )
+            Text(
+                "-$dels",
+                style = MaterialTheme.typography.labelMedium,
+                fontFamily = FontFamily.Monospace,
+                color = changeStyle("deleted").color,
+            )
+        }
+    }
 }
 
 @Composable

@@ -43,6 +43,8 @@ data class FilesState(
     /** Git status of each changed file, keyed by its path relative to [directory]. */
     val status: Map<String, dev.eightsix.opencode.core.model.VcsFileStatus> = emptyMap(),
     val changedOnly: Boolean = false,
+    val branch: String? = null,
+    val base: String? = null,
     /** Patches of the working tree, for the Changed view. */
     val diffs: List<dev.eightsix.opencode.core.model.FileDiff>? = null,
 )
@@ -76,6 +78,9 @@ class FilesViewModel
             viewModelScope.launch {
                 val list = runCatching { api().vcsStatus(directory) }.getOrDefault(emptyList())
                 _state.update { it.copy(status = list.associateBy { s -> s.file }) }
+                val vcs = runCatching { api().vcsGet(directory) }.getOrNull()
+                val base = runCatching { api().vcsBase(directory) }.getOrNull()
+                _state.update { it.copy(branch = vcs?.branch?.current, base = base?.name) }
                 val diffs = runCatching { api().vcsDiff(directory, "working") }.getOrNull()
                 _state.update { it.copy(diffs = diffs) }
             }

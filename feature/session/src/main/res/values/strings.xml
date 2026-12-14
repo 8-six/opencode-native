@@ -167,4 +167,7 @@
         <item quantity="one">%d file</item>
         <item quantity="other">%d files</item>
     </plurals>
+    <string name="ctx_more">Show %1$d more</string>
+    <string name="ctx_less">Show less</string>
+    <string name="files_clean">clean</string>
 </resources>

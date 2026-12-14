@@ -95,9 +95,11 @@ fun IntegrationsScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = viewModel::refresh, enabled = !state.loading) {
-                        OcIcon(OcIcons.Sync, stringResource(R.string.mcp_refresh))
-                    }
+                    dev.eightsix.opencode.core.ui.RefreshButton(
+                        onClick = viewModel::refresh,
+                        description = stringResource(R.string.mcp_refresh),
+                        loading = state.loading,
+                    )
                 },
             )
         },

@@ -64,6 +64,7 @@ fun ServerSettingsScreen(
         hiltViewModel<ServerSettingsViewModel, ServerSettingsViewModel.Factory>(creationCallback = { it.create(serverId) }),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val overview by viewModel.overview.collectAsStateWithLifecycle()
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -89,8 +90,9 @@ fun ServerSettingsScreen(
                         Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
                     }
                 }
+                overviewItems(overview, viewModel::setShell, viewModel::setExperimental)
                 item(key = "mcp") {
-                    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = groupedShape(0, 1)) {
+                    Surface(Modifier.padding(top = 24.dp), color = MaterialTheme.colorScheme.surfaceContainer, shape = groupedShape(0, 1)) {
                         OcSettingRow(
                             OcIcons.Hub,
                             stringResource(R.string.mcp_title),

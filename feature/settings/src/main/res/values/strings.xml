@@ -66,4 +66,13 @@
     <string name="update_later">Later</string>
     <string name="settings_share_logs">Share logs</string>
     <string name="settings_app_name">OpenCode</string>
+    <string name="settings_palette">Colour theme</string>
+    <string name="settings_palette_material">Material</string>
+    <string name="settings_motion">Motion</string>
+    <string name="settings_motion_expressive">Expressive</string>
+    <string name="settings_motion_standard">Standard</string>
+    <string name="settings_motion_reduced">Reduced</string>
+    <string name="settings_text_size">Chat text size</string>
+    <string name="settings_hide_recents">Hide from recent apps</string>
+    <string name="settings_hide_recents_desc">The app does not appear in the app switcher.</string>
 </resources>

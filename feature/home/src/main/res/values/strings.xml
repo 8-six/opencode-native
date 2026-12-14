@@ -92,4 +92,23 @@
         <item quantity="one">%d plugin</item>
         <item quantity="other">%d plugins</item>
     </plurals>
+    <string name="server_unreachable">Unreachable</string>
+    <string name="server_facts">Server</string>
+    <string name="server_fact_host">Host</string>
+    <string name="server_fact_pid">Process</string>
+    <string name="server_fact_tmp">Temp folder</string>
+    <string name="server_config">Configuration</string>
+    <string name="server_stat_sessions">Sessions</string>
+    <string name="server_stat_prompts">Prompts</string>
+    <string name="server_stat_steps">Steps</string>
+    <string name="server_stat_cost">Cost</string>
+    <string name="server_cfg_shell">Shell</string>
+    <string name="server_cfg_default">Server default</string>
+    <string name="server_cfg_model">Default model</string>
+    <string name="server_cfg_agent">Default agent</string>
+    <string name="server_cfg_update">Updates</string>
+    <string name="server_cfg_share">Sharing</string>
+    <string name="server_cfg_mcp_apps">MCP apps</string>
+    <string name="server_cfg_env_secrets">Secrets from environment</string>
+    <string name="server_cfg_experimental">Experimental</string>
 </resources>

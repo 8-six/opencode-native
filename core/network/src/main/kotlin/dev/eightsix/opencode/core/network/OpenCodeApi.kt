@@ -281,10 +281,10 @@ class OpenCodeApi(
     suspend fun savedPermissionRemove(id: String) = noContent("DELETE", "/api/permission/saved/${encodePathSegment(id)}")
 
     @Operation("config.get")
-    suspend fun configGet(directory: String? = null): JsonElement = data("GET", "/api/config", directory)
+    suspend fun configGet(directory: String? = null): JsonElement = fetch(JsonElement.serializer(), "GET", "/api/config", directory)
 
     @Operation("config.shells")
-    suspend fun configShells(): JsonElement = data("GET", "/api/config/shell")
+    suspend fun configShells(): JsonElement = fetch(JsonElement.serializer(), "GET", "/api/config/shell")
 
     @Operation("reference.list")
     suspend fun referenceList(directory: String? = null): JsonElement = data("GET", "/api/reference", directory)

@@ -1,9 +1,11 @@
 package dev.eightsix.opencode.feature.settings
 
 import android.content.Intent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -41,10 +44,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -59,17 +66,20 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.common.OcLog
 import dev.eightsix.opencode.core.data.update.UpdateState
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.palettePreview
 import dev.eightsix.opencode.core.model.BackgroundSync
 import dev.eightsix.opencode.core.model.ColorSourceKind
 import dev.eightsix.opencode.core.model.Delivery
 import dev.eightsix.opencode.core.model.MotionPreference
 import dev.eightsix.opencode.core.model.ThemeMode
+import dev.eightsix.opencode.core.model.ThemePalette
 import dev.eightsix.opencode.core.model.ThinkingMode
 import dev.eightsix.opencode.core.model.ToolRowMode
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcIconBadge
 import dev.eightsix.opencode.core.ui.OcSettingRow
 import dev.eightsix.opencode.core.ui.groupedShape
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,19 +118,22 @@ fun SettingsScreen(
             Hero(versionName, update, viewModel.updatesEnabled, viewModel::checkForUpdates)
             Group(R.string.settings_appearance) {
                 item { ThemeTiles(prefs.themeMode) { v -> viewModel.update { it.copy(themeMode = v) } } }
-                item {
-                    ChoiceRow(
-                        OcIcons.Palette,
-                        R.string.settings_color,
-                        listOf(
-                            ColorSourceKind.Dynamic to R.string.settings_color_dynamic,
-                            ColorSourceKind.Brand to R.string.settings_color_brand,
-                            ColorSourceKind.Seed to R.string.settings_color_seed,
-                        ),
-                        prefs.colorSource,
-                    ) { v -> viewModel.update { it.copy(colorSource = v) } }
+                item { PaletteRow(prefs.palette) { v -> viewModel.update { it.copy(palette = v) } } }
+                if (prefs.palette == ThemePalette.Material) {
+                    item {
+                        ChoiceRow(
+                            OcIcons.Palette,
+                            R.string.settings_color,
+                            listOf(
+                                ColorSourceKind.Dynamic to R.string.settings_color_dynamic,
+                                ColorSourceKind.Brand to R.string.settings_color_brand,
+                                ColorSourceKind.Seed to R.string.settings_color_seed,
+                            ),
+                            prefs.colorSource,
+                        ) { v -> viewModel.update { it.copy(colorSource = v) } }
+                    }
                 }
-                if (prefs.colorSource == ColorSourceKind.Seed) {
+                if (prefs.palette == ThemePalette.Material && prefs.colorSource == ColorSourceKind.Seed) {
                     item { AccentRow(prefs.seedColor) { v -> viewModel.update { it.copy(seedColor = v) } } }
                 }
                 item {
@@ -129,15 +142,20 @@ fun SettingsScreen(
                     }
                 }
                 item {
-                    SwitchRow(
+                    ChoiceRow(
                         OcIcons.Speed,
-                        R.string.settings_reduce_motion,
-                        R.string.settings_reduce_motion_desc,
-                        prefs.motion == MotionPreference.Reduced,
-                    ) { v -> viewModel.update { it.copy(motion = if (v) MotionPreference.Reduced else MotionPreference.Expressive) } }
+                        R.string.settings_motion,
+                        listOf(
+                            MotionPreference.Expressive to R.string.settings_motion_expressive,
+                            MotionPreference.Standard to R.string.settings_motion_standard,
+                            MotionPreference.Reduced to R.string.settings_motion_reduced,
+                        ),
+                        prefs.motion,
+                    ) { v -> viewModel.update { it.copy(motion = v) } }
                 }
             }
             Group(R.string.settings_conversation) {
+                item { TextSizeRow(prefs.transcriptTextPercent) { v -> viewModel.update { it.copy(transcriptTextPercent = v) } } }
                 item {
                     ChoiceRow(
                         OcIcons.Build,
@@ -176,6 +194,16 @@ fun SettingsScreen(
                 }
             }
             Group(R.string.settings_behavior) {
+                item {
+                    SwitchRow(
+                        OcIcons.VisibilityOff,
+                        R.string.settings_hide_recents,
+                        R.string.settings_hide_recents_desc,
+                        prefs.hideInRecents,
+                    ) { v ->
+                        viewModel.update { it.copy(hideInRecents = v) }
+                    }
+                }
                 item {
                     SwitchRow(
                         OcIcons.Keyboard,
@@ -374,7 +402,12 @@ private fun Hero(
                 status?.let { Text(stringResource(it), style = MaterialTheme.typography.labelMedium) }
             }
             if (enabled) {
-                FilledTonalIconButton(onClick = onCheck) { OcIcon(OcIcons.Sync, stringResource(R.string.settings_check_updates)) }
+                dev.eightsix.opencode.core.ui.RefreshButton(
+                    onClick = onCheck,
+                    description = stringResource(R.string.settings_check_updates),
+                    loading = update is UpdateState.Checking,
+                    tonal = true,
+                )
             }
         }
     }
@@ -395,6 +428,10 @@ private fun ThemeTiles(
     Row(Modifier.fillMaxWidth().padding(16.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         options.forEach { (mode, label, tone) ->
             val on = mode == selected
+            val tileBorder by animateColorAsState(
+                if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                label = "tile",
+            )
             Column(
                 Modifier
                     .weight(1f)
@@ -409,11 +446,7 @@ private fun ThemeTiles(
                         .height(72.dp)
                         .clip(MaterialTheme.shapes.large)
                         .background(tone ?: Color(0xFFF6F2FA))
-                        .border(
-                            if (on) 3.dp else 1.dp,
-                            if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                            MaterialTheme.shapes.large,
-                        ),
+                        .border(if (on) 3.dp else 1.dp, tileBorder, MaterialTheme.shapes.large),
                 ) {
                     if (tone ==
                         null
@@ -445,6 +478,117 @@ private fun ThemeTiles(
         }
     }
 }
+
+/** One card per palette: its background with its three accents, so the choice shows what it does. */
+@Composable
+private fun PaletteRow(
+    selected: ThemePalette,
+    onSelect: (ThemePalette) -> Unit,
+) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < HALF
+    Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            OcIconBadge(OcIcons.Palette)
+            Text(stringResource(R.string.settings_palette), style = MaterialTheme.typography.bodyLarge)
+        }
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ThemePalette.entries.forEach { p ->
+                val on = p == selected
+                val colors = palettePreview(p, dark)
+                val name = if (p == ThemePalette.Material) stringResource(R.string.settings_palette_material) else paletteName(p)
+                val border by animateColorAsState(
+                    if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    label = "border",
+                )
+                Column(
+                    Modifier
+                        .width(96.dp)
+                        .clip(MaterialTheme.shapes.large)
+                        .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(p) }),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(64.dp)
+                            .clip(MaterialTheme.shapes.large)
+                            .background(colors?.first() ?: MaterialTheme.colorScheme.surfaceContainerHighest)
+                            .border(if (on) 3.dp else 1.dp, border, MaterialTheme.shapes.large)
+                            .padding(10.dp),
+                        contentAlignment = Alignment.BottomStart,
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            (
+                                colors?.drop(1)
+                                    ?: listOf(
+                                        MaterialTheme.colorScheme.primary,
+                                        MaterialTheme.colorScheme.secondary,
+                                        MaterialTheme.colorScheme.tertiary,
+                                    )
+                            ).forEach { Box(Modifier.size(14.dp).clip(CircleShape).background(it)) }
+                        }
+                    }
+                    Text(
+                        name,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (on) FontWeight.SemiBold else null,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun paletteName(p: ThemePalette): String =
+    when (p) {
+        ThemePalette.TokyoNight -> "Tokyo Night"
+        ThemePalette.OneDark -> "One Dark"
+        ThemePalette.RosePine -> "Rosé Pine"
+        else -> p.name
+    }
+
+private const val HALF = 0.5f
+
+@Composable
+private fun TextSizeRow(
+    percent: Int,
+    onChange: (Int) -> Unit,
+) {
+    var drag by remember(percent) { mutableFloatStateOf(percent.toFloat()) }
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            OcIconBadge(OcIcons.WrapText)
+            Text(stringResource(R.string.settings_text_size), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "${drag.roundToInt()}%",
+                style = MaterialTheme.typography.labelLarge,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        androidx.compose.material3.Slider(
+            value = drag,
+            onValueChange = { drag = it },
+            onValueChangeFinished = { onChange(drag.roundToInt()) },
+            valueRange = TEXT_MIN..TEXT_MAX,
+            steps = (TEXT_MAX - TEXT_MIN).toInt() / TEXT_STEP - 1,
+        )
+    }
+}
+
+private const val TEXT_MIN = 85f
+private const val TEXT_MAX = 130f
+private const val TEXT_STEP = 5
 
 private class GroupScope {
     val rows = mutableListOf<@Composable () -> Unit>()

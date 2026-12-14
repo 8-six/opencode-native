@@ -457,7 +457,7 @@ private fun Mono(
         } else {
             text
         }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = MaterialTheme.shapes.small) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = MaterialTheme.shapes.small) {
         Text(
             rememberHighlighted(shown, lang),
             Modifier
@@ -493,7 +493,7 @@ private fun DiffLines(
                 }
             }
         }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = MaterialTheme.shapes.small) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = MaterialTheme.shapes.small) {
         BoxWithConstraints {
             val full = maxWidth
             Column(

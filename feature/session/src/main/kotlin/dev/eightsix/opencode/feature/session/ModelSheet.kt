@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -49,7 +50,11 @@ import dev.eightsix.opencode.core.model.AgentInfo
 import dev.eightsix.opencode.core.model.ModelInfo
 import dev.eightsix.opencode.core.model.ModelRef
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcModalSheet
+import dev.eightsix.opencode.core.ui.ProviderBadge
+import dev.eightsix.opencode.core.ui.StepSlider
 import dev.eightsix.opencode.core.ui.groupedShape
+import dev.eightsix.opencode.core.ui.providerName
 
 /** Models, agents and the models list the sheet shows. */
 data class ModelSheetData(
@@ -57,23 +62,24 @@ data class ModelSheetData(
     val agents: List<AgentInfo>,
 )
 
-/** Model chooser built for servers with hundreds of models: effort and agent chips on top, search, then models grouped by provider. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Model chooser built for servers with hundreds of models: an effort slider, then a raised panel with search and models grouped by provider. */
 @Composable
 fun ModelSheet(
     data: ModelSheetData,
     current: ModelRef?,
-    currentAgent: String?,
     onModel: (ModelRef) -> Unit,
-    onAgent: (String) -> Unit,
+    onEffort: (ModelRef) -> Unit,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val selected = data.models.firstOrNull { it.id == current?.id && it.providerID == current.providerID }
     val q = query.trim()
     val matches =
         remember(data.models, q) {
-            data.models.filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) || it.providerID.contains(q, ignoreCase = true) }
+            data.models.filter {
+                q.isEmpty() || it.name.contains(q, ignoreCase = true) || providerName(it.providerID).contains(q, ignoreCase = true)
+            }
         }
     val groups =
         remember(matches, selected) {
@@ -83,67 +89,99 @@ fun ModelSheet(
                 .toSortedMap()
                 .toList()
         }
-    val showHeaders =
-        data.models
-            .map { it.providerID }
-            .distinct()
-            .size > 1
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.heightIn(max = SHEET_MAX_HEIGHT).navigationBarsPadding().padding(horizontal = 16.dp)) {
+    OcModalSheet(onDismissRequest = onDismiss, modifier = modifier) {
+        Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp)) {
             SheetBar(R.string.sheet_model, close = true) { onDismiss() }
-            if (q.isEmpty()) {
-                if (selected != null && selected.variants.isNotEmpty()) {
-                    val options = listOf<String?>(null) + selected.variants.map { it.id }
-                    ChipRow(R.string.sheet_effort, options.map { effortLabel(it) }, options.indexOf(current?.variant)) {
-                        onModel(selected.ref.copy(variant = options[it]))
-                    }
-                }
-                if (data.agents.size > 1) {
-                    ChipRow(R.string.sheet_agent, data.agents.map { it.name }, data.agents.indexOfFirst { it.id == currentAgent }) {
-                        onAgent(data.agents[it].id)
-                    }
-                }
+            if (selected != null && selected.variants.isNotEmpty()) {
+                val options = listOf<String?>(null) + selected.variants.map { it.id }
+                Text(
+                    stringResource(R.string.sheet_effort),
+                    Modifier.padding(start = 4.dp, top = 4.dp).semantics { heading() },
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val labels = options.map { effortLabel(it) }
+                StepSlider(
+                    labels,
+                    options.indexOf(current?.variant).coerceAtLeast(0),
+                    { onEffort(selected.ref.copy(variant = options[it])) },
+                )
             }
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
-                placeholder = { Text(stringResource(R.string.sheet_search)) },
-                leadingIcon = { OcIcon(OcIcons.Search, null) },
-                singleLine = true,
-                shape = CircleShape,
-            )
-            LazyColumn(Modifier.weight(1f, fill = false)) {
-                if (selected != null && selected in matches) {
-                    item(key = "cur") {
-                        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.large) {
-                            ChoiceRow(selected.name, selected.providerID.takeIf { showHeaders }, true) {
-                                onModel(selected.ref.copy(variant = current?.variant))
+            Surface(
+                Modifier.weight(1f, fill = false).padding(top = 8.dp, bottom = 12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                shape = MaterialTheme.shapes.extraLarge,
+            ) {
+                Column {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
+                        placeholder = { Text(stringResource(R.string.sheet_search)) },
+                        leadingIcon = { OcIcon(OcIcons.Search, null) },
+                        singleLine = true,
+                        shape = CircleShape,
+                    )
+                    LazyColumn(
+                        Modifier.weight(1f, fill = false),
+                        contentPadding =
+                            androidx.compose.foundation.layout
+                                .PaddingValues(bottom = 8.dp),
+                    ) {
+                        if (selected != null && selected in matches) {
+                            item(key = "cur") {
+                                Surface(
+                                    Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = CircleShape,
+                                ) { ChoiceRow(selected, true) { onModel(selected.ref.copy(variant = current?.variant)) } }
+                            }
+                        }
+                        groups.forEach { (provider, models) ->
+                            item(key = "h-$provider") { HeaderText(providerName(provider)) }
+                            items(models.size, key = { "m-" + models[it].providerID + "/" + models[it].id }) { i ->
+                                ChoiceRow(models[i], false) { onModel(models[i].ref) }
+                            }
+                        }
+                        if (matches.isEmpty()) {
+                            item(key = "none") {
+                                Text(
+                                    stringResource(R.string.sheet_no_match),
+                                    Modifier.padding(16.dp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                     }
                 }
-                groups.forEach { (provider, models) ->
-                    if (showHeaders) item(key = "h-$provider") { HeaderText(provider.replaceFirstChar { it.uppercase() }) }
-                    items(models.size, key = { "m-" + models[it].providerID + "/" + models[it].id }) { i ->
-                        Surface(
-                            Modifier.padding(top = if (i == 0) 0.dp else 2.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            shape = groupedShape(i, models.size),
-                        ) { ChoiceRow(models[i].name, null, false) { onModel(models[i].ref) } }
-                    }
-                }
-                if (matches.isEmpty()) {
-                    item(key = "none") {
-                        Text(
-                            stringResource(R.string.sheet_no_match),
-                            Modifier.padding(16.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
             }
-            Box(Modifier.padding(top = 12.dp))
+        }
+    }
+}
+
+/** Agent chooser: its own drawer, same slider style as the effort. */
+@Composable
+fun AgentSheet(
+    agents: List<AgentInfo>,
+    current: String?,
+    onAgent: (String) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val usable = agents.filter { !it.hidden && !it.isSubagent }.ifEmpty { agents }
+    val index = usable.indexOfFirst { it.id == current || it.name == current }.coerceAtLeast(0)
+    OcModalSheet(onDismissRequest = onDismiss, modifier = modifier) {
+        Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+            SheetBar(R.string.sheet_agent, close = true) { onDismiss() }
+            StepSlider(usable.map { it.name.replaceFirstChar { c -> c.uppercase() } }, index, { onAgent(usable[it].id) })
+            usable.getOrNull(index)?.description?.let {
+                Text(
+                    it,
+                    Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -156,39 +194,6 @@ private fun HeaderText(text: String) {
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
     )
-}
-
-private val SHEET_MAX_HEIGHT = 640.dp
-
-/** A label and a scrolling row of single-choice chips. */
-@Composable
-private fun ChipRow(
-    title: Int,
-    labels: List<String>,
-    selected: Int,
-    onPick: (Int) -> Unit,
-) {
-    Column {
-        Text(
-            stringResource(title),
-            Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp).semantics { heading() },
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            labels.forEachIndexed { i, label ->
-                FilterChip(
-                    selected = i == selected,
-                    onClick = { onPick(i) },
-                    label = { Text(label, maxLines = 1) },
-                    shape = CircleShape,
-                )
-            }
-        }
-    }
 }
 
 @Composable
@@ -218,21 +223,27 @@ private fun SheetBar(
 
 @Composable
 private fun ChoiceRow(
-    title: String,
-    supporting: String?,
+    model: ModelInfo,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = if (selected) 8.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = if (selected) FontWeight.SemiBold else null)
-            if (supporting != null) {
-                Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        if (selected) OcIcon(OcIcons.Check, null)
+        ProviderBadge(model.providerID, size = if (selected) 24.dp else 28.dp)
+        Text(
+            model.name,
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else null,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (selected) OcIcon(OcIcons.Check, null, Modifier.size(20.dp))
     }
 }

@@ -138,8 +138,9 @@ fun WorkSheet(
     todos: List<TodoRow>,
     onCancel: (JobRow) -> Unit,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    dev.eightsix.opencode.core.ui.OcModalSheet(onDismissRequest = onDismiss, modifier = modifier) {
         val shown =
             when (kind) {
                 WorkKind.Agents -> jobs.filter { it.kind == "subagent" }

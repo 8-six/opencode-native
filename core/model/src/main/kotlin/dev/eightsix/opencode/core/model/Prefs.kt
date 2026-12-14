@@ -5,6 +5,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class ThemeMode { System, Light, Dark }
 
+/** Named colour schemes. [Material] follows the dynamic or accent settings; the rest are fixed. */
+@Serializable
+enum class ThemePalette { Material, Gruvbox, Dracula, Nord, Solarized, TokyoNight, Catppuccin, OneDark, RosePine, Monokai }
+
 @Serializable
 enum class ColorSourceKind { Dynamic, Brand, Seed }
 
@@ -39,6 +43,7 @@ enum class Delivery(
 @Serializable
 data class AppPrefs(
     val themeMode: ThemeMode = ThemeMode.System,
+    val palette: ThemePalette = ThemePalette.Material,
     val colorSource: ColorSourceKind = ColorSourceKind.Dynamic,
     val seedColor: Int = 0xFF4F46E5.toInt(),
     val contrast: ContrastLevel = ContrastLevel.Standard,

@@ -85,6 +85,12 @@ class MainActivity : ComponentActivity() {
                     ThemeMode.Light -> false
                     ThemeMode.Dark -> true
                 }
+            androidx.compose.runtime.LaunchedEffect(prefs.hideInRecents) {
+                (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager)
+                    .appTasks
+                    .firstOrNull()
+                    ?.setExcludeFromRecents(prefs.hideInRecents)
+            }
             DisposableEffect(dark) {
                 val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)

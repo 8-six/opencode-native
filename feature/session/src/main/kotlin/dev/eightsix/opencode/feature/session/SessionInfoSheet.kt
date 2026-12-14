@@ -13,11 +13,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,13 +41,15 @@ fun SessionInfoSheet(
     session: SessionInfo?,
     messageCount: Int,
     modelName: String,
+    effort: String?,
     context: ContextState,
     turns: List<Turn>,
     onRename: (String) -> Unit,
     onPick: (Turn) -> Unit,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    dev.eightsix.opencode.core.ui.OcModalSheet(onDismissRequest = onDismiss, modifier = modifier) {
         LazyColumn(
             Modifier.navigationBarsPadding().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -70,8 +70,8 @@ fun SessionInfoSheet(
                             Modifier.weight(1f),
                         )
                     }
+                    Fact(OcIcons.SmartToy, listOfNotNull(modelName, effort, session?.agent).joinToString(" · "))
                     Fact(OcIcons.FolderOpen, session?.location?.directory.orEmpty())
-                    Fact(OcIcons.SmartToy, listOfNotNull(modelName, session?.agent).joinToString(" · "))
                 }
             }
             item(key = "ctx-title") { Heading(stringResource(R.string.ctx_title)) }

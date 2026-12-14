@@ -257,7 +257,7 @@ private fun Thinking(
     val stateText = stringResource(if (shown) R.string.session_tool_expanded else R.string.session_tool_collapsed)
     val actionLabel = stringResource(if (shown) R.string.session_collapse else R.string.session_expand)
     val dim = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = DIM)
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().animateContentSize()) {
         Row(
             Modifier
                 .fillMaxWidth()
