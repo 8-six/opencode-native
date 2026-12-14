@@ -95,6 +95,13 @@ bottom, Panels, Stop (if busy), Compose (expands composer & focuses). Expand/col
 | `idle` | `TurnEndRow`: only when outcome ≠ succeeded: compact "Session interrupted" divider when interrupted (deduplicated with the preceding assistant interruption) or error card; succeeded idle renders nothing (but drives unread & notifications). An assistant turn with an aborted/interrupted error or interrupted tool shows one compact "Session interrupted" divider in the compacted-context style instead of red error cards; "Continuing after restart" messages remain quiet notes. |
 | `agent-switched` | `MarkerRow` "Switched to *agent*" with agent avatar |
 | `model-switched` | `MarkerRow` "Model: *name* (*variant*)" |
+
+Model changes between assistant turns also show a divider "Switched to *name* · *effort*" (sparkle icon, hairlines
+on both sides) above the first assistant message that uses the new model or effort, even without a `model-switched` message.
+Consecutive assistant steps with the same model and no error render as one block, so all tool calls of a turn form one
+run. A folded run's header names the tools with counts ("Read ×4, Shell ×2") and a chevron; it expands and collapses
+with expand/shrink motion (content stays drawn while it shrinks, so the list follows). While the session is busy, the
+newest row is "Working" with an animated dot grid (still under reduced motion).
 | `location-switched` | `MarkerRow` "Moved to *dir*" |
 
 Day separators: `DayStampRow` ("Today 14:02") inserted when > 30 min gap or day change.
@@ -136,6 +143,8 @@ Input while `streaming`: show raw `input` string growing in mono (max 6 lines). 
 shows `StructuredError.message` in error container + "Copy error".
 Images in `Tool.FileContent` (image mime) render as thumbnails → Media viewer (07 §9).
 Permission-linked tool (`Permission.Source.id == tool id`) shows "Waiting for permission" chip.
+Scrollable tool bodies (output, diff) keep the scroll inside the card: reaching the top or bottom never scrolls the chat;
+a soft fade on the edge that has more content shows there is more to scroll.
 
 ### 3.6 Run error (`RunErrorRow`)
 For assistant `error` / idle failed: `errorContainer` card: title from type
@@ -147,6 +156,13 @@ For assistant `error` / idle failed: `errorContainer` card: title from type
 Child sessions (`GET /api/session?parentID=<id>`) appear as `SubagentCard`s inline at their
 `task` tool row and in the activity strip as `SubagentBar`: horizontally scrolling chips
 "explore · running", tap → child Session (forward transition), long-press → peek sheet with live transcript tail.
+
+### 3.7.1 Activity strip and jump to latest
+The chips (sub-agents, commands, todos, goal) float over the transcript with their own fill: no band behind them.
+Only the composer is opaque, plus the area from its middle down to the navigation bar. Chips are 32dp tall
+(48dp touch target). The "Jump to latest" button ("↓" or "↓ N new") sits at the end of the same row. The header's
+overflow button carries a thin ring that fills with the context window use (last step tokens ÷ model context limit;
+primary, tertiary from 70%, error from 90%).
 
 ### 3.8 Todo pill
 From latest `todowrite` tool metadata: activity strip `TodoPill` "3/7 · Writing tests" → tap

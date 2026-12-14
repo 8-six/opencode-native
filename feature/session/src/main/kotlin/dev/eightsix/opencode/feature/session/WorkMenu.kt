@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -74,7 +74,10 @@ internal fun todosOf(messages: List<Message>): List<TodoRow> {
     }
 }
 
-/** Chips above the composer for work that runs beside the chat: sub-agents, background commands and the agent's todos. */
+/**
+ * Compact chips above the composer for work beside the chat: sub-agents, background commands, todos and the goal.
+ * They float over the transcript, so each chip carries its own fill.
+ */
 @Composable
 fun WorkChips(
     jobs: List<JobRow>,
@@ -88,22 +91,21 @@ fun WorkChips(
     val openTodos = todos.count { it.open }
     if (agents + commands + openTodos == 0 && goal == null) return
     Row(
-        modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (agents >
-            0
-        ) {
-            WorkChip(OcIcons.AccountTree, pluralStringResource(R.plurals.dock_agents, agents, agents)) { onOpen(WorkKind.Agents) }
+        if (agents > 0) {
+            WorkChip(OcIcons.AccountTree, pluralStringResource(R.plurals.dock_agents, agents, agents), busy = true) {
+                onOpen(WorkKind.Agents)
+            }
         }
-        if (commands >
-            0
-        ) {
-            WorkChip(OcIcons.Terminal, pluralStringResource(R.plurals.dock_commands, commands, commands)) { onOpen(WorkKind.Commands) }
+        if (commands > 0) {
+            WorkChip(OcIcons.Terminal, pluralStringResource(R.plurals.dock_commands, commands, commands), busy = true) {
+                onOpen(WorkKind.Commands)
+            }
         }
-        if (openTodos >
-            0
-        ) {
+        if (openTodos > 0) {
             WorkChip(OcIcons.TaskAlt, pluralStringResource(R.plurals.dock_todos, openTodos, openTodos)) { onOpen(WorkKind.Todos) }
         }
         goal?.let {
@@ -113,7 +115,7 @@ fun WorkChips(
                     "complete" -> R.string.goal_complete
                     else -> R.string.goal_active
                 }
-            WorkChip(OcIcons.Target, stringResource(label)) { onOpen(WorkKind.Goal) }
+            WorkChip(OcIcons.Target, stringResource(label), busy = it.status == "active") { onOpen(WorkKind.Goal) }
         }
     }
 }
@@ -122,22 +124,24 @@ fun WorkChips(
 private fun WorkChip(
     icon: Int,
     label: String,
+    busy: Boolean = false,
     onClick: () -> Unit,
 ) {
+    // Surface(onClick) keeps a 48dp touch target around the 32dp chip.
     Surface(
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = androidx.compose.ui.graphics.Color.Transparent,
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.heightIn(min = 48.dp),
     ) {
         Row(
-            Modifier.padding(horizontal = 10.dp),
+            Modifier.height(32.dp).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            OcIcon(icon, null, Modifier.size(18.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            if (busy) DotMatrixSpinner(Modifier.size(14.dp)) else OcIcon(icon, null, Modifier.size(16.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }
 }
@@ -164,18 +168,34 @@ fun WorkSheet(
                 WorkKind.Goal -> emptyList()
             }
         Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp)) {
-            Text(
-                stringResource(
-                    when (kind) {
-                        WorkKind.Agents -> R.string.work_agents
-                        WorkKind.Commands -> R.string.work_commands
-                        WorkKind.Todos -> R.string.work_todos
-                        WorkKind.Goal -> R.string.goal_title
-                    },
-                ),
-                Modifier.padding(bottom = 12.dp).semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
-            )
+            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(
+                        when (kind) {
+                            WorkKind.Agents -> R.string.work_agents
+                            WorkKind.Commands -> R.string.work_commands
+                            WorkKind.Todos -> R.string.work_todos
+                            WorkKind.Goal -> R.string.goal_title
+                        },
+                    ),
+                    Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                if (kind == WorkKind.Goal && goal != null) {
+                    if (goal.status != "complete") {
+                        val pause = goal.status == "active"
+                        IconButton(onClick = { onGoalCommand(if (pause) "pause" else "resume") }) {
+                            OcIcon(
+                                if (pause) OcIcons.Pause else OcIcons.PlayArrow,
+                                stringResource(if (pause) R.string.goal_pause else R.string.goal_resume),
+                            )
+                        }
+                    }
+                    IconButton(onClick = { onGoalCommand("clear") }) {
+                        OcIcon(OcIcons.Delete, stringResource(R.string.goal_clear))
+                    }
+                }
+            }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (kind == WorkKind.Goal) {
                     goal?.let { current ->
@@ -185,18 +205,6 @@ fun WorkSheet(
                                     .OcMarkdown(current.objective)
                                 current.reason?.let {
                                     Text(it, Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    if (current.status != "complete") {
-                                        val pause = current.status == "active"
-                                        androidx.compose.material3
-                                            .TextButton(onClick = { onGoalCommand(if (pause) "pause" else "resume") }) {
-                                                Text(stringResource(if (pause) R.string.goal_pause else R.string.goal_resume))
-                                            }
-                                    }
-                                    androidx.compose.material3.TextButton(onClick = { onGoalCommand("clear") }) {
-                                        Text(stringResource(R.string.goal_clear))
-                                    }
                                 }
                             }
                         }

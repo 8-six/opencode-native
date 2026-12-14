@@ -69,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -161,23 +162,31 @@ internal fun MemoryContent(
     Scaffold(
         modifier = modifier,
         topBar = {
+            val settings = state.tab == MemoryTab.Settings
             TopAppBar(
                 title = {
                     Text(
-                        stringResource(R.string.memory_title),
+                        stringResource(if (settings) R.string.memory_tab_setup else R.string.memory_title),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { OcIcon(OcIcons.ArrowBack, stringResource(UiR.string.action_back)) }
+                    IconButton(onClick = { if (settings) onTab(MemoryTab.Memories) else onBack() }) {
+                        OcIcon(OcIcons.ArrowBack, stringResource(UiR.string.action_back))
+                    }
                 },
                 actions = {
-                    RefreshButton(
-                        onClick = onRefresh,
-                        description = stringResource(R.string.memory_refresh),
-                        loading = state.loading,
-                    )
+                    if (!settings) {
+                        RefreshButton(
+                            onClick = onRefresh,
+                            description = stringResource(R.string.memory_refresh),
+                            loading = state.loading,
+                        )
+                        IconButton(onClick = { onTab(MemoryTab.Settings) }) {
+                            OcIcon(OcIcons.Settings, stringResource(R.string.memory_tab_setup))
+                        }
+                    }
                 },
             )
         },
@@ -209,21 +218,24 @@ internal fun MemoryContent(
             }
         },
     ) { padding ->
+        androidx.activity.compose.BackHandler(enabled = state.tab == MemoryTab.Settings) { onTab(MemoryTab.Memories) }
         Column(Modifier.fillMaxSize().padding(padding)) {
-            SecondaryTabRow(selectedTabIndex = state.tab.ordinal) {
-                MemoryTab.entries.forEach { tab ->
-                    Tab(
-                        selected = state.tab == tab,
-                        onClick = { onTab(tab) },
-                        text = {
-                            Text(
-                                stringResource(tab.label()),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                            )
-                        },
-                    )
+            if (state.tab != MemoryTab.Settings) {
+                SecondaryTabRow(selectedTabIndex = state.tab.ordinal) {
+                    MemoryTab.entries.filter { it != MemoryTab.Settings }.forEach { tab ->
+                        Tab(
+                            selected = state.tab == tab,
+                            onClick = { onTab(tab) },
+                            text = {
+                                Text(
+                                    stringResource(tab.label()),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                )
+                            },
+                        )
+                    }
                 }
             }
             if (state.loading && state.connected) {
@@ -669,74 +681,36 @@ private fun MemoryCard(
     onDelete: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
-    val title =
-        item.displayName?.takeIf { it.isNotBlank() }
-            ?: item.memoryType?.takeIf { it.isNotBlank() }
-            ?: stringResource(R.string.memory_tab_memories)
-    val typeBadge = item.memoryType?.takeIf { it.isNotBlank() && !item.displayName.isNullOrBlank() }
-    val date = item.createdAt?.take(10)?.takeIf { it.isNotBlank() }
-    val similarity = item.similarity?.let { "${(it * 100).toInt()}%" }
+    val title = item.displayName?.takeIf { it.isNotBlank() }
+    val type = item.memoryType?.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }
+    val date = remember(item.createdAt) { memoryDate(item.createdAt) }
+    val similarity = item.similarity?.let { stringResource(R.string.memory_match, (it * 100).toInt()) }
     val expandLabel = stringResource(if (expanded) R.string.memory_collapse else R.string.memory_expand)
-    val projectName = item.projectName?.takeIf { it.isNotBlank() }
-    val projectPath = item.projectPath?.takeIf { it.isNotBlank() && it != item.projectName }
+    val project = item.projectName?.takeIf { it.isNotBlank() }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.large,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 14.dp)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClickLabel = expandLabel, onClick = onToggleExpand)
+                .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 14.dp),
+        ) {
             Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f).padding(top = 2.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (item.isPinned) {
-                            TintedIcon(
-                                OcIcons.StarFilled,
-                                stringResource(R.string.memory_pinned),
-                                Modifier.size(16.dp),
-                                MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        Text(
-                            title,
-                            Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (typeBadge != null) {
-                            Pill(
-                                text = typeBadge,
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.widthIn(max = 120.dp),
-                            )
-                        }
+                Column(Modifier.weight(1f).padding(top = 10.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    title?.let {
+                        Text(it, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    if (date != null || similarity != null) {
-                        Row(
-                            Modifier.padding(top = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            date?.let {
-                                Text(
-                                    it,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            similarity?.let {
-                                Pill(
-                                    text = it,
-                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                )
-                            }
-                        }
-                    }
+                    Text(
+                        item.content,
+                        Modifier.animateContentSize(),
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = if (expanded) Int.MAX_VALUE else 4,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 Box {
                     IconButton(onClick = { menu = true }) {
@@ -770,64 +744,66 @@ private fun MemoryCard(
                     }
                 }
             }
-            Text(
-                item.content,
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, end = 12.dp)
-                    .animateContentSize()
-                    .clickable(role = Role.Button, onClickLabel = expandLabel, onClick = onToggleExpand),
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = if (expanded) Int.MAX_VALUE else 4,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (projectName != null || projectPath != null) {
-                Row(
-                    Modifier.padding(top = 10.dp, end = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    TintedIcon(OcIcons.Folder, null, Modifier.size(14.dp), MaterialTheme.colorScheme.onSurfaceVariant)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        projectName?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        projectPath?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontFamily = FontFamily.Monospace,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.MiddleEllipsis,
-                            )
-                        }
-                    }
+            FlowRow(
+                Modifier.padding(top = 10.dp, end = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (item.isPinned) {
+                    TintedIcon(
+                        OcIcons.StarFilled,
+                        stringResource(R.string.memory_pinned),
+                        Modifier.size(16.dp),
+                        MaterialTheme.colorScheme.primary,
+                    )
                 }
-            }
-            if (item.tags.isNotEmpty()) {
-                FlowRow(
-                    Modifier.padding(top = 10.dp, end = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    item.tags.forEach { tag ->
-                        Pill(
-                            text = "#$tag",
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                type?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
+                date?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = muted) }
+                project?.let {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TintedIcon(OcIcons.Folder, null, Modifier.size(14.dp), muted)
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
+                similarity?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary) }
+                item.tags.forEach { tag -> Text("#$tag", style = MaterialTheme.typography.labelMedium, color = muted) }
             }
         }
     }
+}
+
+/** "14 Dec 2026" in the device locale; the plugin sends ISO timestamps. */
+internal fun memoryDate(raw: String?): String? {
+    val text = raw?.takeIf { it.isNotBlank() } ?: return null
+    val date =
+        runCatching {
+            java.time.OffsetDateTime
+                .parse(text)
+                .toLocalDate()
+        }.getOrNull()
+            ?: runCatching { java.time.LocalDate.parse(text.take(10)) }.getOrNull()
+            ?: return text.take(10)
+    return date.format(
+        java.time.format.DateTimeFormatter
+            .ofLocalizedDate(java.time.format.FormatStyle.MEDIUM),
+    )
+}
+
+/** A readable name for a container tag: the project or user it belongs to, else the raw tag. */
+internal fun tagLabel(
+    tag: String?,
+    tags: List<MemoryTag>,
+): String? {
+    if (tag.isNullOrBlank()) return null
+    val known = tags.firstOrNull { it.tag == tag }
+    return known?.displayName ?: known?.projectName ?: known?.userName ?: tag
 }
 
 @Composable
@@ -950,8 +926,6 @@ private fun ProfileSectionBlock(
     entries: List<ProfileEntry>,
     modifier: Modifier = Modifier,
 ) {
-    val confidenceLabel = stringResource(R.string.memory_profile_confidence)
-    val frequencyLabel = stringResource(R.string.memory_profile_frequency)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(stringResource(titleRes))
         entries.forEachIndexed { index, entry ->
@@ -965,17 +939,25 @@ private fun ProfileSectionBlock(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(entry.text, style = MaterialTheme.typography.bodyMedium)
-                    val extra =
-                        buildList {
-                            entry.confidence?.let { add("$confidenceLabel $it") }
-                            entry.frequency?.let { add("$frequencyLabel $it") }
+                    val confidence = entry.confidence?.toDoubleOrNull()?.let { (if (it <= 1.0) it * 100 else it).toInt() }
+                    val frequency = entry.frequency?.toDoubleOrNull()?.toInt()
+                    if (confidence != null || frequency != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            confidence?.let {
+                                Text(
+                                    stringResource(R.string.memory_profile_confidence, it),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            frequency?.let {
+                                Text(
+                                    pluralStringResource(R.plurals.memory_profile_seen, it, it),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
-                    if (extra.isNotEmpty()) {
-                        Text(
-                            extra.joinToString(" · "),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
             }
@@ -1012,6 +994,7 @@ private fun SkillsTab(
         items(state.skills, key = { it.id }) { skill ->
             SkillCard(
                 skill = skill,
+                tagName = tagLabel(skill.containerTag, state.tags),
                 onEdit = { onEdit(skill) },
                 onDelete = { onDelete(skill) },
             )
@@ -1022,6 +1005,7 @@ private fun SkillsTab(
 @Composable
 private fun SkillCard(
     skill: MemorySkill,
+    tagName: String?,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -1034,28 +1018,14 @@ private fun SkillCard(
         shape = MaterialTheme.shapes.large,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 14.dp)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clickable(enabled = skill.content.isNotBlank(), role = Role.Button, onClickLabel = expandLabel) { expanded = !expanded }
+                .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 14.dp),
+        ) {
             Row(verticalAlignment = Alignment.Top) {
-                Surface(
-                    color =
-                        if (skill.enabled) {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                    contentColor =
-                        if (skill.enabled) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    shape = CircleShape,
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) { OcIcon(OcIcons.AutoAwesome, null, Modifier.size(18.dp)) }
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f).padding(top = 1.dp)) {
+                Column(Modifier.weight(1f).padding(top = 10.dp)) {
                     Text(skill.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     skill.description?.takeIf { it.isNotBlank() }?.let {
                         Text(
@@ -1110,35 +1080,26 @@ private fun SkillCard(
                             contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                         )
                     }
-                    skill.containerTag?.takeIf { it.isNotBlank() }?.let { tag ->
+                    tagName?.let { name ->
                         Pill(
-                            text = tag,
+                            text = name,
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.widthIn(max = 200.dp),
-                            monospace = true,
                         )
                     }
                 }
             }
             if (skill.content.isNotBlank()) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp, end = 12.dp),
-                ) {
-                    Text(
-                        skill.content,
-                        Modifier
-                            .fillMaxWidth()
-                            .animateContentSize()
-                            .clickable(role = Role.Button, onClickLabel = expandLabel) { expanded = !expanded }
-                            .padding(12.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                        maxLines = if (expanded) Int.MAX_VALUE else 4,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                androidx.compose.animation.AnimatedVisibility(expanded) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp, end = 12.dp),
+                    ) {
+                        dev.eightsix.opencode.core.ui
+                            .OcMarkdown(skill.content.trim(), Modifier.fillMaxWidth().padding(12.dp))
+                    }
                 }
             }
         }
@@ -1176,7 +1137,7 @@ private fun StatsTab(state: MemoryState) {
             }
         }
     } else {
-        StatsContent(stats, state.markdown)
+        StatsContent(stats, state.markdown, state.tags)
     }
 }
 
@@ -1184,6 +1145,7 @@ private fun StatsTab(state: MemoryState) {
 private fun StatsContent(
     stats: JsonObject,
     markdown: JsonObject?,
+    tags: List<MemoryTag>,
 ) {
     val total = stats.int("total") ?: 0
     val scope = stats["byScope"] as? JsonObject
@@ -1236,7 +1198,7 @@ private fun StatsContent(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Text(
-                                    key,
+                                    key.replaceFirstChar { it.uppercase() },
                                     Modifier.weight(1f),
                                     style = MaterialTheme.typography.bodyMedium,
                                     maxLines = 1,
@@ -1259,7 +1221,8 @@ private fun StatsContent(
             }
             items(shards.size, key = { "shard-$it" }) { index ->
                 val shard = shards[index] as? JsonObject ?: return@items
-                val name = shard.str("id") ?: shard.str("name") ?: shard.str("path") ?: "Shard ${index + 1}"
+                val rawName = shard.str("id") ?: shard.str("name") ?: shard.str("path") ?: "Shard ${index + 1}"
+                val name = tagLabel(rawName, tags) ?: rawName
                 val count = shard.int("count") ?: shard.int("memoryCount") ?: shard.int("memories")
                 val scopeLabel = shard.str("scope")
                 Surface(
@@ -1272,14 +1235,6 @@ private fun StatsContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            shape = CircleShape,
-                            modifier = Modifier.size(32.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) { OcIcon(OcIcons.Database, null, Modifier.size(18.dp)) }
-                        }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 name,
@@ -1289,7 +1244,7 @@ private fun StatsContent(
                             )
                             scopeLabel?.let {
                                 Text(
-                                    it,
+                                    it.replaceFirstChar { c -> c.uppercase() },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -1388,7 +1343,6 @@ private fun StatHeroCard(
                     style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
                 )
             }
-            OcIcon(OcIcons.Memory, null, Modifier.size(32.dp))
         }
     }
 }

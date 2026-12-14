@@ -51,6 +51,10 @@
     <string name="session_idle_failed">The run failed</string>
     <string name="session_idle_interrupted">Stopped</string>
     <string name="session_interrupted">Session interrupted</string>
+    <string name="session_working">Working</string>
+    <string name="session_model_switched">Switched to %1$s</string>
+    <string name="session_model_switched_effort">Switched to %1$s · %2$s</string>
+    <string name="session_context_used">Context %1$d%% used</string>
     <string name="session_agent_switched">Agent: %1$s</string>
     <string name="session_expand">Show details</string>
     <string name="session_collapse">Hide details</string>
@@ -221,4 +225,8 @@
     <string name="sheet_show_hidden">Show %1$d hidden</string>
     <string name="sheet_hide_hidden">Hide the hidden ones</string>
     <string name="sheet_more">More actions</string>
+    <string name="sheet_provider_more">More actions for %1$s</string>
+    <string name="sheet_expanded">Expanded</string>
+    <string name="sheet_collapsed">Collapsed</string>
+    <string name="sheet_favorite_mark">Favorite</string>
 </resources>

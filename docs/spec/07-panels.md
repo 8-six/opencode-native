@@ -171,7 +171,7 @@ Read: `POST /api/rpc/opencode.goal/get` **@loc** {input: {sessionID}} → `Goal.
 Live: SSE `V2Event.rpc` with rpc `opencode.goal` event `changed` {sessionID, goal}.
 UI: header card with `MaterialShapes.Sunny` badge (M12), objective (markdown), status chip,
 progress "Round 4 of 50" (`LinearWavyProgressIndicator` rounds/maxRounds), reason text.
-Actions: Pause / Resume / Clear → `POST /api/session/{id}/command` {name: "goal", text: "pause"|"resume"|"clear"};
+Actions (icon buttons in the sheet header, beside the title): Pause / Resume / Clear → `POST /api/session/{id}/command` {name: "goal", text: "pause"|"resume"|"clear"};
 Set goal (empty state) → text field → command {name:"goal", text:<objective>} (max 4000 chars, counter).
 Hide the panel if `plugin.list` has no `opencode.goal` or RPC returns 404.
 Activity strip shows a compact goal chip while active ("Following goal").

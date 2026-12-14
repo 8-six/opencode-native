@@ -147,8 +147,12 @@
     <string name="memory_workflows">Workflows</string>
     <string name="memory_profile_version">Version %1$d</string>
     <string name="memory_profile_analyzed">%1$d prompts analyzed</string>
-    <string name="memory_profile_confidence">confidence</string>
-    <string name="memory_profile_frequency">frequency</string>
+    <string name="memory_profile_confidence">%1$d%% confidence</string>
+    <plurals name="memory_profile_seen">
+        <item quantity="one">Seen once</item>
+        <item quantity="other">Seen %d times</item>
+    </plurals>
+    <string name="memory_match">%1$d%% match</string>
     <string name="memory_skills_empty">No skills yet</string>
     <string name="memory_skill_add">Add skill</string>
     <string name="memory_skill_edit">Edit skill</string>
@@ -171,7 +175,7 @@
     <string name="memory_markdown_off">off</string>
     <string name="memory_connected">Connected</string>
     <string name="memory_unreachable">Memory server unreachable</string>
-    <string name="memory_setup_help">The opencode-mem plugin runs a local web API (default port 4747). Enter its URL; expose it on the LAN or through a tunnel when the server runs in another machine or bound to loopback.</string>
+    <string name="memory_setup_help">URL of the opencode-mem web API (port 4747 by default). It must be reachable from this phone.</string>
     <string name="memory_setup_url">Memory URL</string>
     <string name="memory_setup_user">Username (Basic auth, optional)</string>
     <string name="memory_setup_user_hint">Leave empty to send the secret as a Bearer token</string>

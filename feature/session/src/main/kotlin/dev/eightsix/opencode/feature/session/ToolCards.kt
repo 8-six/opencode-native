@@ -1,7 +1,6 @@
 package dev.eightsix.opencode.feature.session
 
 import android.graphics.BitmapFactory
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -166,7 +165,7 @@ private fun subtitleOf(
     }
 
 /** The tool's own name, one word: "bash", "webfetch" and "mcp_server_tool" show as "Bash", "Webfetch", "Tool". */
-private fun titleOf(name: String): String =
+internal fun titleOf(name: String): String =
     name
         .substringAfterLast('.')
         .substringAfterLast('_')
@@ -306,10 +305,7 @@ fun ToolCard(
         Column(
             Modifier
                 .bringIntoViewRequester(bringIntoView)
-                .onSizeChanged { height = it.height }
-                .animateContentSize(finishedListener = { _, _ ->
-                    if (open) scope.launch { revealExpanded(bringIntoView, list, height) }
-                }),
+                .onSizeChanged { height = it.height },
         ) {
             Row(
                 Modifier
@@ -323,7 +319,7 @@ fun ToolCard(
                 if (slim) {
                     val tint = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                     if (live) {
-                        LoadingIndicator(Modifier.size(24.dp))
+                        Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) { DotMatrixSpinner(Modifier.size(16.dp)) }
                     } else {
                         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides tint) {
                             OcIcon(toolIcon(kind), null, Modifier.size(20.dp))
@@ -382,7 +378,7 @@ fun ToolCard(
                     }
                 }
             }
-            if (open) {
+            Expandable(open, onExpand = { scope.launch { revealExpanded(bringIntoView, list, height) } }) {
                 SelectionContainer {
                     Column(
                         Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
@@ -617,12 +613,14 @@ private fun Mono(
             text
         }
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = MaterialTheme.shapes.small) {
+        val scroll = rememberScrollState()
         Text(
             rememberHighlighted(shown, lang),
             Modifier
                 .fillMaxWidth()
                 .heightIn(max = MAX_BODY_HEIGHT)
-                .verticalScroll(rememberScrollState())
+                .containedScroll(scroll)
+                .verticalScroll(scroll)
                 .horizontalScroll(rememberScrollState())
                 .padding(12.dp),
             style = MaterialTheme.typography.bodyMedium,
@@ -657,10 +655,12 @@ private fun DiffLines(
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = MaterialTheme.shapes.small) {
         BoxWithConstraints {
             val full = maxWidth
+            val scroll = rememberScrollState()
             Column(
                 Modifier
                     .heightIn(max = MAX_BODY_HEIGHT)
-                    .verticalScroll(rememberScrollState())
+                    .containedScroll(scroll)
+                    .verticalScroll(scroll)
                     .horizontalScroll(rememberScrollState())
                     .widthIn(min = full)
                     .width(IntrinsicSize.Max),

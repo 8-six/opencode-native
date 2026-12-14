@@ -1,7 +1,6 @@
 package dev.eightsix.opencode.feature.session
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -41,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.pluralStringResource
@@ -287,7 +287,7 @@ private fun Thinking(
     val stateText = stringResource(if (shown) R.string.session_tool_expanded else R.string.session_tool_collapsed)
     val actionLabel = stringResource(if (shown) R.string.session_collapse else R.string.session_expand)
     val dim = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = DIM)
-    Column(Modifier.fillMaxWidth().animateContentSize()) {
+    Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -307,7 +307,7 @@ private fun Thinking(
                 color = dim,
             )
         }
-        if (shown) QuoteBlock(part.text, dim)
+        Expandable(shown) { QuoteBlock(part.text, dim) }
     }
 }
 
@@ -452,9 +452,10 @@ private fun InstructionsNote(
                 )
             }
             if (open) {
+                val scroll = rememberScrollState()
                 Text(
                     message.text.trim(),
-                    Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()),
+                    Modifier.heightIn(max = 240.dp).containedScroll(scroll).verticalScroll(scroll),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -503,13 +504,11 @@ private fun ToolRun(
         }
     val list = LocalTranscriptList.current
     var height by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val summary = remember(run) { toolSummary(run.filterIsInstance<ToolPart>()) }
     Column(
         Modifier
             .bringIntoViewRequester(bringIntoView)
-            .onSizeChanged { height = it.height }
-            .animateContentSize(finishedListener = { _, _ ->
-                if (open) scope.launch { revealExpanded(bringIntoView, list, height) }
-            }),
+            .onSizeChanged { height = it.height },
     ) {
         if (folded) {
             val stateText = stringResource(if (open) R.string.session_tool_expanded else R.string.session_tool_collapsed)
@@ -526,27 +525,47 @@ private fun ToolRun(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (live) LoadingIndicator(Modifier.size(24.dp))
+                val tint = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                if (live) {
+                    DotMatrixSpinner(Modifier.size(16.dp))
+                } else {
+                    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides tint) {
+                        OcIcon(OcIcons.Build, null, Modifier.size(16.dp))
+                    }
+                }
                 Text(
-                    pluralStringResource(R.plurals.tools_used, run.size, run.size),
+                    summary.ifEmpty { pluralStringResource(R.plurals.tools_used, run.size, run.size) },
+                    Modifier.weight(1f, fill = false),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = tint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                val turn by androidx.compose.animation.core
+                    .animateFloatAsState(if (open) 180f else 0f, label = "chevron")
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides tint) {
+                    OcIcon(OcIcons.ExpandMore, null, Modifier.size(18.dp).rotate(turn))
+                }
             }
         }
         if (run.isNotEmpty()) {
-            if (!display.slim) {
-                if (!folded || open) {
+            val body: @Composable () -> Unit = {
+                if (!display.slim) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { rows() }
+                } else {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = MaterialTheme.shapes.large,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(vertical = 4.dp)) { rows() }
+                    }
                 }
-            } else if (!folded || open) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(vertical = 4.dp)) { rows() }
-                }
+            }
+            if (folded) {
+                Expandable(open, onExpand = { scope.launch { revealExpanded(bringIntoView, list, height) } }) { body() }
+            } else {
+                body()
             }
         }
     }

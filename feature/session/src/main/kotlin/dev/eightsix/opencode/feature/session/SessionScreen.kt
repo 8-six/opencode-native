@@ -7,6 +7,8 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -87,8 +89,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
@@ -164,6 +169,9 @@ fun SessionScreen(
     var popup by remember { mutableStateOf(false) }
     val todos = remember(state.messages) { todosOf(state.messages) }
     val modelNames by viewModel.modelNames.collectAsState()
+    val modelLimits by viewModel.modelLimits.collectAsState()
+    val followUi = remember { FollowUi() }
+    val reduceMotion = appPrefs.motion == MotionPreference.Reduced
     val agentNames by viewModel.agentNames.collectAsState()
     val defaultAgent by viewModel.defaultAgent.collectAsState()
     LaunchedEffect(state.session?.id) { viewModel.loadLabels() }
@@ -180,30 +188,50 @@ fun SessionScreen(
     val modelName =
         effectiveModel?.id?.let { modelNames[it] ?: modelLabel(it) } ?: stringResource(R.string.session_default_model)
     val defaultAgentId = agentNames.entries.firstOrNull { it.value == defaultAgent }?.key
+    val contextLimit = effectiveModel?.let { modelLimits[it.providerID + "/" + it.id] } ?: 0L
+    val contextFill = remember(state.messages, contextLimit) { contextFill(state.messages, contextLimit) }
     val bottomContent: @Composable () -> Unit = {
         Column(Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
-            actionError?.let {
-                Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(it.userMessage(), Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
-                    IconButton(onClick = viewModel::dismissActionError) {
-                        OcIcon(OcIcons.Close, stringResource(dev.eightsix.opencode.core.ui.R.string.action_dismiss))
+            // Notices and docks keep a solid background; the chips and the space around the composer float over the chat.
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+                actionError?.let {
+                    Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(it.userMessage(), Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
+                        IconButton(onClick = viewModel::dismissActionError) {
+                            OcIcon(OcIcons.Close, stringResource(dev.eightsix.opencode.core.ui.R.string.action_dismiss))
+                        }
+                    }
+                }
+                if (state.error != null && state.messages.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.session_offline_cached),
+                        Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                state.permissions.firstOrNull()?.let { PermissionDock(it, viewModel::reply) }
+                dockForm?.let { form ->
+                    FormDock(form, onSubmit = { viewModel.replyForm(form.id, it) }, onDismiss = { viewModel.dismissForm(form.id) })
+                }
+                state.session?.revert?.let { RevertBar(viewModel::revertClear, viewModel::revertCommit) }
+            }
+            CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(Modifier.weight(1f)) { WorkChips(jobs, todos, goal, onOpen = { work = it }) }
+                    AnimatedVisibility(
+                        visible = followUi.jumpVisible,
+                        enter = if (reduceMotion) fadeIn(tween(120)) else fadeIn(tween(160)) + scaleIn(tween(200), initialScale = 0.8f),
+                        exit = if (reduceMotion) fadeOut(tween(100)) else fadeOut(tween(120)) + scaleOut(tween(160), targetScale = 0.8f),
+                    ) {
+                        JumpToLatestButton(newCount = followUi.pendingNew, onClick = { followUi.jump() })
                     }
                 }
             }
-            if (state.error != null && state.messages.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.session_offline_cached),
-                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            state.permissions.firstOrNull()?.let { PermissionDock(it, viewModel::reply) }
-            dockForm?.let { form ->
-                FormDock(form, onSubmit = { viewModel.replyForm(form.id, it) }, onDismiss = { viewModel.dismissForm(form.id) })
-            }
-            state.session?.revert?.let { RevertBar(viewModel::revertClear, viewModel::revertCommit) }
-            WorkChips(jobs, todos, goal, onOpen = { work = it })
             Composer(
                 state,
                 modelLabel = modelName,
@@ -268,7 +296,11 @@ fun SessionScreen(
                 },
                 actions = {
                     var menu by remember { mutableStateOf(false) }
-                    IconButton(onClick = { menu = true }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.session_menu)) }
+                    val menuButton: @Composable () -> Unit = {
+                        IconButton(onClick = { menu = true }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.session_menu)) }
+                    }
+                    val fill = contextFill
+                    if (fill != null) ContextRing(fill) { menuButton() } else menuButton()
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         MenuRow(OcIcons.FolderOpen, R.string.session_files) {
                             menu = false
@@ -404,6 +436,8 @@ fun SessionScreen(
         }
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
+                var bottomHeight by remember { mutableIntStateOf(0) }
+                val bottomInset = with(LocalDensity.current) { bottomHeight.toDp() }
                 when {
                     !state.loaded -> {
                         CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -436,6 +470,8 @@ fun SessionScreen(
                             LocalToolDisplay provides
                                 ToolDisplay(appPrefs.toolRows == ToolRowMode.Compact, appPrefs.groupTools, appPrefs.thinking),
                             LocalTranscriptList provides listState,
+                            LocalModelNames provides modelNames,
+                            LocalReduceMotion provides reduceMotion,
                             LocalToolMediaLoader provides { media ->
                                 runCatching { viewModel.readToolMedia(media) }.getOrNull()
                             },
@@ -458,20 +494,23 @@ fun SessionScreen(
                             Transcript(
                                 state,
                                 listState,
-                                0.dp,
+                                bottomInset,
                                 viewModel::loadOlder,
                                 viewModel::revertTo,
                                 questionForm = questionForm,
                                 onReplyForm = viewModel::replyForm,
                                 onDismissForm = viewModel::dismissForm,
-                                reduceMotion = appPrefs.motion == MotionPreference.Reduced,
+                                reduceMotion = reduceMotion,
+                                followUi = followUi,
                             )
                         }
                     }
                 }
                 PopupScrim(popup)
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { bottomHeight = it.height }) {
+                    bottomContent()
+                }
             }
-            bottomContent()
         }
     }
 }
@@ -487,8 +526,10 @@ internal fun Transcript(
     onReplyForm: (String, kotlinx.serialization.json.JsonObject) -> Unit,
     onDismissForm: (String) -> Unit,
     reduceMotion: Boolean = false,
+    followUi: FollowUi? = null,
 ) {
-    val items = remember(state.messages) { withoutDuplicateInterruptedMarkers(state.messages).asReversed() }
+    val items = remember(state.messages) { mergeAssistantSteps(withoutDuplicateInterruptedMarkers(state.messages)).asReversed() }
+    val switches = remember(state.messages) { modelSwitches(state.messages) }
     val currentLoadOlder by rememberUpdatedState(onLoadOlder)
     val hasOlder = state.olderCursor != null
     LaunchedEffect(list, hasOlder) {
@@ -499,7 +540,7 @@ internal fun Transcript(
             if (last != null && last >= total - 3 && hasOlder) currentLoadOlder()
         }
     }
-    val newestId = items.firstOrNull()?.id
+    val newestId = state.messages.lastOrNull()?.id
     val questionId = questionForm?.id
 
     val thresholdPx = with(LocalDensity.current) { FOLLOW_THRESHOLD.roundToPx() }
@@ -577,13 +618,37 @@ internal fun Transcript(
                     )
                 }
             }
+            if (state.isBusy && questionForm == null) item(key = "working") { WorkingRow() }
             // Spacing sits on each message, not between items, so a message that draws nothing adds no gap.
-            items(items, key = { it.id }) { MessageItem(it, onRevert, Modifier.padding(vertical = 6.dp)) }
+            items(items, key = { it.id }) { message ->
+                val switched = switches[message.id]
+                if (switched == null) {
+                    MessageItem(message, onRevert, Modifier.padding(vertical = 6.dp))
+                } else {
+                    Column {
+                        ModelSwitchDivider(switched)
+                        MessageItem(message, onRevert, Modifier.padding(vertical = 6.dp))
+                    }
+                }
+            }
             if (state.loadingOlder) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         }
+        val jump = {
+            following = true
+            pendingNew = 0
+            scrollToLatest()
+        }
+        if (followUi != null) {
+            val visible = !atEnd && !autoScrolling
+            androidx.compose.runtime.SideEffect {
+                followUi.jumpVisible = visible
+                followUi.pendingNew = pendingNew
+                followUi.jump = jump
+            }
+        }
         AnimatedVisibility(
-            visible = !atEnd && !autoScrolling,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp),
+            visible = followUi == null && !atEnd && !autoScrolling,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottomInset + 12.dp),
             enter =
                 if (reduceMotion) {
                     fadeIn(tween(120))
@@ -597,14 +662,7 @@ internal fun Transcript(
                     fadeOut(tween(120)) + slideOutVertically(tween(160)) { height -> height / 2 }
                 },
         ) {
-            JumpToLatestButton(
-                newCount = pendingNew,
-                onClick = {
-                    following = true
-                    pendingNew = 0
-                    scrollToLatest()
-                },
-            )
+            JumpToLatestButton(newCount = pendingNew, onClick = jump)
         }
     }
 }
@@ -626,37 +684,45 @@ private fun JumpToLatestButton(
                     role = Role.Button
                     if (newLabel != null) stateDescription = newLabel
                 },
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        tonalElevation = 0.dp,
-        shadowElevation = 6.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
+        // Surface(onClick) keeps a 48dp touch target around the 32dp button.
         Row(
             Modifier
-                .heightIn(min = 48.dp)
-                .widthIn(min = 48.dp)
-                .padding(horizontal = if (newLabel != null) 16.dp else 0.dp),
+                .height(32.dp)
+                .widthIn(min = 32.dp)
+                .padding(horizontal = if (newLabel != null) 10.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
             OcIcon(
                 OcIcons.ArrowUpward,
                 contentDescription = null,
-                modifier = Modifier.size(24.dp).rotate(180f),
+                modifier = Modifier.size(18.dp).rotate(180f),
             )
             if (newLabel != null) {
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(6.dp))
                 Text(
                     newLabel,
                     Modifier.clearAndSetSemantics {},
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     softWrap = false,
                 )
             }
         }
     }
+}
+
+/** The jump-to-latest state, lifted out of the transcript so the button sits in the chip row above the composer. */
+@androidx.compose.runtime.Stable
+internal class FollowUi {
+    var jumpVisible by mutableStateOf(false)
+    var pendingNew by mutableIntStateOf(0)
+    var jump: () -> Unit = {}
 }
 
 private data class FollowSnapshot(
@@ -762,7 +828,10 @@ private fun Composer(
     LaunchedEffect(popupOpen) { currentOnPopup(popupOpen) }
     Column {
         state.inbox.forEach { item ->
-            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     stringResource(R.string.session_queued) + ": " + item.payload.text,
                     Modifier.weight(1f),
@@ -814,11 +883,14 @@ private fun Composer(
             }
         }
         Spacer(Modifier.height(8.dp))
+        val backdrop = MaterialTheme.colorScheme.background
         Box(
             Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                .drawBehind {
+                    // Opaque from the composer's middle down, so the chat never shows in the gap under it.
+                    drawRect(backdrop, topLeft = Offset(0f, size.height / 2), size = Size(size.width, size.height / 2))
+                }.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         ) {
             if (popupOpen) {
                 Box(Modifier.fillMaxWidth().height(0.dp)) {
@@ -1009,7 +1081,7 @@ private fun RevertBar(
 }
 
 /** "deepseek-v4.1-flash-free" becomes "Deepseek V4.1 Flash Free" until the real name is known. */
-private fun modelLabel(id: String): String =
+internal fun modelLabel(id: String): String =
     id
         .split('-', '_')
         .filter {

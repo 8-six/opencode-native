@@ -186,6 +186,9 @@ class SessionViewModel
 
         val sheet = MutableStateFlow<ModelSheetData?>(null)
         val modelNames = MutableStateFlow<Map<String, String>>(emptyMap())
+
+        /** Context window size by "provider/model". */
+        val modelLimits = MutableStateFlow<Map<String, Long>>(emptyMap())
         val agentNames = MutableStateFlow<Map<String, String>>(emptyMap())
         val defaultAgent = MutableStateFlow<String?>(null)
 
@@ -193,7 +196,10 @@ class SessionViewModel
         fun loadLabels() {
             val c = controller.value ?: return
             viewModelScope.launch {
-                (c.models() as? OcResult.Success)?.value?.let { list -> modelNames.value = list.associate { it.id to it.name } }
+                (c.models() as? OcResult.Success)?.value?.let { list ->
+                    modelNames.value = list.associate { it.id to it.name }
+                    modelLimits.value = list.associate { it.providerID + "/" + it.id to it.limit.context }
+                }
                 (c.agents() as? OcResult.Success)?.value?.let { list ->
                     agentNames.value = list.associate { it.id to it.name }
                     defaultAgent.value = list.firstOrNull { !it.hidden && !it.isSubagent }?.name
