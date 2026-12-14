@@ -96,7 +96,7 @@ fun ModelSheet(
                 val options = listOf<String?>(null) + selected.variants.map { it.id }
                 Text(
                     stringResource(R.string.sheet_effort),
-                    Modifier.padding(start = 4.dp, top = 4.dp).semantics { heading() },
+                    Modifier.padding(start = 12.dp, top = 4.dp).semantics { heading() },
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -177,7 +177,7 @@ fun AgentSheet(
             usable.getOrNull(index)?.description?.let {
                 Text(
                     it,
-                    Modifier.padding(top = 8.dp),
+                    Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

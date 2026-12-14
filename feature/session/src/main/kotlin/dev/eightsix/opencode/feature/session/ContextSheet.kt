@@ -139,10 +139,21 @@ private fun bucketLabel(id: String): String =
 @Composable
 private fun bucketColor(index: Int): Color {
     val s = MaterialTheme.colorScheme
-    return listOf(s.primary, s.tertiary, s.secondary, s.error, s.inversePrimary, s.outline, s.primaryContainer, s.tertiaryContainer)[
-        index %
-            8,
-    ]
+    val list =
+        listOf(
+            s.primary,
+            s.tertiary,
+            s.error,
+            s.secondary,
+            androidx.compose.ui.graphics
+                .lerp(s.primary, s.error, 0.5f),
+            androidx.compose.ui.graphics
+                .lerp(s.tertiary, s.secondary, 0.5f),
+            s.outline,
+            androidx.compose.ui.graphics
+                .lerp(s.primary, s.tertiary, 0.5f),
+        )
+    return list[index % list.size]
 }
 
 /** The context section of the session drawer: total, cache hit, one stacked bar and per-bucket rows. */

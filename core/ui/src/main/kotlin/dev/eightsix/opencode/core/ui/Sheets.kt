@@ -118,7 +118,7 @@ fun StepSlider(
     if (labels.size < 2) return
     var drag by remember(selected) { mutableFloatStateOf(selected.coerceAtLeast(0).toFloat()) }
     val index = drag.roundToInt().coerceIn(0, labels.lastIndex)
-    Column(modifier) {
+    Column(modifier.padding(horizontal = 12.dp)) {
         Slider(
             value = drag,
             onValueChange = { drag = it },
@@ -127,7 +127,7 @@ fun StepSlider(
             steps = (labels.size - 2).coerceAtLeast(0),
         )
         if (labels.size <= MAX_INLINE_LABELS) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 labels.forEachIndexed { i, label ->
                     Text(
                         label,
