@@ -27,13 +27,13 @@ class PtyStream(
     private val ptyId: String,
     private val scope: CoroutineScope,
 ) {
-    private val _screen = MutableStateFlow("")
-    val screen: StateFlow<String> = _screen.asStateFlow()
+    private val vt = VtScreen(DEFAULT_COLS, DEFAULT_ROWS) { send(it) }
+    private val _screen = MutableStateFlow(TermSnapshot())
+    val screen: StateFlow<TermSnapshot> = _screen.asStateFlow()
 
     private val _connected = MutableStateFlow(false)
     val connected: StateFlow<Boolean> = _connected.asStateFlow()
 
-    private val raw = StringBuilder()
     private val decoder =
         Charsets.UTF_8
             .newDecoder()
@@ -152,16 +152,26 @@ class PtyStream(
         decoder.reset()
         decoder.decode(input, out, false)
         out.flip()
-        raw.append(out)
+        vt.feed(out.toString())
         pending = ByteArray(input.remaining()).also { input.get(it) }
-        if (raw.length > MAX_CHARS) raw.delete(0, raw.length - MAX_CHARS)
-        _screen.value = AnsiText.render(raw.toString())
+        _screen.value = vt.snapshot()
+    }
+
+    /** Resizes the emulated screen to what the view can show; the caller tells the server the same size. */
+    @Synchronized
+    fun resize(
+        cols: Int,
+        rows: Int,
+    ) {
+        vt.resize(cols, rows)
+        _screen.value = vt.snapshot()
     }
 
     private companion object {
         const val TAG = "PtyStream"
         const val NORMAL_CLOSE = 1000
-        const val MAX_CHARS = 200_000
+        const val DEFAULT_COLS = 80
+        const val DEFAULT_ROWS = 24
         val BACKOFF_MS = longArrayOf(500, 1_000, 2_000, 4_000, 8_000)
     }
 }

@@ -12,6 +12,7 @@ import dev.eightsix.opencode.core.common.ocResult
 import dev.eightsix.opencode.core.data.connection.ConnectionManager
 import dev.eightsix.opencode.core.data.connection.ServerConnection
 import dev.eightsix.opencode.core.data.terminal.PtyStream
+import dev.eightsix.opencode.core.data.terminal.TermSnapshot
 import dev.eightsix.opencode.core.model.PtyInfo
 import dev.eightsix.opencode.core.model.ShellInfo
 import kotlinx.coroutines.Job
@@ -36,6 +37,7 @@ data class TerminalUiState(
     val openPty: PtyInfo? = null,
     val openShell: ShellInfo? = null,
     val output: String = "",
+    val term: TermSnapshot = TermSnapshot(),
     val connected: Boolean = false,
     val error: AppError? = null,
 )
@@ -93,10 +95,10 @@ class TerminalViewModel
             closeOpen()
             val s = PtyStream(conn, directory, pty.id, viewModelScope)
             stream = s
-            _state.update { it.copy(openPty = pty, output = "", connected = false) }
+            _state.update { it.copy(openPty = pty, output = "", term = TermSnapshot(), connected = false) }
             follow =
                 viewModelScope.launch {
-                    launch { s.screen.collect { out -> _state.update { it.copy(output = out) } } }
+                    launch { s.screen.collect { out -> _state.update { it.copy(term = out) } } }
                     launch { s.connected.collect { c -> _state.update { it.copy(connected = c) } } }
                 }
             s.start()
@@ -106,10 +108,14 @@ class TerminalViewModel
             stream?.send(text)
         }
 
-        fun resize(cols: Int) {
+        fun resize(
+            cols: Int,
+            rows: Int,
+        ) {
             val pty = _state.value.openPty ?: return
             val conn = connection ?: return
-            viewModelScope.launch { ocResult { conn.api.ptyUpdate(directory, pty.id, rows = ROWS, cols = cols) } }
+            stream?.resize(cols, rows)
+            viewModelScope.launch { ocResult { conn.api.ptyUpdate(directory, pty.id, rows = rows, cols = cols) } }
         }
 
         fun renameTerminal(
@@ -187,7 +193,7 @@ class TerminalViewModel
             follow = null
             stream?.close()
             stream = null
-            _state.update { it.copy(openPty = null, openShell = null, output = "", connected = false) }
+            _state.update { it.copy(openPty = null, openShell = null, output = "", term = TermSnapshot(), connected = false) }
         }
 
         fun dismissError() = _state.update { it.copy(error = null) }
@@ -220,7 +226,6 @@ class TerminalViewModel
         }
 
         private companion object {
-            const val ROWS = 30
             const val POLL_MS = 1_000L
         }
     }
