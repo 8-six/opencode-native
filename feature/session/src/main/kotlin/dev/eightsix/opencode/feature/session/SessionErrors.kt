@@ -113,6 +113,7 @@ internal fun SessionErrorCard(
     val scope = rememberCoroutineScope()
     val info = errorInfo(error?.type)
     val message = error?.message?.takeIf { it.isNotBlank() } ?: fallback
+    val copyLabel = stringResource(R.string.session_error_copy)
     val colors =
         ButtonDefaults.filledTonalButtonColors(
             containerColor = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.12f),
@@ -140,7 +141,11 @@ internal fun SessionErrorCard(
             }
         }
         OcButton(
-            { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("error", message))) } },
+            {
+                scope.launch {
+                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(copyLabel, message)))
+                }
+            },
             start,
             colors = colors,
         ) { Text(stringResource(R.string.session_error_copy)) }
