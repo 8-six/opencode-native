@@ -114,48 +114,50 @@ fun OpenCodeApp(
     val drawerBody: @Composable () -> Unit = {
         dev.eightsix.opencode.core.ui
             .OcDrawerHeader(stringResource(R.string.app_name), supporting = versionName)
-        dev.eightsix.opencode.core.ui.OcDrawerSection(stringResource(R.string.drawer_nav)) {
-            drawerServer?.let { sid ->
-                val onSessions = currentKey is HomeRoute || currentKey is SessionRoute
-                dev.eightsix.opencode.core.ui.OcDrawerItem(
-                    dev.eightsix.opencode.core.designsystem.icons.OcIcons.Chat,
-                    stringResource(R.string.drawer_sessions),
-                    onSessions,
-                    { go(HomeRoute(sid)) },
-                )
-                dev.eightsix.opencode.core.ui.OcDrawerItem(
-                    dev.eightsix.opencode.core.designsystem.icons.OcIcons.Tune,
-                    stringResource(R.string.drawer_server_settings),
-                    currentKey is ServerSettingsRoute,
-                    { go(ServerSettingsRoute(sid)) },
-                )
-                dev.eightsix.opencode.core.ui.OcDrawerItem(
-                    dev.eightsix.opencode.core.designsystem.icons.OcIcons.Hub,
-                    stringResource(R.string.drawer_mcp),
-                    currentKey is McpRoute,
-                    { go(McpRoute(sid)) },
-                )
-                dev.eightsix.opencode.core.ui.OcDrawerItem(
-                    dev.eightsix.opencode.core.designsystem.icons.OcIcons.Extension,
-                    stringResource(R.string.drawer_integrations),
-                    currentKey is IntegrationsRoute,
-                    { go(IntegrationsRoute(sid)) },
-                )
-                if (currentKey is SessionRoute) {
+        if (drawerServer != null) {
+            dev.eightsix.opencode.core.ui.OcDrawerSection(stringResource(R.string.drawer_nav)) {
+                drawerServer?.let { sid ->
+                    val onSessions = currentKey is HomeRoute || currentKey is SessionRoute
                     dev.eightsix.opencode.core.ui.OcDrawerItem(
-                        dev.eightsix.opencode.core.designsystem.icons.OcIcons.Terminal,
-                        stringResource(R.string.drawer_terminal),
-                        currentKey is TerminalRoute,
-                        { go(TerminalRoute(sid, currentKey.sessionId)) },
+                        dev.eightsix.opencode.core.designsystem.icons.OcIcons.Chat,
+                        stringResource(R.string.drawer_sessions),
+                        onSessions,
+                        { go(HomeRoute(sid)) },
                     )
-                }
-                if (currentKey is FilesRoute) {
                     dev.eightsix.opencode.core.ui.OcDrawerItem(
-                        dev.eightsix.opencode.core.designsystem.icons.OcIcons.FolderOpen,
-                        stringResource(R.string.drawer_files),
-                        currentKey is FilesRoute,
-                        { go(FilesRoute(sid, currentKey.directory, currentKey.file, currentKey.picker)) },
+                        dev.eightsix.opencode.core.designsystem.icons.OcIcons.Tune,
+                        stringResource(R.string.drawer_server_settings),
+                        currentKey is ServerSettingsRoute,
+                        { go(ServerSettingsRoute(sid)) },
                     )
+                    dev.eightsix.opencode.core.ui.OcDrawerItem(
+                        dev.eightsix.opencode.core.designsystem.icons.OcIcons.Hub,
+                        stringResource(R.string.drawer_mcp),
+                        currentKey is McpRoute,
+                        { go(McpRoute(sid)) },
+                    )
+                    dev.eightsix.opencode.core.ui.OcDrawerItem(
+                        dev.eightsix.opencode.core.designsystem.icons.OcIcons.Extension,
+                        stringResource(R.string.drawer_integrations),
+                        currentKey is IntegrationsRoute,
+                        { go(IntegrationsRoute(sid)) },
+                    )
+                    if (currentKey is SessionRoute) {
+                        dev.eightsix.opencode.core.ui.OcDrawerItem(
+                            dev.eightsix.opencode.core.designsystem.icons.OcIcons.Terminal,
+                            stringResource(R.string.drawer_terminal),
+                            currentKey is TerminalRoute,
+                            { go(TerminalRoute(sid, currentKey.sessionId)) },
+                        )
+                    }
+                    if (currentKey is FilesRoute) {
+                        dev.eightsix.opencode.core.ui.OcDrawerItem(
+                            dev.eightsix.opencode.core.designsystem.icons.OcIcons.FolderOpen,
+                            stringResource(R.string.drawer_files),
+                            currentKey is FilesRoute,
+                            { go(FilesRoute(sid, currentKey.directory, currentKey.file, currentKey.picker)) },
+                        )
+                    }
                 }
             }
         }

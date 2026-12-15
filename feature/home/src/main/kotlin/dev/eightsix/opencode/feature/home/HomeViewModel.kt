@@ -66,6 +66,16 @@ class HomeViewModel
             }
         }
 
+        fun archiveAgain(sessionId: String) {
+            val conn = connection.value ?: return
+            viewModelScope.launch {
+                runCatching {
+                    conn.api.sessionUpdate(sessionId, archived = true)
+                    conn.live.removeSession(sessionId)
+                }
+            }
+        }
+
         fun unarchive(sessionId: String) {
             val conn = connection.value ?: return
             viewModelScope.launch {

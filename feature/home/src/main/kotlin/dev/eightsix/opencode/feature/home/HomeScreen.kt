@@ -58,6 +58,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -88,6 +89,7 @@ import dev.eightsix.opencode.core.ui.OcRow
 import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.groupedShape
 import dev.eightsix.opencode.core.ui.relativeTime
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -104,6 +106,10 @@ fun HomeScreen(
     val state by viewModel.state.collectAsState()
     var picking by remember { mutableStateOf<ProjectPick?>(null) }
     var showArchived by remember { mutableStateOf(false) }
+    val snackbars = remember { androidx.compose.material3.SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val unarchivedText = stringResource(R.string.home_unarchived)
+    val undoText = stringResource(R.string.home_undo)
     val archived by viewModel.archived.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(HomeFilter.All) }
@@ -127,6 +133,10 @@ fun HomeScreen(
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
+        snackbarHost = {
+            dev.eightsix.opencode.core.ui
+                .OcSnackbarHost(snackbars)
+        },
         topBar = {
             OcTopBar(
                 title = { ServerTitle(state.serverName, state.connection) },
@@ -195,7 +205,25 @@ fun HomeScreen(
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                    OcButton(onClick = { viewModel.unarchive(row.session.id) }) {
+                                    OcButton(
+                                        onClick = {
+                                            val id = row.session.id
+                                            viewModel.unarchive(id)
+                                            scope.launch {
+                                                val result =
+                                                    snackbars.showSnackbar(
+                                                        unarchivedText,
+                                                        actionLabel = undoText,
+                                                        duration = androidx.compose.material3.SnackbarDuration.Short,
+                                                    )
+                                                if (result ==
+                                                    androidx.compose.material3.SnackbarResult.ActionPerformed
+                                                ) {
+                                                    viewModel.archiveAgain(id)
+                                                }
+                                            }
+                                        },
+                                    ) {
                                         Text(stringResource(R.string.home_unarchive))
                                     }
                                 }
