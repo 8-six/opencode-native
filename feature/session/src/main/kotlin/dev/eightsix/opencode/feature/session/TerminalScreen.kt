@@ -224,10 +224,11 @@ private fun PtyList(
         LazyColumn {
             items(ptys, key = { it.id }) { pty ->
                 var menu by remember { mutableStateOf(false) }
-                ListItem(
-                    headlineContent = { Text(pty.title.ifBlank { pty.command }) },
-                    supportingContent = { Text("${pty.command} · ${pty.status}${pty.exitCode?.let { " ($it)" }.orEmpty()}", maxLines = 1) },
-                    trailingContent = {
+                dev.eightsix.opencode.core.ui.OcRow(
+                    pty.title.ifBlank { pty.command },
+                    Modifier.clickableRow { onOpen(pty) },
+                    supporting = "${pty.command} · ${pty.status}${pty.exitCode?.let { " ($it)" }.orEmpty()}",
+                    trailing = {
                         IconButton(onClick = { menu = true }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.session_menu)) }
                         DropdownMenu(menu, { menu = false }) {
                             DropdownMenuItem(
@@ -246,7 +247,6 @@ private fun PtyList(
                             )
                         }
                     },
-                    modifier = Modifier.clickableRow { onOpen(pty) },
                 )
             }
         }
@@ -282,15 +282,19 @@ private fun ShellList(
         if (shells.isEmpty()) EmptyHint(OcIcons.Code, stringResource(R.string.shells_empty), stringResource(R.string.shell_run), onRun)
         LazyColumn {
             items(shells, key = { it.id }) { shell ->
-                ListItem(
-                    headlineContent = { Text("$ ${shell.command}", fontFamily = FontFamily.Monospace, maxLines = 1) },
-                    supportingContent = { Text("${shell.cwd} · ${shell.status}", maxLines = 1) },
-                    trailingContent = {
+                dev.eightsix.opencode.core.ui.OcRow(
+                    "$ ${shell.command}",
+                    Modifier.clickableRow { onOpen(shell) },
+                    supporting = "${shell.cwd} · ${shell.status}",
+                    trailing = {
                         if (shell.status == "running") {
-                            IconButton(onClick = { onKill(shell) }) { OcIcon(OcIcons.Close, stringResource(R.string.shell_kill)) }
+                            androidx.compose.material3.FilledTonalIconButton(onClick = { onKill(shell) }) {
+                                OcIcon(OcIcons.Close, stringResource(R.string.shell_kill))
+                            }
                         }
                     },
-                    modifier = Modifier.clickableRow { onOpen(shell) },
+                    titleMaxLines = 1,
+                    titleFont = FontFamily.Monospace,
                 )
             }
         }
@@ -306,14 +310,17 @@ private fun JobList(
         if (jobs.isEmpty()) EmptyHint(OcIcons.Schedule, stringResource(R.string.jobs_empty), null, null)
         LazyColumn {
             items(jobs, key = { it.id }) { job ->
-                ListItem(
-                    headlineContent = { Text(job.title.ifBlank { job.id }, maxLines = 1) },
-                    supportingContent = { Text("${job.kind} · ${job.status}") },
-                    trailingContent = {
+                dev.eightsix.opencode.core.ui.OcRow(
+                    job.title.ifBlank { job.id },
+                    supporting = "${job.kind} · ${job.status}",
+                    trailing = {
                         if (job.status == "running") {
-                            IconButton(onClick = { onCancel(job) }) { OcIcon(OcIcons.Close, stringResource(R.string.job_cancel)) }
+                            androidx.compose.material3.FilledTonalIconButton(onClick = { onCancel(job) }) {
+                                OcIcon(OcIcons.Close, stringResource(R.string.job_cancel))
+                            }
                         }
                     },
+                    titleMaxLines = 1,
                 )
             }
         }

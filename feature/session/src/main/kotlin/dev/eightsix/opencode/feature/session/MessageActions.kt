@@ -141,23 +141,22 @@ internal fun MessageActionsSheet(
                         MaterialTheme.colorScheme.onSurface
                             .copy(alpha = DISABLED)
                     }
-                ListItem(
-                    headlineContent = { Text(stringResource(action.label)) },
-                    leadingContent = { OcIcon(action.icon, null) },
-                    colors =
-                        ListItemDefaults.colors(
-                            containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                            headlineColor = color,
-                            leadingIconColor = if (action.enabled) MaterialTheme.colorScheme.onSurfaceVariant else color,
-                        ),
-                    modifier =
-                        Modifier
-                            .padding(horizontal = 8.dp)
-                            .clip(MaterialTheme.shapes.large)
-                            .clickable(enabled = action.enabled) {
-                                onDismiss()
-                                action.run()
-                            },
+                dev.eightsix.opencode.core.ui.OcRow(
+                    stringResource(action.label),
+                    Modifier
+                        .padding(horizontal = 8.dp)
+                        .clip(MaterialTheme.shapes.large)
+                        .clickable(enabled = action.enabled) {
+                            onDismiss()
+                            action.run()
+                        },
+                    leading = {
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            androidx.compose.material3.LocalContentColor provides
+                                if (action.enabled) MaterialTheme.colorScheme.onSurfaceVariant else color,
+                        ) { OcIcon(action.icon, null) }
+                    },
+                    titleColor = color,
                 )
             }
         }

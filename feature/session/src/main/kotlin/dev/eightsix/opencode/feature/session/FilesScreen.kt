@@ -278,17 +278,13 @@ private fun TreePane(
                     }
                     items(results.orEmpty(), key = { "r" + it.path }) { e ->
                         val st = state.status[e.path]?.let { changeStyle(it.status) }
-                        ListItem(
-                            headlineContent = {
-                                Text(e.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, color = st?.color ?: Color.Unspecified)
-                            },
-                            supportingContent =
-                                e.path.takeIf { it != e.name }?.let { p ->
-                                    { Text(p, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) }
-                                },
-                            leadingContent = { OcIcon(fileIcon(e), null) },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            modifier = Modifier.clickable(role = Role.Button) { actions.open(e) },
+                        dev.eightsix.opencode.core.ui.OcRow(
+                            e.name,
+                            Modifier.clickable(role = Role.Button) { actions.open(e) },
+                            supporting = e.path.takeIf { it != e.name },
+                            leading = { OcIcon(fileIcon(e), null) },
+                            titleMaxLines = 1,
+                            titleColor = st?.color ?: Color.Unspecified,
                         )
                     }
                 }

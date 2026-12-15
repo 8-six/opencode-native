@@ -7,4 +7,5 @@ ban() { # ban PATTERN MESSAGE
   if rg -n --type kotlin -g '!build' -g '!core/ui/**' "$1" . ; then echo "audit: $2" >&2; fail=1; fi
 }
 ban '\bTextButton\(' 'use OcButton (no ghost buttons)'
+ban '\bListItem\(' 'use OcRow/OcSettingRow'
 exit "$fail"

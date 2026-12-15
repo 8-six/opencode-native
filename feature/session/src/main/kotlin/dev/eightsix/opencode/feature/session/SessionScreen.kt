@@ -978,30 +978,23 @@ private fun Composer(
                         SuggestionList(resetKey) {
                             if (showMention) {
                                 mentionFiles.forEach { f ->
-                                    ListItem(
-                                        headlineContent = { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                        supportingContent =
-                                            f.path.takeIf { it != f.name }?.let { p ->
-                                                { Text(p, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) }
-                                            },
-                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                        modifier =
-                                            Modifier.clickable {
-                                                val inserted = Mentions.insert(head, f.path)
-                                                value = TextFieldValue(inserted + text.drop(head.length), TextRange(inserted.length))
-                                            },
+                                    dev.eightsix.opencode.core.ui.OcRow(
+                                        f.name,
+                                        Modifier.clickable {
+                                            val inserted = Mentions.insert(head, f.path)
+                                            value = TextFieldValue(inserted + text.drop(head.length), TextRange(inserted.length))
+                                        },
+                                        supporting = f.path.takeIf { it != f.name },
+                                        titleMaxLines = 1,
                                     )
                                 }
                             } else {
                                 slashMatches.forEach { cmd ->
-                                    ListItem(
-                                        headlineContent = { Text("/" + cmd.name) },
-                                        supportingContent =
-                                            cmd.description?.let { d ->
-                                                { Text(d, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                            },
-                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                        modifier = Modifier.clickable { setText("/" + cmd.name + " ") },
+                                    dev.eightsix.opencode.core.ui.OcRow(
+                                        "/" + cmd.name,
+                                        Modifier.clickable { setText("/" + cmd.name + " ") },
+                                        supporting = cmd.description,
+                                        titleMaxLines = 1,
                                     )
                                 }
                             }

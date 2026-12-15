@@ -58,6 +58,8 @@ fun OcRow(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     titleMaxLines: Int = Int.MAX_VALUE,
+    titleColor: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
+    titleFont: androidx.compose.ui.text.font.FontFamily? = null,
     below: (@Composable () -> Unit)? = null,
 ) {
     val sizes = OcDimens.sizes
@@ -75,6 +77,8 @@ fun OcRow(
             Text(
                 title,
                 style = MaterialTheme.typography.bodyLarge,
+                color = titleColor,
+                fontFamily = titleFont,
                 maxLines = titleMaxLines,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
