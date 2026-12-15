@@ -54,7 +54,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,6 +63,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -471,7 +471,7 @@ fun SessionScreen(
                 val bottomInset = with(LocalDensity.current) { bottomHeight.toDp() }
                 when {
                     !state.loaded -> {
-                        CircularProgressIndicator(Modifier.align(Alignment.Center))
+                        LoadingIndicator(Modifier.align(Alignment.Center))
                     }
 
                     state.error != null && state.messages.isEmpty() -> {

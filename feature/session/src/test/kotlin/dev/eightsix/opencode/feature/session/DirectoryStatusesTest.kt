@@ -21,6 +21,14 @@ class DirectoryStatusesTest {
     }
 
     @Test
+    fun `directory lookup tolerates a trailing slash`() {
+        val statuses = directoryStatuses(mapOf("src/new/file.kt" to "added"))
+        assertEquals("added", statusForPath("src/", statuses))
+        assertEquals("added", statusForPath("src/new/", statuses))
+        assertEquals(null, statusForPath("other/", statuses))
+    }
+
+    @Test
     fun `ignores a leading dot-slash and empty segments`() {
         assertEquals(mapOf("src" to "added"), directoryStatuses(mapOf("./src//file.kt" to "added")))
     }

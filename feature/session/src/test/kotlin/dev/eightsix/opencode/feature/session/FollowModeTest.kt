@@ -130,6 +130,28 @@ class FollowModeTest {
     }
 
     @Test
+    fun growingLastMessageStaysPinnedWhileFollowing() {
+        val state = mutableStateOf(transcript(messages(20)))
+        val question = mutableStateOf<FormInfo?>(null)
+        lateinit var list: LazyListState
+        compose.setContent {
+            list = rememberLazyListState()
+            TestTranscript(state.value, list, question.value)
+        }
+        compose.waitForIdle()
+        compose.runOnIdle {
+            state.value =
+                transcript(
+                    messages(19) +
+                        UserMessage(id = "msg_19", text = (1..40).joinToString("\n") { "Growing line $it" }),
+                )
+        }
+        compose.waitForIdle()
+        assertEquals(0, list.firstVisibleItemIndex)
+        compose.onNodeWithContentDescription(label).assertDoesNotExist()
+    }
+
+    @Test
     fun newQuestionOnlyPullsWhenFollowing() {
         val state = mutableStateOf(transcript(messages(20)))
         val question = mutableStateOf<FormInfo?>(null)

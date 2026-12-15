@@ -57,6 +57,12 @@ internal fun directoryStatuses(files: Map<String, String>): Map<String, String> 
     return result
 }
 
+/** Git status of a directory entry, tolerant of the trailing slash fs/list gives directories. */
+internal fun statusForPath(
+    path: String,
+    statuses: Map<String, String>,
+): String? = statuses[path.trimEnd('/')]
+
 /** An open file: its first 64 KiB as text, or a reason there is no text. */
 data class FilePreview(
     val entry: FsEntry,

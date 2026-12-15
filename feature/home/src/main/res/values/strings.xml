@@ -110,4 +110,6 @@
     <string name="server_cfg_mcp_apps">MCP apps</string>
     <string name="server_cfg_env_secrets">Secrets from environment</string>
     <string name="server_cfg_experimental">Experimental</string>
+    <string name="section_expanded">Expanded</string>
+    <string name="section_collapsed">Collapsed</string>
 </resources>

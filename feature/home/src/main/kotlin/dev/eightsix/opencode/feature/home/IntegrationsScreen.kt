@@ -44,6 +44,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -155,15 +157,21 @@ fun IntegrationsScreen(
                         shape = groupedShape(n, items.size),
                     ) {
                         Column {
+                            val state = stringResource(if (expanded) R.string.section_expanded else R.string.section_collapsed)
                             OcSettingRow(
                                 if (canExpand) OcIcons.Key else OcIcons.LockOpen,
                                 i.name,
                                 pluralStringResource(R.plurals.server_settings_connections, i.connections.size, i.connections.size),
-                                Modifier.animateContentSize().clickable(role = Role.Button) {
-                                    if (canExpand) open = if (expanded) open - i.id else open + i.id else connecting = i
-                                },
+                                Modifier
+                                    .animateContentSize()
+                                    .semantics { if (canExpand) stateDescription = state }
+                                    .clickable(role = Role.Button) {
+                                        if (canExpand) open = if (expanded) open - i.id else open + i.id else connecting = i
+                                    },
                             ) {
-                                if (!canExpand && i.methods.any { it.type != "env" }) {
+                                if (canExpand) {
+                                    OcIcon(if (expanded) OcIcons.ExpandLess else OcIcons.ExpandMore, null)
+                                } else if (i.methods.any { it.type != "env" }) {
                                     FilledTonalButton(onClick = { connecting = i }) { Text(stringResource(R.string.integration_connect)) }
                                 }
                             }

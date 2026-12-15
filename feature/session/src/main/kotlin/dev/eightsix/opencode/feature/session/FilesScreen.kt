@@ -354,7 +354,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.treeItems(
                 expanded = entry.path in state.expanded,
                 loading = entry.path in state.loading,
                 status = if (picker) null else state.status[entry.path],
-                directoryStatus = if (picker) null else directoryStatuses[entry.path.trimEnd('/')].takeIf { entry.isDirectory },
+                directoryStatus = if (picker) null else statusForPath(entry.path, directoryStatuses).takeIf { entry.isDirectory },
                 selected = picker && picked == entry.path,
                 onClick = {
                     if (entry.isDirectory) {

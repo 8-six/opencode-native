@@ -35,6 +35,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -166,12 +168,17 @@ private fun OfficialPlugins(
         shape = if (isOnly) groupedShape(0, 1) else groupedShape(0, 2),
     ) {
         Column {
+            val state = stringResource(if (open) R.string.section_expanded else R.string.section_collapsed)
             OcSettingRow(
                 OcIcons.Extension,
                 stringResource(R.string.server_settings_plugins_official),
                 pluralStringResource(R.plurals.server_settings_plugin_count, plugins.size, plugins.size),
-                Modifier.clickable(role = Role.Button) { open = !open },
-            )
+                Modifier
+                    .semantics { stateDescription = state }
+                    .clickable(role = Role.Button) { open = !open },
+            ) {
+                OcIcon(if (open) OcIcons.ExpandLess else OcIcons.ExpandMore, null)
+            }
             if (open) {
                 Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(vertical = 4.dp)) {
                     plugins.forEach {

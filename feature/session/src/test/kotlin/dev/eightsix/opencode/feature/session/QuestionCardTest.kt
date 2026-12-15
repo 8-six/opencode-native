@@ -1,6 +1,8 @@
 package dev.eightsix.opencode.feature.session
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -84,12 +86,15 @@ class QuestionCardTest {
         compose.onNodeWithText("Single choice").assertIsDisplayed()
         compose.onNodeWithText("1 of 3").assertIsDisplayed()
         compose.onNodeWithText("Alpha").performScrollTo().performClick()
+        compose.onNodeWithText("Alpha").assertIsSelected()
         compose.onNodeWithContentDescription("Next").performScrollTo().performClick()
 
         compose.onNodeWithText("Multiple choice").assertIsDisplayed()
         compose.onNodeWithText("2 of 3").assertIsDisplayed()
         compose.onNodeWithText("X").performScrollTo().performClick()
+        compose.onNodeWithText("X").assertIsOn()
         compose.onNodeWithText("Z").performScrollTo().performClick()
+        compose.onNodeWithText("Z").assertIsOn()
         compose.onNodeWithContentDescription("Next").performScrollTo().performClick()
 
         compose.onNodeWithText("Your intent").assertIsDisplayed()
