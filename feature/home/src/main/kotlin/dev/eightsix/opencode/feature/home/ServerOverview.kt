@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -290,15 +293,16 @@ private fun ConfigCard(
             onDismissRequest = { picking = false },
             title = { Text(stringResource(R.string.server_cfg_shell)) },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                     shells.forEach { path ->
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clickable(role = Role.RadioButton) {
+                                .heightIn(min = 48.dp)
+                                .selectable(selected = path == shell, role = Role.RadioButton) {
                                     picking = false
                                     onShell(path)
-                                }.padding(vertical = 4.dp),
+                                },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(selected = path == shell, onClick = null)

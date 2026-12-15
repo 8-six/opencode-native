@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledIconButton
@@ -355,8 +357,13 @@ private fun ChoiceRow(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(role = if (multiple) Role.Checkbox else Role.RadioButton, onClick = onClick)
-            .padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+            .then(
+                if (multiple) {
+                    Modifier.toggleable(selected, role = Role.Checkbox, onValueChange = { onClick() })
+                } else {
+                    Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick)
+                },
+            ).padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
