@@ -166,6 +166,8 @@ Current build (`ToolCards.kt`, `ToolViews.kt`):
   no access, unsupported) opens the model sheet; "Retry" (rate limit, timeout, connection, provider error) sends the
   prompt again; "Providers" (auth) opens the server's Integrations; "Copy error" always. A failed-run marker that repeats
   the error of the answer just before it is not shown.
+- Scroll position: the transcript keeps its place (and the follow / "N new" state) when the user returns from another
+  screen (files, terminal) and after process death. Opening a session from the list starts at the newest message.
 - Instructions updates render as a quiet divider like the model switch ("Instructions updated · source"; tap shows the text);
   a `core/date`-only update reads "Date is now …" and does not expand.
 

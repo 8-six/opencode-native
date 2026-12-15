@@ -588,10 +588,13 @@ internal fun Transcript(
     val newestState = rememberUpdatedState(newestId)
     val questionState = rememberUpdatedState(questionId)
     val reduceMotionState = rememberUpdatedState(reduceMotion)
-    var following by remember { mutableStateOf(true) }
-    var pendingNew by remember { mutableIntStateOf(0) }
+    // Saved with the list position, so coming back from another screen (or after process death) keeps the place
+    // instead of treating the newest message as new and jumping to the end.
+    var following by rememberSaveable { mutableStateOf(true) }
+    var pendingNew by rememberSaveable { mutableIntStateOf(0) }
     var autoScrolling by remember { mutableStateOf(false) }
-    val tracking = remember { FollowTracking() }
+    var trackedNewest by rememberSaveable { mutableStateOf<String?>(null) }
+    var trackedQuestion by rememberSaveable { mutableStateOf<String?>(null) }
     val latestScroll = remember { LatestScroll() }
 
     fun scrollToLatest() {
@@ -617,10 +620,10 @@ internal fun Transcript(
                 autoScrolling = autoScrolling,
             )
         }.collect { snapshot ->
-            val newestChanged = snapshot.newestId != null && snapshot.newestId != tracking.newestId
-            val questionChanged = snapshot.questionId != null && snapshot.questionId != tracking.questionId
-            tracking.newestId = snapshot.newestId
-            tracking.questionId = snapshot.questionId
+            val newestChanged = snapshot.newestId != null && snapshot.newestId != trackedNewest
+            val questionChanged = snapshot.questionId != null && snapshot.questionId != trackedQuestion
+            trackedNewest = snapshot.newestId
+            trackedQuestion = snapshot.questionId
             if (following && (newestChanged || questionChanged)) {
                 pendingNew = 0
                 scrollToLatest()
@@ -774,11 +777,6 @@ private data class FollowSnapshot(
     val atEnd: Boolean,
     val autoScrolling: Boolean,
 )
-
-private class FollowTracking {
-    var newestId: String? = null
-    var questionId: String? = null
-}
 
 private class LatestScroll {
     var generation: Int = 0
