@@ -1,24 +1,30 @@
 package dev.eightsix.opencode.feature.session
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -28,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -46,7 +54,11 @@ import kotlinx.serialization.json.contentOrNull
 
 internal fun isQuestionForm(form: FormInfo): Boolean = (form.metadata?.get("kind") as? JsonPrimitive)?.contentOrNull == "question"
 
-/** Inline question tool card: one question per step, with options, multiple choice and typed answers. */
+/**
+ * The question tool, drawn inside the composer's surface in place of the text field (the composer morphs into it).
+ * One question per step: header with progress and dismiss, the question, options split by thin dividers, and a last
+ * row with the typed answer (when allowed) and the next/submit button.
+ */
 @Composable
 fun QuestionCard(
     form: FormInfo,
@@ -68,106 +80,123 @@ fun QuestionCard(
         field.title?.takeIf { it.isNotBlank() } ?: form.title.takeIf { it.isNotBlank() } ?: stringResource(R.string.session_question)
     val question =
         field.description?.takeIf { it.isNotBlank() } ?: field.title?.takeIf { it.isNotBlank() } ?: form.title.takeIf { it.isNotBlank() }
-    Surface(
-        modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 2.dp,
-        shadowElevation = 2.dp,
-    ) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (index > 0) {
-                    IconButton(onClick = {
-                        step = index - 1
-                        showError = false
-                    }) {
-                        OcIcon(OcIcons.ArrowBack, stringResource(dev.eightsix.opencode.core.ui.R.string.action_back))
-                    }
+    val last = index == fields.lastIndex
+    val next: @Composable () -> Unit = {
+        FilledIconButton(
+            onClick = {
+                if (error != null) {
+                    showError = true
+                } else if (!last) {
+                    step = index + 1
+                    showError = false
                 } else {
-                    Spacer(Modifier.width(48.dp))
+                    onSubmit(FormLogic.toAnswer(form.fields, answers))
                 }
-                Text(
-                    header,
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            },
+            modifier = Modifier.size(COMPOSER_BUTTON),
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            OcIcon(
+                if (last) OcIcons.Check else OcIcons.ChevronRight,
+                stringResource(if (last) R.string.form_submit else R.string.question_next),
+            )
+        }
+    }
+    val maxHeight = LocalConfiguration.current.screenHeightDp.dp * MAX_SCREEN_FRACTION
+    val reduce = LocalReduceMotion.current
+    // Steps differ in height; the panel grows or shrinks to the next one instead of jumping.
+    Column(
+        modifier
+            .fillMaxWidth()
+            .then(if (reduce) Modifier else Modifier.animateContentSize())
+            .heightIn(max = maxHeight),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (index > 0) {
+                IconButton(onClick = {
+                    step = index - 1
+                    showError = false
+                }) {
+                    OcIcon(OcIcons.ArrowBack, stringResource(dev.eightsix.opencode.core.ui.R.string.action_back))
+                }
+            } else {
+                Spacer(Modifier.width(12.dp))
+            }
+            Text(
+                header,
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (fields.size > 1) {
                 Text(
                     stringResource(R.string.question_progress, index + 1, fields.size),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                IconButton(onClick = onDismiss) { OcIcon(OcIcons.Close, stringResource(R.string.form_dismiss)) }
             }
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (!question.isNullOrBlank() && question != header) {
-                    Text(question, style = MaterialTheme.typography.titleMedium)
-                }
-                QuestionField(
-                    field = field,
-                    answer = answer,
-                    customText = custom[field.key].orEmpty(),
-                    onAnswer = { value ->
-                        if (value == null) answers.remove(field.key) else answers[field.key] = value
-                    },
-                    onCustom = { text ->
-                        if (text == null) custom.remove(field.key) else custom[field.key] = text
-                    },
-                    onChange = { showError = false },
+            IconButton(onClick = onDismiss) { OcIcon(OcIcons.Close, stringResource(R.string.form_dismiss)) }
+        }
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            if (!question.isNullOrBlank() && question != header) {
+                Text(
+                    question,
+                    Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                    style = MaterialTheme.typography.bodyLarge,
                 )
-                if (showError && error != null) {
-                    Text(
-                        stringResource(R.string.form_invalid),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (field.type == "multiselect") {
-                        Text(
-                            stringResource(R.string.question_select_many),
-                            Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        Spacer(Modifier.weight(1f))
-                    }
-                    val last = index == fields.lastIndex
-                    FilledIconButton(
-                        onClick = {
-                            if (error != null) {
-                                showError = true
-                            } else if (!last) {
-                                step = index + 1
-                                showError = false
-                            } else {
-                                onSubmit(FormLogic.toAnswer(form.fields, answers))
-                            }
-                        },
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        OcIcon(
-                            if (last) OcIcons.Check else OcIcons.ChevronRight,
-                            stringResource(if (last) R.string.form_submit else R.string.question_next),
-                        )
-                    }
-                }
+            }
+            QuestionField(
+                field = field,
+                answer = answer,
+                customText = custom[field.key].orEmpty(),
+                onAnswer = { value ->
+                    if (value == null) answers.remove(field.key) else answers[field.key] = value
+                },
+                onCustom = { text ->
+                    if (text == null) custom.remove(field.key) else custom[field.key] = text
+                },
+                onChange = { showError = false },
+                next = next,
+            )
+            if (showError && error != null) {
+                Text(
+                    stringResource(R.string.form_invalid),
+                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
         }
+    }
+}
+
+private const val MAX_SCREEN_FRACTION = 0.6f
+
+/** A thin divider between rows of the question, inset like the rows' text. */
+@Composable
+private fun RowDivider() {
+    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DIVIDER_ALPHA))
+}
+
+private const val DIVIDER_ALPHA = 0.6f
+
+/** The last row: optional leading control, content, and the next/submit button. */
+@Composable
+private fun LastRow(
+    next: @Composable () -> Unit,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 2.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        content()
+        next()
     }
 }
 
@@ -179,11 +208,13 @@ private fun QuestionField(
     onAnswer: (JsonElement?) -> Unit,
     onCustom: (String?) -> Unit,
     onChange: () -> Unit,
+    next: @Composable () -> Unit,
 ) {
     when {
         field.type == "string" && !field.options.isNullOrEmpty() -> {
             val current = (answer as? JsonPrimitive)?.contentOrNull
-            field.options.orEmpty().forEach { option ->
+            field.options.orEmpty().forEachIndexed { i, option ->
+                if (i > 0) RowDivider()
                 ChoiceRow(
                     label = option.label,
                     description = option.description,
@@ -196,13 +227,24 @@ private fun QuestionField(
                     },
                 )
             }
+            RowDivider()
             if (field.custom) {
-                CustomAnswerField(field, customText) { text ->
-                    val value = text.ifBlank { null }
-                    onCustom(value)
-                    onAnswer(value?.let(::JsonPrimitive))
-                    onChange()
+                LastRow(next) {
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { RadioButton(customText.isNotBlank(), null) }
+                    InlineField(
+                        customText,
+                        onValueChange = { text ->
+                            val value = text.ifBlank { null }
+                            onCustom(value)
+                            onAnswer(value?.let(::JsonPrimitive))
+                            onChange()
+                        },
+                        placeholder = stringResource(R.string.question_custom),
+                        modifier = Modifier.weight(1f).offset(x = -FIELD_INSET),
+                    )
                 }
+            } else {
+                LastRow(next) { Spacer(Modifier.weight(1f)) }
             }
         }
 
@@ -228,7 +270,8 @@ private fun QuestionField(
                 onAnswer(if (list.isEmpty()) null else JsonArray(list.map(::JsonPrimitive)))
                 onChange()
             }
-            field.options.orEmpty().forEach { option ->
+            field.options.orEmpty().forEachIndexed { i, option ->
+                if (i > 0) RowDivider()
                 ChoiceRow(
                     label = option.label,
                     description = option.description,
@@ -237,13 +280,29 @@ private fun QuestionField(
                     onClick = { update(if (option.value in selected) selected - option.value else selected + option.value, customText) },
                 )
             }
-            if (field.custom) {
-                CustomAnswerField(field, customText) { text -> update(selected, text) }
+            RowDivider()
+            LastRow(next) {
+                if (field.custom) {
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Checkbox(customText.isNotBlank(), null) }
+                    InlineField(
+                        customText,
+                        onValueChange = { text -> update(selected, text) },
+                        placeholder = stringResource(R.string.question_custom),
+                        modifier = Modifier.weight(1f).offset(x = -FIELD_INSET),
+                    )
+                } else {
+                    Text(
+                        stringResource(R.string.question_select_many),
+                        Modifier.weight(1f).padding(start = 12.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 
         field.type == "boolean" -> {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text((field.title ?: field.key) + if (field.required) " *" else "", Modifier.weight(1f))
                 val checked = (answer as? JsonPrimitive)?.contentOrNull == "true"
                 Switch(checked, {
@@ -251,27 +310,35 @@ private fun QuestionField(
                     onChange()
                 })
             }
+            LastRow(next) { Spacer(Modifier.weight(1f)) }
         }
 
         field.type == "external" -> {
             val uri = LocalUriHandler.current
-            field.url?.let { url ->
-                androidx.compose.material3.OutlinedButton(onClick = { uri.openUri(url) }) {
-                    Text(stringResource(R.string.form_open_link))
+            LastRow(next) {
+                field.url?.let { url ->
+                    androidx.compose.material3.OutlinedButton(onClick = { uri.openUri(url) }, Modifier.padding(start = 12.dp)) {
+                        Text(stringResource(R.string.form_open_link))
+                    }
                 }
+                Spacer(Modifier.weight(1f))
             }
         }
 
         else -> {
             val text = (answer as? JsonPrimitive)?.contentOrNull.orEmpty()
-            QuestionTextField(
-                field,
-                text,
-                onValueChange = { changed ->
-                    onAnswer(if (changed.isBlank()) null else JsonPrimitive(changed))
-                    onChange()
-                },
-            )
+            LastRow(next) {
+                InlineField(
+                    text,
+                    onValueChange = { changed ->
+                        onAnswer(if (changed.isBlank()) null else JsonPrimitive(changed))
+                        onChange()
+                    },
+                    placeholder = field.placeholder ?: stringResource(R.string.question_custom),
+                    modifier = Modifier.weight(1f).padding(start = 4.dp),
+                    singleLine = field.format !in setOf("date", "time", "date-time"),
+                )
+            }
         }
     }
 }
@@ -289,11 +356,12 @@ private fun ChoiceRow(
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clickable(role = if (multiple) Role.Checkbox else Role.RadioButton, onClick = onClick)
-            .padding(vertical = 4.dp),
+            .padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (multiple) Checkbox(selected, null) else RadioButton(selected, null)
+        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            if (multiple) Checkbox(selected, null) else RadioButton(selected, null)
+        }
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
             description?.takeIf { it.isNotBlank() }?.let {
@@ -303,28 +371,34 @@ private fun ChoiceRow(
     }
 }
 
+/** A borderless text field for typed answers, like the composer's own field. */
 @Composable
-private fun CustomAnswerField(
-    field: FormField,
+private fun InlineField(
     text: String,
     onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    singleLine: Boolean = false,
 ) {
-    QuestionTextField(field, text, onValueChange, placeholder = stringResource(R.string.question_custom))
-}
-
-@Composable
-private fun QuestionTextField(
-    field: FormField,
-    text: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String? = field.placeholder,
-) {
-    OutlinedTextField(
+    TextField(
         value = text,
         onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth(),
-        placeholder = placeholder?.let { { Text(it) } },
-        singleLine = field.format !in setOf("date", "time", "date-time"),
-        shape = MaterialTheme.shapes.large,
+        modifier = modifier,
+        placeholder = { Text(placeholder) },
+        singleLine = singleLine,
+        maxLines = if (singleLine) 1 else MAX_ANSWER_LINES,
+        textStyle = MaterialTheme.typography.bodyLarge,
+        colors =
+            TextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+            ),
     )
 }
+
+private const val MAX_ANSWER_LINES = 4
+
+/** TextField's own start padding before the text. */
+private val FIELD_INSET = 16.dp

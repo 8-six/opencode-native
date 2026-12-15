@@ -182,7 +182,10 @@ fun ModelSwitchDivider(
 
 /** The agent is busy: an animated dot grid and "Working". */
 @Composable
-fun WorkingRow(modifier: Modifier = Modifier) {
+fun WorkingRow(
+    modifier: Modifier = Modifier,
+    label: String = stringResource(R.string.session_working),
+) {
     Row(
         modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -190,7 +193,7 @@ fun WorkingRow(modifier: Modifier = Modifier) {
     ) {
         DotMatrixSpinner(Modifier.size(18.dp))
         Text(
-            stringResource(R.string.session_working),
+            label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

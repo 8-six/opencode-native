@@ -152,17 +152,17 @@ class FollowModeTest {
         compose.runOnIdle { question.value = form }
         compose.waitForIdle()
         assertTrue(list.firstVisibleItemIndex > 0)
-        compose.onNodeWithText("Pick one", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Needs your answer", useUnmergedTree = true).assertDoesNotExist()
 
         compose.onNodeWithContentDescription(label).performClick()
         compose.waitUntil(2_000) { list.firstVisibleItemIndex == 0 }
         compose.waitForIdle()
-        compose.onNodeWithText("Pick one", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Needs your answer", useUnmergedTree = true).assertIsDisplayed()
 
         compose.runOnIdle { question.value = form.copy(id = "q2", title = "Pick two") }
         compose.waitForIdle()
         assertEquals(0, list.firstVisibleItemIndex)
-        compose.onNodeWithText("Pick two", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Needs your answer", useUnmergedTree = true).assertIsDisplayed()
     }
 }
 
@@ -180,8 +180,6 @@ private fun TestTranscript(
                 bottomInset = 0.dp,
                 onLoadOlder = {},
                 questionForm = questionForm,
-                onReplyForm = { _, _ -> },
-                onDismissForm = {},
                 reduceMotion = true,
             )
         }

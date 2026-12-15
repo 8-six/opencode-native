@@ -64,7 +64,8 @@
     <string name="session_question">Question</string>
     <string name="question_progress">%1$d of %2$d</string>
     <string name="question_next">Next</string>
-    <string name="question_custom">Type your own answer</string>
+    <string name="question_custom">Answer in your own words</string>
+    <string name="question_waiting">Needs your answer</string>
     <string name="question_select_many">Select one or more</string>
     <string name="question_no_answer">No answer</string>
     <string name="question_dismissed">Questions dismissed</string>

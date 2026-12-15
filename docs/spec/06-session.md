@@ -319,6 +319,16 @@ tappable `OcListItem`s that submit immediately. Buttons: Submit (`POST …/form/
 {answer}), Dismiss (`DELETE …/form/{formID}?message=`). 400 FormInvalidAnswer → field errors.
 If the form is long (> 3 fields) the dock shows a summary + "Answer" opening a full-height sheet.
 
+**Question forms** (`metadata.kind == "question"`) do not use the dock. The composer turns into the question: the
+same surface (`surfaceContainerHigh`, extraLarge shape) cross-fades its content (out 90 ms, in 210 ms) while its height
+springs to the question's height (`SizeTransform`, no bounce), and back after Submit or Dismiss. Reduced motion: short
+fade, no size animation. Layout: header (back from step 2, field title in labelLarge, "1 of 3" when there are several
+steps, Close = Dismiss); the question in bodyLarge; option rows (48dp radio or checkbox box, label + description)
+split by thin `outlineVariant` dividers; a last row with the "Answer in your own words" borderless field (when
+`custom`, its text aligned with the option labels) and the square next/submit button (40dp, medium shape). Steps
+animate their height. The panel caps at 60% of the screen height and scrolls under the fixed header. The transcript
+shows only a quiet "Needs your answer" row with the dot spinner where the agent waits.
+
 ## 6. Revert
 Entry: user-message long-press "Revert to here" or overflow → pick message.
 1. `POST …/revert/stage` {messageID, files: true}. Transcript shows messages after the boundary

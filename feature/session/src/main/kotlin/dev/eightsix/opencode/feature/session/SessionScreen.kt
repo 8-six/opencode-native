@@ -4,6 +4,9 @@ package dev.eightsix.opencode.feature.session
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,6 +14,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -270,6 +274,10 @@ fun SessionScreen(
                 onTypeMention = viewModel::searchFiles,
                 onClearMention = viewModel::clearFiles,
                 onPopupChange = { popup = it },
+                question = questionForm,
+                onReplyQuestion = viewModel::replyForm,
+                onDismissQuestion = viewModel::dismissForm,
+                reduceMotion = reduceMotion,
             )
             // The list scrolls behind the floating composer; only the system bar keeps a solid background.
             if (!WindowInsets.isImeVisible) {
@@ -526,8 +534,6 @@ fun SessionScreen(
                                 bottomInset,
                                 viewModel::loadOlder,
                                 questionForm = questionForm,
-                                onReplyForm = viewModel::replyForm,
-                                onDismissForm = viewModel::dismissForm,
                                 reduceMotion = reduceMotion,
                                 followUi = followUi,
                             )
@@ -550,8 +556,6 @@ internal fun Transcript(
     bottomInset: androidx.compose.ui.unit.Dp,
     onLoadOlder: () -> Unit,
     questionForm: FormInfo?,
-    onReplyForm: (String, kotlinx.serialization.json.JsonObject) -> Unit,
-    onDismissForm: (String) -> Unit,
     reduceMotion: Boolean = false,
     followUi: FollowUi? = null,
 ) {
@@ -646,15 +650,9 @@ internal fun Transcript(
             reverseLayout = true,
             contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = bottomInset + 10.dp),
         ) {
+            // The question itself takes the composer's place; the transcript only notes that the agent waits.
             questionForm?.let { form ->
-                item(key = "question-" + form.id) {
-                    QuestionCard(
-                        form,
-                        onSubmit = { onReplyForm(form.id, it) },
-                        onDismiss = { onDismissForm(form.id) },
-                        modifier = Modifier.padding(vertical = 6.dp),
-                    )
-                }
+                item(key = "question-" + form.id) { WorkingRow(label = stringResource(R.string.question_waiting)) }
             }
             if (state.isBusy && questionForm == null) item(key = "working") { WorkingRow() }
             // Spacing sits on each message, not between items, so a message that draws nothing adds no gap.
@@ -831,6 +829,10 @@ private fun Composer(
     onTypeMention: (String) -> Unit,
     onClearMention: () -> Unit,
     onPopupChange: (Boolean) -> Unit,
+    question: FormInfo? = null,
+    onReplyQuestion: (String, kotlinx.serialization.json.JsonObject) -> Unit = { _, _ -> },
+    onDismissQuestion: (String) -> Unit = {},
+    reduceMotion: Boolean = false,
 ) {
     var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     val text = value.text
@@ -879,7 +881,7 @@ private fun Composer(
         }
     val showMention = mention != null && mentionFiles.isNotEmpty()
     val showSlash = !showMention && query != null && slashMatches.isNotEmpty()
-    val popupOpen = showMention || showSlash
+    val popupOpen = question == null && (showMention || showSlash)
     val currentOnPopup by rememberUpdatedState(onPopupChange)
     LaunchedEffect(popupOpen) { currentOnPopup(popupOpen) }
     Column {
@@ -993,41 +995,66 @@ private fun Composer(
                 tonalElevation = 2.dp,
                 shadowElevation = 4.dp,
             ) {
-                Column(Modifier.padding(bottom = 2.dp)) {
-                    AttachmentStrip(
-                        attachments,
-                        onRemove = { index -> onAttachmentsChange(attachments.filterIndexed { i, _ -> i != index }) },
-                    )
-                    if (landscape) {
-                        // One row: the keyboard leaves little height in landscape, and the text must stay visible.
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            attach()
-                            field(Modifier.weight(1f))
-                            AgentChip(agentLabel, onAgents)
-                            ModelChip(modelLabel, variantLabel, providerId, onModels, Modifier.widthIn(max = 200.dp))
-                            send()
+                // The composer morphs into the question: same surface, its height animates between the two contents.
+                androidx.compose.animation.AnimatedContent(
+                    targetState = question,
+                    contentKey = { it?.id },
+                    transitionSpec = {
+                        if (reduceMotion) {
+                            fadeIn(tween(90)) togetherWith fadeOut(tween(90)) using
+                                androidx.compose.animation.SizeTransform(clip = true) { _, _ -> snap() }
+                        } else {
+                            fadeIn(tween(MORPH_FADE_IN_MS, delayMillis = MORPH_FADE_OUT_MS)) togetherWith
+                                fadeOut(tween(MORPH_FADE_OUT_MS)) using
+                                androidx.compose.animation.SizeTransform(clip = true) { _, _ ->
+                                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+                                }
                         }
-                    } else {
-                        field(Modifier.fillMaxWidth())
-                        Row(
-                            Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
+                    },
+                    label = "composer",
+                ) { q ->
+                    if (q != null) {
+                        CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
+                            QuestionCard(q, onSubmit = { onReplyQuestion(q.id, it) }, onDismiss = { onDismissQuestion(q.id) })
+                        }
+                        return@AnimatedContent
+                    }
+                    Column(Modifier.padding(bottom = 2.dp)) {
+                        AttachmentStrip(
+                            attachments,
+                            onRemove = { index -> onAttachmentsChange(attachments.filterIndexed { i, _ -> i != index }) },
+                        )
+                        if (landscape) {
+                            // One row: the keyboard leaves little height in landscape, and the text must stay visible.
                             Row(
-                                Modifier.weight(1f),
+                                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 attach()
+                                field(Modifier.weight(1f))
                                 AgentChip(agentLabel, onAgents)
-                                ModelChip(modelLabel, variantLabel, providerId, onModels, Modifier.weight(1f, fill = false))
+                                ModelChip(modelLabel, variantLabel, providerId, onModels, Modifier.widthIn(max = 200.dp))
+                                send()
                             }
-                            send()
+                        } else {
+                            field(Modifier.fillMaxWidth())
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(
+                                    Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    attach()
+                                    AgentChip(agentLabel, onAgents)
+                                    ModelChip(modelLabel, variantLabel, providerId, onModels, Modifier.weight(1f, fill = false))
+                                }
+                                send()
+                            }
                         }
                     }
                 }
@@ -1246,3 +1273,6 @@ private fun MenuRow(
 
 private val COMPOSER_CHIP = 32.dp
 internal val COMPOSER_BUTTON = 40.dp
+
+private const val MORPH_FADE_OUT_MS = 90
+private const val MORPH_FADE_IN_MS = 210

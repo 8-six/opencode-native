@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import dev.eightsix.opencode.core.designsystem.theme.OpenCodeTheme
 import dev.eightsix.opencode.core.model.FormField
@@ -82,19 +83,19 @@ class QuestionCardTest {
         }
         compose.onNodeWithText("Single choice").assertIsDisplayed()
         compose.onNodeWithText("1 of 3").assertIsDisplayed()
-        compose.onNodeWithText("Alpha").performClick()
-        compose.onNodeWithContentDescription("Next").performClick()
+        compose.onNodeWithText("Alpha").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Next").performScrollTo().performClick()
 
         compose.onNodeWithText("Multiple choice").assertIsDisplayed()
         compose.onNodeWithText("2 of 3").assertIsDisplayed()
-        compose.onNodeWithText("X").performClick()
-        compose.onNodeWithText("Z").performClick()
-        compose.onNodeWithContentDescription("Next").performClick()
+        compose.onNodeWithText("X").performScrollTo().performClick()
+        compose.onNodeWithText("Z").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Next").performScrollTo().performClick()
 
         compose.onNodeWithText("Your intent").assertIsDisplayed()
         compose.onNodeWithText("3 of 3").assertIsDisplayed()
-        compose.onNode(hasSetTextAction()).performTextInput("hello")
-        compose.onNodeWithContentDescription("Submit").performClick()
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("hello")
+        compose.onNodeWithContentDescription("Submit").performScrollTo().performClick()
 
         assertEquals(
             buildJsonObject {
