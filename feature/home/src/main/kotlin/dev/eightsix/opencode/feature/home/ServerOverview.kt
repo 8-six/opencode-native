@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.ui.OcGroupTitle
 import dev.eightsix.opencode.core.ui.OcSettingRow
 import dev.eightsix.opencode.core.ui.groupedShape
@@ -62,7 +63,7 @@ internal fun LazyListScope.overviewItems(
     ov.stats?.let { s -> item(key = "ov-stats") { StatsCard(s) } }
     val cfg = ov.config
     if (cfg != null) {
-        item(key = "ov-config-title") { OcGroupTitle(R.string.server_config, Modifier.padding(top = 24.dp)) }
+        item(key = "ov-config-title") { OcGroupTitle(R.string.server_config, Modifier.padding(top = OcDimens.sizes.sectionTop)) }
         item(key = "ov-config") { ConfigCard(cfg, ov.shells, onShell, onExperimental) }
     }
 }

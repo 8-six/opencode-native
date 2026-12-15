@@ -53,10 +53,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.model.IntegrationInfo
 import dev.eightsix.opencode.core.model.IntegrationMethod
 import dev.eightsix.opencode.core.ui.OcGroupTitle
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcRow
 import dev.eightsix.opencode.core.ui.OcSettingRow
 import dev.eightsix.opencode.core.ui.groupSection
 import dev.eightsix.opencode.core.ui.groupedShape
@@ -117,7 +119,7 @@ fun IntegrationsScreen(
                     onMethod = viewModel::connectMethod,
                 ),
             )
-            LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+            LazyColumn(contentPadding = PaddingValues(start = OcDimens.sizes.rowPadH, end = OcDimens.sizes.rowPadH, bottom = 32.dp)) {
                 if (state.loading) {
                     item(key = "loading") {
                         Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
@@ -209,11 +211,12 @@ private fun ConnectionRow(
     var renaming by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
     val label = connectionLabel(conn)
-    ListItem(
-        headlineContent = { Text(label, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
-        supportingContent = { listOfNotNull(method, status).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Text(it) } },
-        leadingContent = { OcIcon(if (status == "active" || status == null) OcIcons.Check else OcIcons.Key, null) },
-        trailingContent = {
+    OcRow(
+        label,
+        supporting = listOfNotNull(method, status).joinToString(" · ").takeIf { it.isNotEmpty() },
+        titleMaxLines = 1,
+        leading = { OcIcon(if (status == "active" || status == null) OcIcons.Check else OcIcons.Key, null) },
+        trailing = {
             if (isCredential) {
                 Box {
                     IconButton(onClick = { menu = true }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.integration_manage)) }
@@ -248,9 +251,6 @@ private fun ConnectionRow(
                 }
             }
         },
-        colors =
-            androidx.compose.material3.ListItemDefaults
-                .colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
     )
     if (renaming) {
         var text by remember { mutableStateOf(label) }

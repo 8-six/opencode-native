@@ -180,7 +180,21 @@ Agent/tool icon mapping (in `ToolIcons.kt`): `bash`/shell → terminal; `read` �
   single-choice settings are a row showing the current value that opens an `AlertDialog` of radios.
 - Screen horizontal margin: compact 16, medium 24, expanded 24 (pane padding 24, pane gap 24).
 - Transcript max line length: content width capped at 720dp, centered on wide panes.
-- List row min height 56dp; rows grow with content (12dp vertical padding), no fixed 72/88dp.
+- One density for every list. `OcSizes` (`OcDimens.sizes`, from `LocalOcSizes`) is chosen by the user in
+  Settings → Appearance → Density (08 §2):
+
+  | Density | rowMin | rowPadV | rowPadH | iconGap | sectionTop |
+  | --- | --- | --- | --- | --- | --- |
+  | Compact | 48 | 6 | 16 | 16 | 16 |
+  | Comfortable (default) | 56 | 10 | 16 | 16 | 20 |
+  | Spacious | 64 | 14 | 20 | 20 | 24 |
+
+- Every list row is `OcRow` (`:core:ui`): min height `rowMin`, side padding `rowPadH`, vertical padding
+  `rowPadV` around the text only (a 48dp trailing switch or button does not make the row taller).
+  Lists are Mihon-style groups: one `surfaceContainer` card per row, `groupedShape` corners, `seam` gap,
+  `OcGroupTitle` (`labelLarge` `primary`, aligned with the row text) `sectionTop` above each group.
+  Used by Settings, Servers, Home sessions, project picker, Server settings, MCP, Integrations.
+  No `ListItem` and no fixed row heights in screens.
 - Haptics via `OcHaptics` (wraps `View.performHapticFeedback` constants): `confirm` (CONFIRM),
   `reject` (REJECT), `tick` (CLOCK_TICK on scrubbing), `toggle` (TOGGLE_ON/OFF), `gestureStart`,
   `longPress`. Rules: answer user presses only; no haptic on navigation; one per action.

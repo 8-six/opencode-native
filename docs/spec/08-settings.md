@@ -32,6 +32,7 @@ the listed SSE events. Pages for experimental server features are hidden when un
 
 ### 2.1 Appearance
 - Theme: `OcButtonGroup` System | Light | Dark.
+- Density: Compact | Comfortable (default) | Spacious. One row/spacing scale for every list in the app (01 §8).
 - Color: Dynamic (Material You) | opencode indigo | 8 swatches (`FilledIconToggleButton`s 48dp
   circles: indigo #4F46E5, teal #0D9488, green #16A34A, amber #D97706, red #DC2626, pink #DB2777,
   violet #7C3AED, slate #475569) — preview card shows a miniature transcript (user bubble, tool row, permission dock) live.

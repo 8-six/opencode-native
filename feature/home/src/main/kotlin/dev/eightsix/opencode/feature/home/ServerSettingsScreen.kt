@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.model.IntegrationInfo
 import dev.eightsix.opencode.core.model.IntegrationMethod
 import dev.eightsix.opencode.core.ui.OcGroupTitle
@@ -80,7 +81,7 @@ fun ServerSettingsScreen(
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+            LazyColumn(contentPadding = PaddingValues(start = OcDimens.sizes.rowPadH, end = OcDimens.sizes.rowPadH, bottom = 32.dp)) {
                 if (state.failed) {
                     item(key = "failed") {
                         TextButton(onClick = viewModel::refresh) { Text(stringResource(R.string.server_settings_partial)) }
@@ -93,7 +94,11 @@ fun ServerSettingsScreen(
                 }
                 overviewItems(overview, viewModel::setShell, viewModel::setExperimental)
                 item(key = "mcp") {
-                    Surface(Modifier.padding(top = 24.dp), color = MaterialTheme.colorScheme.surfaceContainer, shape = groupedShape(0, 1)) {
+                    Surface(
+                        Modifier.padding(top = OcDimens.sizes.sectionTop),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = groupedShape(0, 2),
+                    ) {
                         OcSettingRow(
                             OcIcons.Hub,
                             stringResource(R.string.mcp_title),
@@ -104,7 +109,11 @@ fun ServerSettingsScreen(
                 }
                 item(key = "integrations") {
                     val connected = state.integrations.count { it.connections.isNotEmpty() }
-                    Surface(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.surfaceContainer, shape = groupedShape(0, 1)) {
+                    Surface(
+                        Modifier.padding(top = OcDimens.seam),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = groupedShape(1, 2),
+                    ) {
                         OcSettingRow(
                             OcIcons.Key,
                             stringResource(R.string.server_settings_integrations),
@@ -115,11 +124,11 @@ fun ServerSettingsScreen(
                 }
                 if (state.plugins.any { isMemoryPlugin(it.id) }) {
                     item(key = "extras-title") {
-                        OcGroupTitle(R.string.server_settings_extras, Modifier.padding(top = 24.dp))
+                        OcGroupTitle(R.string.server_settings_extras, Modifier.padding(top = OcDimens.sizes.sectionTop))
                     }
                     item(key = "memory") {
                         Surface(
-                            Modifier.padding(top = 2.dp),
+                            Modifier.padding(top = OcDimens.seam),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             shape = groupedShape(0, 1),
                         ) {
@@ -153,14 +162,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.pluginSection(plugins
     val (official, other) = plugins.partition { it.id.startsWith("opencode.") }
     item(key = "plugins-title") {
         dev.eightsix.opencode.core.ui
-            .OcGroupTitle(R.string.server_settings_plugins, Modifier.padding(top = 24.dp))
+            .OcGroupTitle(R.string.server_settings_plugins, Modifier.padding(top = OcDimens.sizes.sectionTop))
     }
     if (official.isNotEmpty()) {
         item(key = "plugins-official") { OfficialPlugins(official, isOnly = other.isEmpty()) }
     }
     items(other.size, key = { "g" + other[it].id }) { i ->
         Surface(
-            Modifier.padding(top = 2.dp),
+            Modifier.padding(top = OcDimens.seam),
             color = MaterialTheme.colorScheme.surfaceContainer,
             shape = groupedShape(i, other.size),
         ) { OcSettingRow(OcIcons.Extension, other[i].id, null) }
@@ -175,7 +184,7 @@ private fun OfficialPlugins(
     var open by androidx.compose.runtime.saveable
         .rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     Surface(
-        Modifier.padding(bottom = if (isOnly) 0.dp else 2.dp).animateSize(),
+        Modifier.padding(bottom = if (isOnly) 0.dp else OcDimens.seam).animateSize(),
         color = MaterialTheme.colorScheme.surfaceContainer,
         shape = if (isOnly) groupedShape(0, 1) else groupedShape(0, 2),
     ) {

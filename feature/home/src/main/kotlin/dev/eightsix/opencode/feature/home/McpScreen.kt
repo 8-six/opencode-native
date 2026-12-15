@@ -39,9 +39,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.model.McpServer
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcRow
 import dev.eightsix.opencode.core.ui.userMessage
 import dev.eightsix.opencode.core.ui.R as UiR
 
@@ -164,15 +166,12 @@ private fun McpServerItem(
             else -> R.string.mcp_status_unknown
         }
     val switchLabel = stringResource(R.string.mcp_connection_switch, server.name)
-    ListItem(
-        modifier = modifier,
-        supportingContent = {
-            Column {
-                Text(stringResource(statusLabel))
-                status.tools?.let { Text(pluralStringResource(R.plurals.mcp_tool_count, it, it)) }
-            }
-        },
-        trailingContent = {
+    val toolCount = status.tools?.let { pluralStringResource(R.plurals.mcp_tool_count, it, it) }
+    OcRow(
+        server.name,
+        modifier,
+        supporting = listOfNotNull(stringResource(statusLabel), toolCount).joinToString(" · "),
+        trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onRemove, enabled = enabled) {
                     androidx.compose.runtime.CompositionLocalProvider(
@@ -187,9 +186,7 @@ private fun McpServerItem(
                 )
             }
         },
-    ) {
-        Text(server.name)
-    }
+    )
 }
 
 @Composable

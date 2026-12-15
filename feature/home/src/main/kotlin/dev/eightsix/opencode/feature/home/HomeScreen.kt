@@ -80,7 +80,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.data.connection.ConnectionState
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcRow
 import dev.eightsix.opencode.core.ui.groupedShape
 import dev.eightsix.opencode.core.ui.relativeTime
 
@@ -221,11 +223,9 @@ fun HomeScreen(
                 }
                 grouped.forEach { (label, group) ->
                     item(key = "h:$label") {
-                        Text(
-                            stringResource(label.res),
-                            Modifier.animateItem().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        dev.eightsix.opencode.core.ui.OcGroupTitle(
+                            label.res,
+                            Modifier.animateItem().padding(start = OcDimens.sizes.rowPadH, top = OcDimens.sizes.sectionTop),
                         )
                     }
                     itemsIndexed(group, key = { _, r -> r.session.id }) { index, row ->
@@ -245,23 +245,23 @@ fun HomeScreen(
         dev.eightsix.opencode.core.ui.OcModalSheet(onDismissRequest = { picking = null }) {
             Text(
                 stringResource(if (mode == ProjectPick.Files) R.string.home_browse_files else R.string.home_choose_project),
-                Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                Modifier.padding(horizontal = OcDimens.sizes.rowPadH, vertical = 8.dp),
                 style = MaterialTheme.typography.titleMedium,
             )
             if (state.projects.isEmpty()) {
-                Text(stringResource(R.string.home_no_projects), Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
+                Text(stringResource(R.string.home_no_projects), Modifier.padding(horizontal = OcDimens.sizes.rowPadH, vertical = 16.dp))
             }
             state.projects.forEach { project ->
-                ListItem(
-                    headlineContent = { Text(project.displayName) },
-                    supportingContent =
-                        if (project.displayName == project.canonical) {
-                            null
-                        } else {
-                            { Text(project.canonical, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) }
+                OcRow(
+                    project.displayName,
+                    below =
+                        project.canonical.takeIf { it != project.displayName }?.let { path ->
+                            { Text(path, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) }
                         },
-                    leadingContent = { OcIcon(OcIcons.Folder, null) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    leading = {
+                        dev.eightsix.opencode.core.ui
+                            .OcIconBadge(OcIcons.Folder)
+                    },
                     modifier =
                         Modifier.fillMaxWidth().clickable(role = Role.Button) {
                             picking = null
@@ -274,11 +274,13 @@ fun HomeScreen(
                 )
             }
             if (mode == ProjectPick.NewSession) {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.home_other_folder)) },
-                    supportingContent = { Text(stringResource(R.string.home_other_folder_hint)) },
-                    leadingContent = { OcIcon(OcIcons.Add, null) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                OcRow(
+                    stringResource(R.string.home_other_folder),
+                    supporting = stringResource(R.string.home_other_folder_hint),
+                    leading = {
+                        dev.eightsix.opencode.core.ui
+                            .OcIconBadge(OcIcons.Add)
+                    },
                     modifier =
                         Modifier.fillMaxWidth().clickable(role = Role.Button) {
                             picking = null
@@ -332,40 +334,41 @@ private fun SessionListItem(
 ) {
     val session = row.session
     val pinLabel = stringResource(R.string.home_pin_toggle)
-    ListItem(
-        headlineContent = { Text(session.title ?: stringResource(R.string.home_untitled), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        trailingContent = {
-            val ago =
-                DateUtils.getRelativeTimeSpanString(session.time.updated, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-                    when {
-                        row.needsInput -> OcIcon(OcIcons.Notifications, stringResource(R.string.home_filter_needs_input))
-                        row.pinned -> OcIcon(OcIcons.PushPin, null)
-                    }
-                }
-                // Fixed slot: the pin icon never shifts with the width of the time text.
-                Box(Modifier.width(44.dp), contentAlignment = Alignment.CenterEnd) {
-                    if (row.busy) {
-                        LoadingIndicator(Modifier.size(28.dp))
-                    } else {
-                        SessionTime(session.time.updated, Modifier.semantics { contentDescription = ago })
-                    }
-                }
-            }
-        },
-        colors =
-            ListItemDefaults.colors(
-                containerColor =
-                    if (row.needsInput) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-            ),
-        modifier =
-            modifier
-                .padding(horizontal = 16.dp, vertical = 1.dp)
-                .clip(position)
+    Surface(
+        modifier.padding(horizontal = OcDimens.sizes.rowPadH, vertical = OcDimens.seam / 2),
+        color = if (row.needsInput) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        shape = position,
+    ) {
+        OcRow(
+            session.title ?: stringResource(R.string.home_untitled),
+            Modifier
                 .combinedClickable(role = Role.Button, onLongClickLabel = pinLabel, onClick = onClick, onLongClick = onLongClick)
                 .semantics { customActions = listOf(CustomAccessibilityAction(pinLabel) { onLongClick().let { true } }) },
-    )
+            titleMaxLines = 1,
+            trailing = {
+                val ago =
+                    DateUtils
+                        .getRelativeTimeSpanString(session.time.updated, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
+                        .toString()
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                        when {
+                            row.needsInput -> OcIcon(OcIcons.Notifications, stringResource(R.string.home_filter_needs_input))
+                            row.pinned -> OcIcon(OcIcons.PushPin, null)
+                        }
+                    }
+                    // Fixed slot: the pin icon never shifts with the width of the time text.
+                    Box(Modifier.width(44.dp), contentAlignment = Alignment.CenterEnd) {
+                        if (row.busy) {
+                            LoadingIndicator(Modifier.size(28.dp))
+                        } else {
+                            SessionTime(session.time.updated, Modifier.semantics { contentDescription = ago })
+                        }
+                    }
+                }
+            },
+        )
+    }
 }
 
 private enum class HomeFilter(

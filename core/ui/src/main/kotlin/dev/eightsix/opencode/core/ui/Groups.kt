@@ -65,12 +65,13 @@ fun OcRow(
         modifier
             .fillMaxWidth()
             .heightIn(min = sizes.rowMin)
-            .padding(horizontal = sizes.rowPadH, vertical = sizes.rowPadV),
+            .padding(horizontal = sizes.rowPadH),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(sizes.iconGap),
     ) {
         leading?.invoke()
-        Column(Modifier.weight(1f)) {
+        // Vertical padding wraps the text only, so a 48dp trailing control does not make the row taller.
+        Column(Modifier.weight(1f).padding(vertical = sizes.rowPadV)) {
             Text(
                 title,
                 style = MaterialTheme.typography.bodyLarge,
