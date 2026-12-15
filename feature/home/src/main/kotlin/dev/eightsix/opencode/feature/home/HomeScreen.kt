@@ -186,57 +186,54 @@ fun HomeScreen(
         },
     ) { padding ->
         if (showArchived) {
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { showArchived = false },
-                title = { Text(stringResource(R.string.home_archived_title)) },
-                text = {
-                    Column(
-                        Modifier.verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (archived.isEmpty()) {
-                            Text(stringResource(R.string.home_archived_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else {
-                            archived.forEach { row ->
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(
-                                        row.session.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.home_untitled),
-                                        Modifier.weight(1f),
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    OcButton(
-                                        onClick = {
-                                            val id = row.session.id
-                                            viewModel.unarchive(id)
-                                            scope.launch {
-                                                val result =
-                                                    snackbars.showSnackbar(
-                                                        unarchivedText,
-                                                        actionLabel = undoText,
-                                                        duration = androidx.compose.material3.SnackbarDuration.Short,
-                                                    )
-                                                if (result ==
-                                                    androidx.compose.material3.SnackbarResult.ActionPerformed
-                                                ) {
-                                                    viewModel.archiveAgain(id)
-                                                }
+            dev.eightsix.opencode.core.ui.OcConfirmDialog(
+                title = stringResource(R.string.home_archived_title),
+                body = "",
+                confirmLabel = stringResource(dev.eightsix.opencode.core.ui.R.string.action_dismiss),
+                onConfirm = { showArchived = false },
+                onDismiss = { showArchived = false },
+            ) {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (archived.isEmpty()) {
+                        Text(stringResource(R.string.home_archived_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        archived.forEach { row ->
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    row.session.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.home_untitled),
+                                    Modifier.weight(1f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                OcButton(
+                                    onClick = {
+                                        val id = row.session.id
+                                        viewModel.unarchive(id)
+                                        scope.launch {
+                                            val result =
+                                                snackbars.showSnackbar(
+                                                    unarchivedText,
+                                                    actionLabel = undoText,
+                                                    duration = androidx.compose.material3.SnackbarDuration.Short,
+                                                )
+                                            if (result ==
+                                                androidx.compose.material3.SnackbarResult.ActionPerformed
+                                            ) {
+                                                viewModel.archiveAgain(id)
                                             }
-                                        },
-                                    ) {
-                                        Text(stringResource(R.string.home_unarchive))
-                                    }
+                                        }
+                                    },
+                                ) {
+                                    Text(stringResource(R.string.home_unarchive))
                                 }
                             }
                         }
                     }
-                },
-                confirmButton = {
-                    OcButton(onClick = { showArchived = false }) {
-                        Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_dismiss))
-                    }
-                },
-            )
+                }
+            }
         }
         if (state.rows.isEmpty()) {
             Column(

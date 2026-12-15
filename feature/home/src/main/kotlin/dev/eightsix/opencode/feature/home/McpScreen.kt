@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
@@ -40,6 +39,7 @@ import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.model.McpServer
 import dev.eightsix.opencode.core.ui.OcButton
+import dev.eightsix.opencode.core.ui.OcConfirmDialog
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcRow
@@ -197,40 +197,37 @@ private fun AddMcpDialog(
     var name by remember { mutableStateOf("") }
     var remote by remember { mutableStateOf(true) }
     var target by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.mcp_add)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    name,
-                    { name = it },
-                    label = { Text(stringResource(R.string.mcp_name)) },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.large,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(remote, { remote = true }, label = { Text(stringResource(R.string.mcp_remote)) })
-                    FilterChip(!remote, { remote = false }, label = { Text(stringResource(R.string.mcp_local)) })
-                }
-                OutlinedTextField(
-                    target,
-                    { target = it },
-                    label = { Text(stringResource(if (remote) R.string.mcp_url else R.string.mcp_command)) },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.large,
-                )
+    OcConfirmDialog(
+        title = stringResource(R.string.mcp_add),
+        body = "",
+        confirmLabel = stringResource(R.string.mcp_add),
+        onConfirm = {
+            onAdd(name.trim(), remote, target.trim())
+            onDismiss()
+        },
+        onDismiss = onDismiss,
+        confirmEnabled = name.isNotBlank() && target.isNotBlank(),
+        dismissLabel = stringResource(R.string.integration_dismiss),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                name,
+                { name = it },
+                label = { Text(stringResource(R.string.mcp_name)) },
+                singleLine = true,
+                shape = MaterialTheme.shapes.large,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(remote, { remote = true }, label = { Text(stringResource(R.string.mcp_remote)) })
+                FilterChip(!remote, { remote = false }, label = { Text(stringResource(R.string.mcp_local)) })
             }
-        },
-        confirmButton = {
-            OcButton(
-                enabled = name.isNotBlank() && target.isNotBlank(),
-                onClick = {
-                    onAdd(name.trim(), remote, target.trim())
-                    onDismiss()
-                },
-            ) { Text(stringResource(R.string.mcp_add)) }
-        },
-        dismissButton = { OcButton(onClick = onDismiss) { Text(stringResource(R.string.integration_dismiss)) } },
-    )
+            OutlinedTextField(
+                target,
+                { target = it },
+                label = { Text(stringResource(if (remote) R.string.mcp_url else R.string.mcp_command)) },
+                singleLine = true,
+                shape = MaterialTheme.shapes.large,
+            )
+        }
+    }
 }

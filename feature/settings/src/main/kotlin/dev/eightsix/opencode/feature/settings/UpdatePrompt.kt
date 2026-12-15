@@ -2,7 +2,6 @@ package dev.eightsix.opencode.feature.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,28 +47,33 @@ internal fun UpdateDialog(
             is UpdateState.Ready -> state.info
             else -> return
         }
-    AlertDialog(
-        modifier = modifier,
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.update_title)) },
-        text = {
-            Column {
-                Text(stringResource(R.string.update_body, info.versionName))
-                if (state is UpdateState.Downloading) {
-                    LinearProgressIndicator(
-                        progress = { if (state.total > 0) state.bytes.toFloat() / state.total else 0f },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        },
-        confirmButton = {
+    dev.eightsix.opencode.core.ui.OcConfirmDialog(
+        title = stringResource(R.string.update_title),
+        body = "",
+        confirmLabel =
             when (state) {
-                is UpdateState.Available -> OcButton(onClick = onDownload) { Text(stringResource(R.string.update_download)) }
-                is UpdateState.Ready -> OcButton(onClick = onInstall) { Text(stringResource(R.string.update_install)) }
+                is UpdateState.Available -> stringResource(R.string.update_download)
+                is UpdateState.Ready -> stringResource(R.string.update_install)
+                else -> null
+            },
+        onConfirm = {
+            when (state) {
+                is UpdateState.Available -> onDownload()
+                is UpdateState.Ready -> onInstall()
                 else -> Unit
             }
         },
-        dismissButton = { OcButton(onClick = onDismiss) { Text(stringResource(R.string.update_later)) } },
-    )
+        onDismiss = onDismiss,
+        dismissLabel = stringResource(R.string.update_later),
+    ) {
+        Column {
+            Text(stringResource(R.string.update_body, info.versionName))
+            if (state is UpdateState.Downloading) {
+                LinearProgressIndicator(
+                    progress = { if (state.total > 0) state.bytes.toFloat() / state.total else 0f },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
 }

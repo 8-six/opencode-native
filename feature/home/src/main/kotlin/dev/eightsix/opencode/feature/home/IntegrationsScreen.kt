@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,6 +54,7 @@ import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.model.IntegrationInfo
 import dev.eightsix.opencode.core.model.IntegrationMethod
 import dev.eightsix.opencode.core.ui.OcButton
+import dev.eightsix.opencode.core.ui.OcConfirmDialog
 import dev.eightsix.opencode.core.ui.OcGroupTitle
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcRow
@@ -254,31 +254,33 @@ private fun ConnectionRow(
     )
     if (renaming) {
         var text by remember { mutableStateOf(label) }
-        AlertDialog(
-            onDismissRequest = { renaming = false },
-            title = { Text(stringResource(R.string.integration_rename)) },
-            text = { OutlinedTextField(text, { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = {
-                OcButton(enabled = text.isNotBlank(), onClick = {
-                    renaming = false
-                    onRename(id!!, text.trim())
-                }) { Text(stringResource(R.string.integration_save)) }
+        OcConfirmDialog(
+            title = stringResource(R.string.integration_rename),
+            body = "",
+            confirmLabel = stringResource(R.string.integration_save),
+            onConfirm = {
+                renaming = false
+                onRename(id!!, text.trim())
             },
-            dismissButton = { OcButton(onClick = { renaming = false }) { Text(stringResource(R.string.integration_dismiss)) } },
-        )
+            onDismiss = { renaming = false },
+            confirmEnabled = text.isNotBlank(),
+            dismissLabel = stringResource(R.string.integration_dismiss),
+        ) {
+            OutlinedTextField(text, { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        }
     }
     if (removing) {
-        AlertDialog(
-            onDismissRequest = { removing = false },
-            title = { Text(stringResource(R.string.integration_remove)) },
-            text = { Text(stringResource(R.string.integration_remove_confirm, label)) },
-            confirmButton = {
-                OcButton(onClick = {
-                    removing = false
-                    onRemove(id!!)
-                }) { Text(stringResource(R.string.integration_remove)) }
+        OcConfirmDialog(
+            title = stringResource(R.string.integration_remove),
+            body = stringResource(R.string.integration_remove_confirm, label),
+            confirmLabel = stringResource(R.string.integration_remove),
+            onConfirm = {
+                removing = false
+                onRemove(id!!)
             },
-            dismissButton = { OcButton(onClick = { removing = false }) { Text(stringResource(R.string.integration_dismiss)) } },
+            onDismiss = { removing = false },
+            destructive = true,
+            dismissLabel = stringResource(R.string.integration_dismiss),
         )
     }
 }
@@ -313,91 +315,85 @@ internal fun ConnectDialogs(
     val onClose = actions.onClose
     val uriHandler = LocalUriHandler.current
     state.connectError?.let {
-        AlertDialog(
-            onDismissRequest = actions.onDismissError,
-            text = { Text(it.userMessage()) },
-            confirmButton = { OcButton(onClick = actions.onDismissError) { Text(stringResource(R.string.integration_dismiss)) } },
+        OcConfirmDialog(
+            title = null,
+            body = it.userMessage(),
+            confirmLabel = null,
+            onConfirm = {},
+            onDismiss = actions.onDismissError,
+            dismissLabel = stringResource(R.string.integration_dismiss),
         )
     }
     val attempt = state.attempt
     if (attempt != null) {
         var code by remember(attempt.attemptId) { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = actions.onCancel,
-            title = { Text(stringResource(R.string.integration_signing_in)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    attempt.instructions?.let { Text(it) }
-                    attempt.url?.let { url ->
-                        OcButton(onClick = { uriHandler.openUri(url) }) { Text(stringResource(R.string.integration_open)) }
-                    }
-                    if (attempt.needsCode) {
-                        OutlinedTextField(
-                            code,
-                            { code = it },
-                            label = { Text(stringResource(R.string.integration_code)) },
-                        )
-                    }
-                    Text(attempt.message ?: attempt.status, style = MaterialTheme.typography.bodySmall)
+        OcConfirmDialog(
+            title = stringResource(R.string.integration_signing_in),
+            body = "",
+            confirmLabel = if (attempt.needsCode) stringResource(R.string.integration_submit) else null,
+            onConfirm = { actions.onComplete(code.trim()) },
+            onDismiss = actions.onCancel,
+            confirmEnabled = code.isNotBlank(),
+            dismissLabel = stringResource(R.string.integration_dismiss),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                attempt.instructions?.let { Text(it) }
+                attempt.url?.let { url ->
+                    OcButton(onClick = { uriHandler.openUri(url) }) { Text(stringResource(R.string.integration_open)) }
                 }
-            },
-            confirmButton = {
                 if (attempt.needsCode) {
-                    OcButton(enabled = code.isNotBlank(), onClick = { actions.onComplete(code.trim()) }) {
-                        Text(stringResource(R.string.integration_submit))
-                    }
+                    OutlinedTextField(
+                        code,
+                        { code = it },
+                        label = { Text(stringResource(R.string.integration_code)) },
+                    )
                 }
-            },
-            dismissButton = { OcButton(onClick = actions.onCancel) { Text(stringResource(R.string.integration_dismiss)) } },
-        )
+                Text(attempt.message ?: attempt.status, style = MaterialTheme.typography.bodySmall)
+            }
+        }
     } else if (connecting != null) {
         var key by remember(connecting.id) { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = onClose,
-            title = { Text(connecting.name) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (connecting.methods.any { it.type == "key" }) {
-                        OutlinedTextField(
-                            key,
-                            { key = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.integration_key)) },
-                            visualTransformation = PasswordVisualTransformation(),
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.large,
+        OcConfirmDialog(
+            title = connecting.name,
+            body = "",
+            confirmLabel = if (connecting.methods.any { it.type == "key" }) stringResource(R.string.integration_save_key) else null,
+            onConfirm = {
+                actions.onKey(connecting.id, key.trim())
+                onClose()
+            },
+            onDismiss = onClose,
+            confirmEnabled = key.isNotBlank(),
+            dismissLabel = stringResource(R.string.integration_dismiss),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (connecting.methods.any { it.type == "key" }) {
+                    OutlinedTextField(
+                        key,
+                        { key = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.integration_key)) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.large,
+                    )
+                    connecting.methods.firstOrNull { it.type == "env" }?.names?.firstOrNull()?.let {
+                        Text(
+                            stringResource(R.string.integration_env_hint, it),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        connecting.methods.firstOrNull { it.type == "env" }?.names?.firstOrNull()?.let {
-                            Text(
-                                stringResource(R.string.integration_env_hint, it),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    connecting.methods.filter { it.type != "key" && it.type != "env" && it.id != null }.forEach { method ->
-                        FilledTonalButton(
-                            onClick = {
-                                actions.onMethod(connecting.id, method)
-                                onClose()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(method.label ?: method.type) }
                     }
                 }
-            },
-            confirmButton = {
-                if (connecting.methods.any { it.type == "key" }) {
-                    OcButton(
-                        enabled = key.isNotBlank(),
+                connecting.methods.filter { it.type != "key" && it.type != "env" && it.id != null }.forEach { method ->
+                    FilledTonalButton(
                         onClick = {
-                            actions.onKey(connecting.id, key.trim())
+                            actions.onMethod(connecting.id, method)
                             onClose()
                         },
-                    ) { Text(stringResource(R.string.integration_save_key)) }
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(method.label ?: method.type) }
                 }
-            },
-            dismissButton = { OcButton(onClick = onClose) { Text(stringResource(R.string.integration_dismiss)) } },
-        )
+            }
+        }
     }
 }

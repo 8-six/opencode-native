@@ -9,9 +9,9 @@ import androidx.compose.ui.res.stringResource
 /** A confirmation: [title], [body], a filled confirm button (error-coloured when [destructive]) and Cancel. */
 @Composable
 fun OcConfirmDialog(
-    title: String,
+    title: String?,
     body: String,
-    confirmLabel: String,
+    confirmLabel: String?,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     destructive: Boolean = false,
@@ -21,14 +21,16 @@ fun OcConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = title?.let { { Text(it) } },
         text = { if (content != null) content() else Text(body) },
         confirmButton = {
-            OcButton(enabled = confirmEnabled, onClick = onConfirm) {
-                Text(
-                    confirmLabel,
-                    color = if (destructive) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified,
-                )
+            confirmLabel?.let { label ->
+                OcButton(enabled = confirmEnabled, onClick = onConfirm) {
+                    Text(
+                        label,
+                        color = if (destructive) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified,
+                    )
+                }
             }
         },
         dismissButton = { OcButton(onClick = onDismiss) { Text(dismissLabel ?: stringResource(R.string.action_cancel)) } },

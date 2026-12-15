@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
@@ -44,6 +43,7 @@ import dev.eightsix.opencode.core.data.session.FormLogic
 import dev.eightsix.opencode.core.model.FormField
 import dev.eightsix.opencode.core.model.FormInfo
 import dev.eightsix.opencode.core.ui.OcButton
+import dev.eightsix.opencode.core.ui.OcConfirmDialog
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -241,26 +241,26 @@ private fun DateField(
     }
     if (step == "time") {
         val state = rememberTimePickerState()
-        AlertDialog(
-            onDismissRequest = { step = null },
-            text = { TimePicker(state) },
-            confirmButton = {
-                OcButton(onClick = {
-                    onChange(
-                        JsonPrimitive(
-                            if (format ==
-                                "time"
-                            ) {
-                                FormDates.time(state.hour, state.minute)
-                            } else {
-                                FormDates.dateTime(pickedDate, state.hour, state.minute)
-                            },
-                        ),
-                    )
-                    step = null
-                }) { Text(stringResource(R.string.form_pick_ok)) }
+        OcConfirmDialog(
+            title = null,
+            body = "",
+            confirmLabel = stringResource(R.string.form_pick_ok),
+            onConfirm = {
+                onChange(
+                    JsonPrimitive(
+                        if (format ==
+                            "time"
+                        ) {
+                            FormDates.time(state.hour, state.minute)
+                        } else {
+                            FormDates.dateTime(pickedDate, state.hour, state.minute)
+                        },
+                    ),
+                )
+                step = null
             },
-            dismissButton = { OcButton(onClick = { step = null }) { Text(stringResource(R.string.form_dismiss)) } },
-        )
+            onDismiss = { step = null },
+            dismissLabel = stringResource(R.string.form_dismiss),
+        ) { TimePicker(state) }
     }
 }
