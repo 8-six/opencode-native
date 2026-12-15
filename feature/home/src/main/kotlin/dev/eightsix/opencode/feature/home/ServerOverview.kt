@@ -51,7 +51,7 @@ import kotlinx.serialization.json.contentOrNull
 /** The top of the server page: pulse graph, usage totals, then the keys of the server's config. */
 internal fun LazyListScope.overviewItems(
     ov: Overview,
-    onShell: (String) -> Unit,
+    onShell: (String?) -> Unit,
     onExperimental: (String, Boolean) -> Unit,
 ) {
     val facts =
@@ -250,7 +250,7 @@ private const val BAR_MAX_DP = 10
 private fun ConfigCard(
     cfg: JsonObject,
     shells: List<String>,
-    onShell: (String) -> Unit,
+    onShell: (String?) -> Unit,
     onExperimental: (String, Boolean) -> Unit,
 ) {
     fun text(key: String) = (cfg[key] as? JsonPrimitive)?.contentOrNull
@@ -269,9 +269,13 @@ private fun ConfigCard(
                     OcChoiceDropdown(
                         OcIcons.Terminal,
                         stringResource(R.string.server_cfg_shell),
-                        shells.map { OcChoice<String?>(it, it) },
+                        buildList {
+                            add(OcChoice<String?>(null, stringResource(R.string.server_cfg_default)))
+                            shells.forEach { add(OcChoice<String?>(it, it)) }
+                            if (shell != null && shell !in shells) add(OcChoice<String?>(shell, shell))
+                        },
                         shell,
-                        { it?.let(onShell) },
+                        onShell,
                     )
                 }
             }

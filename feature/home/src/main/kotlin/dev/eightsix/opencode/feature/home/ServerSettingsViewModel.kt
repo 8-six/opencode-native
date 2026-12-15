@@ -123,7 +123,12 @@ class ServerSettingsViewModel
             _overview.update { it.copy(stats = stats, config = config ?: it.config, shells = shells) }
         }
 
-        fun setShell(path: String) = patchConfig(buildJsonObject { put("shell", path) })
+        fun setShell(path: String?) =
+            patchConfig(
+                buildJsonObject {
+                    put("shell", if (path == null) kotlinx.serialization.json.JsonNull else kotlinx.serialization.json.JsonPrimitive(path))
+                },
+            )
 
         fun setExperimental(
             key: String,
