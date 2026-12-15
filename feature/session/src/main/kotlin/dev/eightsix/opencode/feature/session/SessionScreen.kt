@@ -528,6 +528,9 @@ fun SessionScreen(
                             LocalToolMediaLoader provides { media ->
                                 runCatching { viewModel.readToolMedia(media) }.getOrNull()
                             },
+                            LocalToolFileReader provides { path ->
+                                runCatching { viewModel.readToolFile(path) }.getOrNull()
+                            },
                             androidx.compose.ui.platform.LocalDensity provides
                                 androidx.compose.ui.unit.Density(
                                     androidx.compose.ui.platform.LocalDensity.current.density,

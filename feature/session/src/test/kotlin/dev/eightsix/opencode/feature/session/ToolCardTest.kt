@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -111,6 +112,41 @@ class ToolCardTest {
         compose.onNodeWithText("Bash", useUnmergedTree = true).performClick()
         compose.waitForIdle()
         compose.onNodeWithText("live output line", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `read without output loads the file preview only when expanded`() {
+        val tool =
+            ToolPart(
+                id = "read-lazy",
+                name = "read",
+                state = ToolState.Completed(input = buildJsonObject { put("path", "src/hello.txt") }),
+            )
+        var requested: String? = null
+        compose.setContent {
+            OpenCodeTheme {
+                val list = rememberLazyListState()
+                CompositionLocalProvider(
+                    LocalTranscriptList provides list,
+                    LocalToolFileReader provides { path ->
+                        requested = path
+                        "hello from the file"
+                    },
+                ) {
+                    LazyColumn(Modifier.height(400.dp), state = list, reverseLayout = true) {
+                        item { ToolCard(tool) }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(null, requested)
+        compose.onNodeWithText("Read", useUnmergedTree = true).performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("hello from the file", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals("src/hello.txt", requested)
+        compose.onNodeWithText("hello from the file", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test

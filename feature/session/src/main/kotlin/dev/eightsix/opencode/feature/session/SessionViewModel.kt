@@ -146,6 +146,25 @@ class SessionViewModel
             )
         }
 
+        /** Reads up to 64 KiB of a text file for a tool preview; null for binary or unreadable files. */
+        suspend fun readToolFile(path: String): String? {
+            val api = manager.connections.value[serverId]?.api ?: manager.connection(serverId)?.api ?: return null
+            val directory =
+                state.value.session
+                    ?.location
+                    ?.directory ?: return null
+            val base = directory.trimEnd('/')
+            val relative =
+                when {
+                    path.startsWith("$base/") -> path.removePrefix("$base/")
+                    path.startsWith("/") -> path.trimStart('/')
+                    else -> path
+                }
+            val bytes = runCatching { api.fsRead(directory, relative, range = "bytes=0-65535") }.getOrNull() ?: return null
+            if (bytes.any { it == 0.toByte() }) return null
+            return bytes.decodeToString()
+        }
+
         fun send(
             text: String,
             files: List<dev.eightsix.opencode.core.network.PromptFileInput> = emptyList(),

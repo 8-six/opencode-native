@@ -527,12 +527,35 @@ private fun ToolBody(
         }
 
         ToolKind.Read -> {
-            // Code Mode reports only the input of each inner call, so a Read inside "execute" has no text to show.
-            val numbered = remember(output) { numberedLines(output) }
+            // Code Mode reports only the input of each inner call, so Read previews the file lazily when expanded.
+            val path = input.str("filePath", "path", "file")
+            val reader = LocalToolFileReader.current
+            var loaded by remember(path) { mutableStateOf<String?>(null) }
+            var attempted by remember(path) { mutableStateOf(false) }
+            LaunchedEffect(path, output, reader) {
+                if (output.isBlank() && path != null && reader != null && !attempted) {
+                    attempted = true
+                    loaded = reader(path)
+                }
+            }
+            val text = output.ifBlank { loaded.orEmpty() }
+            val numbered = remember(text) { numberedLines(text) }
             when {
-                output.isBlank() -> InputLines(input, output)
-                numbered != null -> NumberedCode(numbered.first, numbered.second, fileLang)
-                else -> Mono(output, lang = fileLang)
+                text.isBlank() && output.isBlank() && path != null && reader != null && !attempted -> {
+                    Mono(stringResource(R.string.info_loading))
+                }
+
+                text.isBlank() -> {
+                    InputLines(input, output)
+                }
+
+                numbered != null -> {
+                    NumberedCode(numbered.first, numbered.second, fileLang)
+                }
+
+                else -> {
+                    Mono(text, lang = fileLang)
+                }
             }
         }
 

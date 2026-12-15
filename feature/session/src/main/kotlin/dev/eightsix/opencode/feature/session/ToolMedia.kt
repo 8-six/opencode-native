@@ -21,6 +21,9 @@ internal data class ToolContentParts(
 
 val LocalToolMediaLoader = androidx.compose.runtime.compositionLocalOf<(suspend (ToolMedia) -> ByteArray?)?> { null }
 
+/** Reads a text file for a Read tool call when the tool result itself carries no output (lazy, on expand). */
+val LocalToolFileReader = androidx.compose.runtime.compositionLocalOf<(suspend (String) -> String?)?> { null }
+
 /** Splits text output from image content, including media descriptors the server sends as JSON text. */
 internal fun splitToolContent(content: List<ToolContent>): ToolContentParts {
     val media = mutableListOf<ToolMedia>()
