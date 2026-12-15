@@ -182,20 +182,6 @@ fun WorkSheet(
                     Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.titleLarge,
                 )
-                if (kind == WorkKind.Goal && goal != null) {
-                    if (goal.status != "complete") {
-                        val pause = goal.status == "active"
-                        IconButton(onClick = { onGoalCommand(if (pause) "pause" else "resume") }) {
-                            OcIcon(
-                                if (pause) OcIcons.Pause else OcIcons.PlayArrow,
-                                stringResource(if (pause) R.string.goal_pause else R.string.goal_resume),
-                            )
-                        }
-                    }
-                    IconButton(onClick = { onGoalCommand("clear") }) {
-                        OcIcon(OcIcons.Delete, stringResource(R.string.goal_clear))
-                    }
-                }
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(OcDimens.seam)) {
                 if (kind == WorkKind.Goal) {
@@ -205,7 +191,29 @@ fun WorkSheet(
                                 dev.eightsix.opencode.core.ui
                                     .OcMarkdown(current.objective)
                                 current.reason?.let {
-                                    Text(it, Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 12.dp))
+                                    Text(
+                                        it,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    )
+                                }
+                                Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (current.status != "complete") {
+                                        val pause = current.status == "active"
+                                        dev.eightsix.opencode.core.ui
+                                            .OcButton(onClick = { onGoalCommand(if (pause) "pause" else "resume") }) {
+                                                OcIcon(if (pause) OcIcons.Pause else OcIcons.PlayArrow, null, Modifier.size(18.dp))
+                                                Text(
+                                                    stringResource(if (pause) R.string.goal_pause else R.string.goal_resume),
+                                                    Modifier.padding(start = 8.dp),
+                                                )
+                                            }
+                                    }
+                                    dev.eightsix.opencode.core.ui.OcButton(onClick = { onGoalCommand("clear") }) {
+                                        OcIcon(OcIcons.Delete, null, Modifier.size(18.dp))
+                                        Text(stringResource(R.string.goal_clear), Modifier.padding(start = 8.dp))
+                                    }
                                 }
                             }
                         }
@@ -254,7 +262,7 @@ fun WorkSheet(
                                     overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.bodyLarge,
                                 )
-                                IconButton(onClick = { onCancel(job) }) {
+                                androidx.compose.material3.FilledTonalIconButton(onClick = { onCancel(job) }) {
                                     OcIcon(OcIcons.Close, stringResource(R.string.job_cancel_named, job.title.ifBlank { job.kind }))
                                 }
                             }
