@@ -277,4 +277,23 @@
         <item quantity="other">%d sessions</item>
     </plurals>
     <string name="session_date_changed">Date is now %1$s</string>
+    <string name="session_error_free_limit">Free limit reached</string>
+    <string name="session_error_usage_limit">Usage limit reached</string>
+    <string name="session_error_budget">Budget limit reached</string>
+    <string name="session_error_quota">Quota exceeded</string>
+    <string name="session_error_no_access">No access to this model</string>
+    <string name="session_error_no_route">Model unavailable</string>
+    <string name="session_error_unsupported">Not supported by this model</string>
+    <string name="session_error_rate_limit">Rate limited</string>
+    <string name="session_error_timeout">Request timed out</string>
+    <string name="session_error_connect">Could not reach the provider</string>
+    <string name="session_error_transport">Connection lost</string>
+    <string name="session_error_provider">Provider error</string>
+    <string name="session_error_auth">Authentication failed</string>
+    <string name="session_error_content_filter">Blocked by content filter</string>
+    <string name="session_error_invalid_request">Invalid request</string>
+    <string name="session_error_invalid_output">Invalid model output</string>
+    <string name="session_error_switch_model">Switch model</string>
+    <string name="session_error_providers">Providers</string>
+    <string name="session_error_copy">Copy error</string>
 </resources>

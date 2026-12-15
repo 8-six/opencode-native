@@ -62,6 +62,10 @@ internal class MessageActions(
     val onFork: (String?) -> Unit = {},
     /** Sends again the prompt that led to the answer with this id. */
     val onRetry: (String) -> Unit = {},
+    /** Opens the model picker. */
+    val onSwitchModel: () -> Unit = {},
+    /** Opens the server's providers (Integrations). */
+    val onOpenProviders: () -> Unit = {},
 )
 
 internal val LocalMessageActions = androidx.compose.runtime.compositionLocalOf { MessageActions() }

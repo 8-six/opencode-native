@@ -161,6 +161,11 @@ Current build (`ToolCards.kt`, `ToolViews.kt`):
   high, attach and send buttons 40dp (touch targets stay 48dp), 6dp row padding. The effort ("Default") is hidden when the
   model runs at its default effort, in the chip and in the model switch divider, unless Settings → Conversation →
   "Show default effort" is on (off by default).
+- Errors: known provider error types get a readable title ("Free limit reached", "Rate limited", "Authentication
+  failed"…); unknown types show only the message. Text-button actions under the message: "Switch model" (limits, quota,
+  no access, unsupported) opens the model sheet; "Retry" (rate limit, timeout, connection, provider error) sends the
+  prompt again; "Providers" (auth) opens the server's Integrations; "Copy error" always. A failed-run marker that repeats
+  the error of the answer just before it is not shown.
 - Instructions updates render as a quiet divider like the model switch ("Instructions updated · source"; tap shows the text);
   a `core/date`-only update reads "Date is now …" and does not expand.
 

@@ -177,6 +177,7 @@ fun OpenCodeApp(
                         onOpenTerminal = { backStack.add(TerminalRoute(key.serverId, key.sessionId)) },
                         onOpenFiles = { backStack.add(FilesRoute(key.serverId, it)) },
                         onOpenFile = { dir, path -> backStack.add(FilesRoute(key.serverId, dir, path)) },
+                        onOpenIntegrations = { backStack.add(IntegrationsRoute(key.serverId)) },
                     )
                 }
                 entry<FilesRoute> { key ->
@@ -276,6 +277,7 @@ private fun HomeEntry(
                         onOpenFiles = onOpenFiles,
                         onOpenFile = { dir, _ -> onOpenFiles(dir) },
                         modifier = Modifier.weight(DETAIL_WEIGHT),
+                        onOpenIntegrations = onOpenServerSettings,
                         key = open,
                     )
                 }

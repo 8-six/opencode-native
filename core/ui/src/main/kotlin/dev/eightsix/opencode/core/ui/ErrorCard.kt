@@ -15,16 +15,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 
-/** A danger card for an error: icon, optional title and the message. */
+/** A danger card for an error: icon, optional title, the message and optional actions (text buttons). */
 @Composable
 fun OcErrorCard(
     message: String,
     modifier: Modifier = Modifier,
     title: String? = null,
+    actions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null,
 ) {
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.large) {
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            // Text buttons carry their own 48dp touch height, so the card needs little padding under them.
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (actions != null) 0.dp else 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Top,
         ) {
@@ -35,6 +37,13 @@ fun OcErrorCard(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (title != null) Text(title, style = MaterialTheme.typography.labelLarge)
                     Text(message, style = MaterialTheme.typography.bodyMedium)
+                    if (actions != null) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            content = actions,
+                        )
+                    }
                 }
             }
         }

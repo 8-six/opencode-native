@@ -141,6 +141,7 @@ fun SessionScreen(
     onOpenFiles: (String) -> Unit,
     onOpenFile: (directory: String, path: String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenIntegrations: () -> Unit = {},
     key: String? = null,
     viewModel: SessionViewModel =
         hiltViewModel<SessionViewModel, SessionViewModel.Factory>(key = key, creationCallback = { it.create(serverId, sessionId) }),
@@ -496,6 +497,8 @@ fun SessionScreen(
                                         onEdit = viewModel::editMessage,
                                         onFork = { before -> viewModel.fork(before, onOpenSession) },
                                         onRetry = viewModel::retryAnswer,
+                                        onSwitchModel = viewModel::openSheet,
+                                        onOpenProviders = onOpenIntegrations,
                                     )
                                 },
                             LocalToolMediaLoader provides { media ->

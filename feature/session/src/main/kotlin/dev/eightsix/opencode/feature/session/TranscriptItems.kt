@@ -70,7 +70,6 @@ import dev.eightsix.opencode.core.model.ToolContent
 import dev.eightsix.opencode.core.model.ToolPart
 import dev.eightsix.opencode.core.model.ToolState
 import dev.eightsix.opencode.core.model.UserMessage
-import dev.eightsix.opencode.core.ui.OcErrorCard
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcMarkdown
 import dev.eightsix.opencode.core.ui.groupedShape
@@ -134,11 +133,7 @@ internal fun MessageItem(
                 }
 
                 message.outcome == "failed" -> {
-                    OcErrorCard(
-                        error?.message ?: stringResource(R.string.session_idle_failed),
-                        modifier,
-                        errorTitle(error?.type),
-                    )
+                    SessionErrorCard(error, stringResource(R.string.session_idle_failed), message.id, modifier)
                 }
 
                 else -> {
@@ -275,7 +270,7 @@ private fun AssistantBlock(
             }
         }
         message.error?.let { error ->
-            if (!isInterrupted(error)) OcErrorCard(error.message, title = errorTitle(error.type))
+            if (!isInterrupted(error)) SessionErrorCard(error, stringResource(R.string.session_error_title), message.id)
         }
         if (interrupted) SessionInterruptedDivider()
         if (latest && message.time.completed != null && !actions.busy) AssistantFooter(message, onCopy = { copy(text) })
@@ -289,28 +284,35 @@ internal fun hasInterruptedAssistant(message: AssistantMessage): Boolean =
     message.error?.let(::isInterrupted) == true ||
         message.content.any { it is ToolPart && isInterrupted(it.state) }
 
-/** Drops the redundant "session interrupted" idle marker when the assistant turn just before it already shows the divider. */
+/**
+ * Drops redundant idle markers: "session interrupted" when the assistant turn just before it already shows the divider,
+ * and a failed run whose error the assistant turn just before it already shows.
+ */
 internal fun withoutDuplicateInterruptedMarkers(messages: List<Message>): List<Message> {
-    var assistantInterrupted = false
+    var previous: AssistantMessage? = null
     return messages.mapNotNull { message ->
-        if (message is IdleMessage && message.outcome == "interrupted" && assistantInterrupted) {
-            assistantInterrupted = false
-            null
-        } else {
-            assistantInterrupted = message is AssistantMessage && hasInterruptedAssistant(message)
-            message
-        }
+        val last = previous
+        previous = message as? AssistantMessage
+        val duplicate =
+            message is IdleMessage &&
+                last != null &&
+                when (message.outcome) {
+                    "interrupted" -> {
+                        hasInterruptedAssistant(last)
+                    }
+
+                    "failed" -> {
+                        message.error != null && message.error?.type == last.error?.type &&
+                            message.error?.message == last.error?.message
+                    }
+
+                    else -> {
+                        false
+                    }
+                }
+        if (duplicate) null else message
     }
 }
-
-@Composable
-private fun errorTitle(type: String?): String? =
-    type
-        ?.takeIf { it.isNotBlank() && it != "unknown" }
-        ?.replace('_', ' ')
-        ?.replace('-', ' ')
-        ?.replaceFirstChar { it.uppercase() }
-        ?: stringResource(R.string.session_error_title)
 
 /** Reasoning by itself: a dim title and the text in a quote block (left bar), like a Markdown ">". Open by default (Settings). */
 @Composable
@@ -446,7 +448,7 @@ private fun CompactionDivider(
         if (open) {
             OcMarkdown(message.summary.trim(), Modifier.fillMaxWidth().padding(top = 8.dp))
         }
-        message.error?.let { OcErrorCard(it.message, Modifier.padding(top = 8.dp), errorTitle(it.type)) }
+        message.error?.let { SessionErrorCard(it, stringResource(R.string.session_error_title), message.id, Modifier.padding(top = 8.dp)) }
     }
 }
 
