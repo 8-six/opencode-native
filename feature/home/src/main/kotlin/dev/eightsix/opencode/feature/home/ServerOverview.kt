@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.ui.OcButton
+import dev.eightsix.opencode.core.ui.OcChoice
+import dev.eightsix.opencode.core.ui.OcChoiceDropdown
 import dev.eightsix.opencode.core.ui.OcGroupTitle
 import dev.eightsix.opencode.core.ui.OcSettingRow
 import dev.eightsix.opencode.core.ui.groupedShape
@@ -252,20 +254,27 @@ private fun ConfigCard(
     onShell: (String) -> Unit,
     onExperimental: (String, Boolean) -> Unit,
 ) {
-    var picking by remember { mutableStateOf(false) }
-
     fun text(key: String) = (cfg[key] as? JsonPrimitive)?.contentOrNull
     val experimental = cfg["experimental"] as? JsonObject
     val shell = text("shell")
     val rows: List<@Composable () -> Unit> =
         buildList {
             add {
-                OcSettingRow(
-                    OcIcons.Terminal,
-                    stringResource(R.string.server_cfg_shell),
-                    shell ?: stringResource(R.string.server_cfg_default),
-                    Modifier.clickable(enabled = shells.isNotEmpty(), role = Role.Button) { picking = true },
-                )
+                if (shells.isEmpty()) {
+                    OcSettingRow(
+                        OcIcons.Terminal,
+                        stringResource(R.string.server_cfg_shell),
+                        shell ?: stringResource(R.string.server_cfg_default),
+                    )
+                } else {
+                    OcChoiceDropdown(
+                        OcIcons.Terminal,
+                        stringResource(R.string.server_cfg_shell),
+                        shells.map { OcChoice<String?>(it, it) },
+                        shell,
+                        { it?.let(onShell) },
+                    )
+                }
             }
             text("model")?.let { add { OcSettingRow(OcIcons.SmartToy, stringResource(R.string.server_cfg_model), it) } }
             text("default_agent")?.let { add { OcSettingRow(OcIcons.Psychology, stringResource(R.string.server_cfg_agent), it) } }
@@ -287,36 +296,5 @@ private fun ConfigCard(
         rows.forEachIndexed { i, row ->
             Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = groupedShape(i, rows.size)) { row() }
         }
-    }
-    if (picking) {
-        AlertDialog(
-            onDismissRequest = { picking = false },
-            title = { Text(stringResource(R.string.server_cfg_shell)) },
-            text = {
-                Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                    shells.forEach { path ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .selectable(selected = path == shell, role = Role.RadioButton) {
-                                    picking = false
-                                    onShell(path)
-                                },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = path == shell, onClick = null)
-                            Text(
-                                path,
-                                Modifier.padding(start = 12.dp),
-                                fontFamily = FontFamily.Monospace,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = { OcButton(onClick = { picking = false }) { Text(stringResource(R.string.integration_dismiss)) } },
-        )
     }
 }

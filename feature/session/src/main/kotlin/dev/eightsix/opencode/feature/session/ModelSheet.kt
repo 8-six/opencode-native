@@ -61,6 +61,8 @@ import dev.eightsix.opencode.core.model.AgentInfo
 import dev.eightsix.opencode.core.model.ModelInfo
 import dev.eightsix.opencode.core.model.ModelRef
 import dev.eightsix.opencode.core.ui.OcButton
+import dev.eightsix.opencode.core.ui.OcChoice
+import dev.eightsix.opencode.core.ui.OcChoiceCards
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcModalSheet
 import dev.eightsix.opencode.core.ui.ProviderBadge
@@ -438,27 +440,19 @@ fun AgentSheet(
     OcModalSheet(onDismissRequest = onDismiss, modifier = modifier) {
         Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
             SheetBar(R.string.sheet_agent, close = true) { onDismiss() }
-            LazyColumn {
-                items(usable.size, key = { usable[it].id }) { index ->
-                    val agent = usable[index]
-                    val selected = agent.id == current || agent.name == current
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .selectable(selected = selected, role = Role.RadioButton, onClick = { onAgent(agent.id) })
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(agent.name.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyLarge)
-                            agent.description?.takeIf { it.isNotBlank() }?.let {
-                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        if (selected) OcIcon(OcIcons.Check, null, Modifier.size(20.dp))
-                    }
-                }
-            }
+            val selected = usable.firstOrNull { it.id == current || it.name == current }?.id
+            OcChoiceCards(
+                usable.map {
+                    OcChoice<String?>(
+                        it.id,
+                        it.name.replaceFirstChar { c -> c.uppercase() },
+                        it.description?.takeIf { d -> d.isNotBlank() },
+                    )
+                },
+                selected,
+                { id -> id?.let(onAgent) },
+                Modifier.verticalScroll(rememberScrollState()),
+            )
         }
     }
 }
