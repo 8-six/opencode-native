@@ -111,170 +111,194 @@ fun OpenCodeApp(
         backStack.clear()
         backStack.add(key)
     }
+    val drawerBody: @Composable () -> Unit = {
+        dev.eightsix.opencode.core.ui
+            .OcDrawerHeader(stringResource(R.string.app_name), supporting = versionName)
+        dev.eightsix.opencode.core.ui.OcDrawerSection(stringResource(R.string.drawer_nav)) {
+            drawerServer?.let { sid ->
+                val onSessions = currentKey is HomeRoute || currentKey is SessionRoute
+                dev.eightsix.opencode.core.ui.OcDrawerItem(
+                    dev.eightsix.opencode.core.designsystem.icons.OcIcons.Chat,
+                    stringResource(R.string.drawer_sessions),
+                    onSessions,
+                    { go(HomeRoute(sid)) },
+                )
+                dev.eightsix.opencode.core.ui.OcDrawerItem(
+                    dev.eightsix.opencode.core.designsystem.icons.OcIcons.Tune,
+                    stringResource(R.string.drawer_server_settings),
+                    currentKey is ServerSettingsRoute,
+                    { go(ServerSettingsRoute(sid)) },
+                )
+                dev.eightsix.opencode.core.ui.OcDrawerItem(
+                    dev.eightsix.opencode.core.designsystem.icons.OcIcons.Hub,
+                    stringResource(R.string.drawer_mcp),
+                    currentKey is McpRoute,
+                    { go(McpRoute(sid)) },
+                )
+                dev.eightsix.opencode.core.ui.OcDrawerItem(
+                    dev.eightsix.opencode.core.designsystem.icons.OcIcons.Extension,
+                    stringResource(R.string.drawer_integrations),
+                    currentKey is IntegrationsRoute,
+                    { go(IntegrationsRoute(sid)) },
+                )
+                if (currentKey is SessionRoute) {
+                    dev.eightsix.opencode.core.ui.OcDrawerItem(
+                        dev.eightsix.opencode.core.designsystem.icons.OcIcons.Terminal,
+                        stringResource(R.string.drawer_terminal),
+                        currentKey is TerminalRoute,
+                        { go(TerminalRoute(sid, currentKey.sessionId)) },
+                    )
+                }
+                if (currentKey is FilesRoute) {
+                    dev.eightsix.opencode.core.ui.OcDrawerItem(
+                        dev.eightsix.opencode.core.designsystem.icons.OcIcons.FolderOpen,
+                        stringResource(R.string.drawer_files),
+                        currentKey is FilesRoute,
+                        { go(FilesRoute(sid, currentKey.directory, currentKey.file, currentKey.picker)) },
+                    )
+                }
+            }
+        }
+        dev.eightsix.opencode.core.ui.OcDrawerSection(stringResource(R.string.drawer_settings), divider = false) {
+            dev.eightsix.opencode.core.ui.OcDrawerItem(
+                dev.eightsix.opencode.core.designsystem.icons.OcIcons.Dns,
+                stringResource(R.string.drawer_servers),
+                currentKey is ServerListRoute,
+                { go(ServerListRoute) },
+            )
+            dev.eightsix.opencode.core.ui.OcDrawerItem(
+                dev.eightsix.opencode.core.designsystem.icons.OcIcons.Settings,
+                stringResource(R.string.drawer_settings),
+                currentKey is SettingsRoute,
+                { go(SettingsRoute) },
+            )
+        }
+    }
+    val appContent: @Composable () -> Unit = {
+        NavDisplay(
+            backStack = backStack,
+            onBack = { backStack.removeLastOrNull() },
+            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
+            entryProvider =
+                entryProvider<NavKey> {
+                    entry<OnboardingRoute> {
+                        OnboardingScreen(
+                            onScan = {
+                                onFinishOnboarding()
+                                backStack.removeLastOrNull()
+                                backStack.add(ServerListRoute)
+                                backStack.add(AddServerRoute(scan = true))
+                            },
+                            onManual = {
+                                onFinishOnboarding()
+                                backStack.removeLastOrNull()
+                                backStack.add(ServerListRoute)
+                                backStack.add(AddServerRoute())
+                            },
+                        )
+                    }
+                    entry<EditServerRoute> { key ->
+                        EditServerScreen(key.serverId, onBack = { backStack.removeLastOrNull() })
+                    }
+                    entry<ServerListRoute> {
+                        ServerListScreen(
+                            onEdit = { backStack.add(EditServerRoute(it.id)) },
+                            onOpen = { backStack.add(HomeRoute(it.id)) },
+                            onAdd = { backStack.add(AddServerRoute()) },
+                            onSettings = { backStack.add(SettingsRoute) },
+                        )
+                    }
+                    entry<AddServerRoute> { key ->
+                        AddServerScreen(
+                            onBack = { backStack.removeLastOrNull() },
+                            initialLink = key.link,
+                            startScanning = key.scan,
+                            onAdd = { profile ->
+                                backStack.removeLastOrNull()
+                                backStack.add(HomeRoute(profile.id))
+                            },
+                        )
+                    }
+                    entry<HomeRoute> { key ->
+                        HomeEntry(
+                            serverId = key.serverId,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenSession = { backStack.add(SessionRoute(key.serverId, it)) },
+                            onOpenServerSettings = { backStack.add(ServerSettingsRoute(key.serverId)) },
+                            onOpenTerminal = { backStack.add(TerminalRoute(key.serverId, it)) },
+                            onOpenFiles = { backStack.add(FilesRoute(key.serverId, it)) },
+                            onNewProject = { start -> backStack.add(FilesRoute(key.serverId, directory = start, picker = true)) },
+                        )
+                    }
+                    entry<ServerSettingsRoute> { key ->
+                        ServerSettingsScreen(
+                            key.serverId,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenMcp = { backStack.add(McpRoute(key.serverId)) },
+                            onOpenIntegrations = { backStack.add(IntegrationsRoute(key.serverId)) },
+                        )
+                    }
+                    entry<IntegrationsRoute> { key ->
+                        IntegrationsScreen(key.serverId, onBack = { backStack.removeLastOrNull() })
+                    }
+                    entry<McpRoute> { key ->
+                        McpScreen(
+                            serverId = key.serverId,
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+                    entry<SessionRoute> { key ->
+                        SessionScreen(
+                            key.serverId,
+                            key.sessionId,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenSession = { backStack.add(SessionRoute(key.serverId, it)) },
+                            onOpenTerminal = { backStack.add(TerminalRoute(key.serverId, key.sessionId)) },
+                            onOpenFiles = { backStack.add(FilesRoute(key.serverId, it)) },
+                            onOpenFile = { dir, path -> backStack.add(FilesRoute(key.serverId, dir, path)) },
+                            onOpenIntegrations = { backStack.add(IntegrationsRoute(key.serverId)) },
+                        )
+                    }
+                    entry<FilesRoute> { key ->
+                        FilesScreen(
+                            key.serverId,
+                            key.directory,
+                            onBack = { backStack.removeLastOrNull() },
+                            initialFile = key.file,
+                            picker = key.picker,
+                            onOpenSession = { id ->
+                                backStack.removeLastOrNull()
+                                backStack.add(SessionRoute(key.serverId, id))
+                            },
+                        )
+                    }
+                    entry<TerminalRoute> { key ->
+                        TerminalScreen(key.serverId, key.sessionId, onBack = { backStack.removeLastOrNull() })
+                    }
+                    entry<SettingsRoute> {
+                        SettingsScreen(versionName, onBack = { backStack.removeLastOrNull() })
+                    }
+                },
+            transitionSpec = { pushTransition(reduceMotion) },
+            popTransitionSpec = { popTransition(reduceMotion) },
+            predictivePopTransitionSpec = { popTransition(reduceMotion) },
+            modifier = modifier.background(MaterialTheme.colorScheme.background),
+        )
+    }
     androidx.compose.runtime.CompositionLocalProvider(
         dev.eightsix.opencode.core.ui.LocalDrawerController provides { scope.launch { drawer.open() } },
     ) {
-        androidx.compose.material3.ModalNavigationDrawer(
-            drawerState = drawer,
-            drawerContent = {
-                androidx.compose.material3.ModalDrawerSheet {
-                    dev.eightsix.opencode.core.ui
-                        .OcDrawerHeader(stringResource(R.string.app_name), supporting = versionName)
-                    dev.eightsix.opencode.core.ui.OcDrawerSection(stringResource(R.string.drawer_nav)) {
-                        drawerServer?.let { sid ->
-                            val onSessions = currentKey is HomeRoute || currentKey is SessionRoute
-                            dev.eightsix.opencode.core.ui.OcDrawerItem(
-                                dev.eightsix.opencode.core.designsystem.icons.OcIcons.Chat,
-                                stringResource(R.string.drawer_sessions),
-                                onSessions,
-                                { go(HomeRoute(sid)) },
-                            )
-                            dev.eightsix.opencode.core.ui.OcDrawerItem(
-                                dev.eightsix.opencode.core.designsystem.icons.OcIcons.Tune,
-                                stringResource(R.string.drawer_server_settings),
-                                currentKey is ServerSettingsRoute,
-                                { go(ServerSettingsRoute(sid)) },
-                            )
-                            dev.eightsix.opencode.core.ui.OcDrawerItem(
-                                dev.eightsix.opencode.core.designsystem.icons.OcIcons.Hub,
-                                stringResource(R.string.drawer_mcp),
-                                currentKey is McpRoute,
-                                { go(McpRoute(sid)) },
-                            )
-                            dev.eightsix.opencode.core.ui.OcDrawerItem(
-                                dev.eightsix.opencode.core.designsystem.icons.OcIcons.Extension,
-                                stringResource(R.string.drawer_integrations),
-                                currentKey is IntegrationsRoute,
-                                { go(IntegrationsRoute(sid)) },
-                            )
-                        }
-                    }
-                    dev.eightsix.opencode.core.ui.OcDrawerSection(stringResource(R.string.drawer_settings), divider = false) {
-                        dev.eightsix.opencode.core.ui.OcDrawerItem(
-                            dev.eightsix.opencode.core.designsystem.icons.OcIcons.Dns,
-                            stringResource(R.string.drawer_servers),
-                            currentKey is ServerListRoute,
-                            { go(ServerListRoute) },
-                        )
-                        dev.eightsix.opencode.core.ui.OcDrawerItem(
-                            dev.eightsix.opencode.core.designsystem.icons.OcIcons.Settings,
-                            stringResource(R.string.drawer_settings),
-                            currentKey is SettingsRoute,
-                            { go(SettingsRoute) },
-                        )
-                    }
-                }
-            },
-        ) {
-            NavDisplay(
-                backStack = backStack,
-                onBack = { backStack.removeLastOrNull() },
-                entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
-                entryProvider =
-                    entryProvider<NavKey> {
-                        entry<OnboardingRoute> {
-                            OnboardingScreen(
-                                onScan = {
-                                    onFinishOnboarding()
-                                    backStack.removeLastOrNull()
-                                    backStack.add(ServerListRoute)
-                                    backStack.add(AddServerRoute(scan = true))
-                                },
-                                onManual = {
-                                    onFinishOnboarding()
-                                    backStack.removeLastOrNull()
-                                    backStack.add(ServerListRoute)
-                                    backStack.add(AddServerRoute())
-                                },
-                            )
-                        }
-                        entry<EditServerRoute> { key ->
-                            EditServerScreen(key.serverId, onBack = { backStack.removeLastOrNull() })
-                        }
-                        entry<ServerListRoute> {
-                            ServerListScreen(
-                                onEdit = { backStack.add(EditServerRoute(it.id)) },
-                                onOpen = { backStack.add(HomeRoute(it.id)) },
-                                onAdd = { backStack.add(AddServerRoute()) },
-                                onSettings = { backStack.add(SettingsRoute) },
-                            )
-                        }
-                        entry<AddServerRoute> { key ->
-                            AddServerScreen(
-                                onBack = { backStack.removeLastOrNull() },
-                                initialLink = key.link,
-                                startScanning = key.scan,
-                                onAdd = { profile ->
-                                    backStack.removeLastOrNull()
-                                    backStack.add(HomeRoute(profile.id))
-                                },
-                            )
-                        }
-                        entry<HomeRoute> { key ->
-                            HomeEntry(
-                                serverId = key.serverId,
-                                onBack = { backStack.removeLastOrNull() },
-                                onOpenSession = { backStack.add(SessionRoute(key.serverId, it)) },
-                                onOpenServerSettings = { backStack.add(ServerSettingsRoute(key.serverId)) },
-                                onOpenTerminal = { backStack.add(TerminalRoute(key.serverId, it)) },
-                                onOpenFiles = { backStack.add(FilesRoute(key.serverId, it)) },
-                                onNewProject = { start -> backStack.add(FilesRoute(key.serverId, directory = start, picker = true)) },
-                            )
-                        }
-                        entry<ServerSettingsRoute> { key ->
-                            ServerSettingsScreen(
-                                key.serverId,
-                                onBack = { backStack.removeLastOrNull() },
-                                onOpenMcp = { backStack.add(McpRoute(key.serverId)) },
-                                onOpenIntegrations = { backStack.add(IntegrationsRoute(key.serverId)) },
-                            )
-                        }
-                        entry<IntegrationsRoute> { key ->
-                            IntegrationsScreen(key.serverId, onBack = { backStack.removeLastOrNull() })
-                        }
-                        entry<McpRoute> { key ->
-                            McpScreen(
-                                serverId = key.serverId,
-                                onBack = { backStack.removeLastOrNull() },
-                            )
-                        }
-                        entry<SessionRoute> { key ->
-                            SessionScreen(
-                                key.serverId,
-                                key.sessionId,
-                                onBack = { backStack.removeLastOrNull() },
-                                onOpenSession = { backStack.add(SessionRoute(key.serverId, it)) },
-                                onOpenTerminal = { backStack.add(TerminalRoute(key.serverId, key.sessionId)) },
-                                onOpenFiles = { backStack.add(FilesRoute(key.serverId, it)) },
-                                onOpenFile = { dir, path -> backStack.add(FilesRoute(key.serverId, dir, path)) },
-                                onOpenIntegrations = { backStack.add(IntegrationsRoute(key.serverId)) },
-                            )
-                        }
-                        entry<FilesRoute> { key ->
-                            FilesScreen(
-                                key.serverId,
-                                key.directory,
-                                onBack = { backStack.removeLastOrNull() },
-                                initialFile = key.file,
-                                picker = key.picker,
-                                onOpenSession = { id ->
-                                    backStack.removeLastOrNull()
-                                    backStack.add(SessionRoute(key.serverId, id))
-                                },
-                            )
-                        }
-                        entry<TerminalRoute> { key ->
-                            TerminalScreen(key.serverId, key.sessionId, onBack = { backStack.removeLastOrNull() })
-                        }
-                        entry<SettingsRoute> {
-                            SettingsScreen(versionName, onBack = { backStack.removeLastOrNull() })
-                        }
-                    },
-                transitionSpec = { pushTransition(reduceMotion) },
-                popTransitionSpec = { popTransition(reduceMotion) },
-                predictivePopTransitionSpec = { popTransition(reduceMotion) },
-                modifier = modifier.background(MaterialTheme.colorScheme.background),
-            )
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            if (maxWidth >= 840.dp) {
+                androidx.compose.material3.PermanentNavigationDrawer(
+                    drawerContent = { androidx.compose.material3.PermanentDrawerSheet { drawerBody() } },
+                ) { appContent() }
+            } else {
+                androidx.compose.material3.ModalNavigationDrawer(
+                    drawerState = drawer,
+                    drawerContent = { androidx.compose.material3.ModalDrawerSheet { drawerBody() } },
+                ) { appContent() }
+            }
         }
     }
 }
