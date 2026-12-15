@@ -51,6 +51,30 @@ class WorkChipsTest {
     }
 
     @Test
+    fun `goal sheet shows objective, reason, and real pause and clear actions`() {
+        val commands = mutableListOf<String>()
+        compose.setContent {
+            OpenCodeTheme {
+                WorkSheet(
+                    kind = WorkKind.Goal,
+                    jobs = emptyList(),
+                    todos = emptyList(),
+                    goal = SessionGoal("Ship the release", "active", "Because the audit is done"),
+                    onCancel = {},
+                    onGoalCommand = { commands += it },
+                    onOpenSession = {},
+                    onDismiss = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Ship the release").assertIsDisplayed()
+        compose.onNodeWithText("Because the audit is done").assertIsDisplayed()
+        compose.onNodeWithText("Pause").performClick()
+        compose.onNodeWithText("Clear").performClick()
+        assertEquals(listOf("pause", "clear"), commands)
+    }
+
+    @Test
     fun `tapping a subagent row opens its child session`() {
         var opened: String? = null
         compose.setContent {

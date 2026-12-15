@@ -28,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -173,13 +172,9 @@ fun HomeScreen(
             )
         },
         floatingActionButton = {
-            val newSession = stringResource(R.string.home_new_session)
-            // The extended FAB does not expose its label to accessibility services on its own; name the button.
-            ExtendedFloatingActionButton(
+            dev.eightsix.opencode.core.ui.OcExtendedFab(
+                text = stringResource(R.string.home_new_session),
                 onClick = { picking = ProjectPick.NewSession },
-                icon = { OcIcon(OcIcons.Add, null) },
-                text = { Text(newSession, Modifier.clearAndSetSemantics {}) },
-                modifier = Modifier.semantics { contentDescription = newSession },
             )
         },
     ) { padding ->
@@ -460,7 +455,7 @@ private enum class ProjectPick { NewSession, Files }
 
 /** Time since [epochMs] in mono; under a minute it is a primary dot instead of the word "now". */
 @Composable
-private fun SessionTime(
+internal fun SessionTime(
     epochMs: Long,
     modifier: Modifier = Modifier,
 ) {

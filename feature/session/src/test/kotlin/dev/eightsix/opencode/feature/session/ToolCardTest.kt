@@ -87,6 +87,33 @@ class ToolCardTest {
     }
 
     @Test
+    fun `running bash card shows streamed metadata output`() {
+        val tool =
+            ToolPart(
+                id = "bash-live",
+                name = "bash",
+                state =
+                    ToolState.Running(
+                        input = buildJsonObject { put("command", "echo hi") },
+                        metadata = buildJsonObject { put("output", "live output line") },
+                    ),
+            )
+        compose.setContent {
+            OpenCodeTheme {
+                val list = rememberLazyListState()
+                CompositionLocalProvider(LocalTranscriptList provides list) {
+                    LazyColumn(Modifier.height(240.dp), state = list, reverseLayout = true) {
+                        item { ToolCard(tool) }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Bash", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("live output line", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
     fun `interrupted tool renders the quiet session interrupted divider`() {
         val tool =
             ToolPart(

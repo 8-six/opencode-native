@@ -17,7 +17,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
@@ -112,13 +111,9 @@ fun ServerListScreen(
                 .OcSnackbarHost(snackbars)
         },
         floatingActionButton = {
-            val add = stringResource(R.string.servers_add)
-            // The extended FAB does not expose its label to accessibility services on its own; name the button.
-            ExtendedFloatingActionButton(
+            dev.eightsix.opencode.core.ui.OcExtendedFab(
+                text = stringResource(R.string.servers_add),
                 onClick = onAdd,
-                icon = { OcIcon(OcIcons.Add, null) },
-                text = { Text(add, Modifier.clearAndSetSemantics {}) },
-                modifier = Modifier.semantics { contentDescription = add },
             )
         },
     ) { padding ->

@@ -73,6 +73,8 @@ fun OpenCodeApp(
     onConsumePairLink: () -> Unit,
     modifier: Modifier = Modifier,
     reduceMotion: Boolean = false,
+    serverCount: Int = 0,
+    sessionCount: Int = 0,
 ) {
     // One call: switching between two remember slots when the onboarding flag flips would drop the Add server route.
     val backStack = rememberNavBackStack(if (showOnboarding) OnboardingRoute else ServerListRoute)
@@ -123,6 +125,7 @@ fun OpenCodeApp(
                         stringResource(R.string.drawer_sessions),
                         onSessions,
                         { go(HomeRoute(sid)) },
+                        badge = sessionCount.takeIf { it > 0 }?.toString(),
                     )
                     dev.eightsix.opencode.core.ui.OcDrawerItem(
                         dev.eightsix.opencode.core.designsystem.icons.OcIcons.Tune,
@@ -167,6 +170,7 @@ fun OpenCodeApp(
                 stringResource(R.string.drawer_servers),
                 currentKey is ServerListRoute,
                 { go(ServerListRoute) },
+                badge = serverCount.takeIf { it > 0 }?.toString(),
             )
             dev.eightsix.opencode.core.ui.OcDrawerItem(
                 dev.eightsix.opencode.core.designsystem.icons.OcIcons.Settings,

@@ -13,8 +13,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.data.session.TranscriptState
 import dev.eightsix.opencode.core.designsystem.theme.OpenCodeTheme
@@ -149,6 +152,28 @@ class FollowModeTest {
         compose.waitForIdle()
         assertEquals(0, list.firstVisibleItemIndex)
         compose.onNodeWithContentDescription(label).assertDoesNotExist()
+    }
+
+    @Test
+    fun dragUpDuringStreamingGrowthCancelsAutoScrollAndShowsJumpButton() {
+        val state = mutableStateOf(transcript(messages(20)))
+        val question = mutableStateOf<FormInfo?>(null)
+        lateinit var list: LazyListState
+        compose.setContent {
+            list = rememberLazyListState()
+            TestTranscript(state.value, list, question.value)
+        }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { state.value = transcript(messages(21)) }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithTag("transcript").performTouchInput { swipeDown(startY = 150f, endY = 850f, durationMillis = 200) }
+        compose.mainClock.advanceTimeBy(400)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertTrue("expected list to leave the end: index=" + list.firstVisibleItemIndex, list.firstVisibleItemIndex > 0)
+        waitForButton()
+        compose.onNodeWithContentDescription(label).assertIsDisplayed()
     }
 
     @Test

@@ -21,6 +21,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
@@ -36,6 +37,7 @@ import dev.eightsix.opencode.core.designsystem.theme.OpenCodeTheme
 import dev.eightsix.opencode.core.model.AppPrefs
 import dev.eightsix.opencode.core.model.BackgroundSync
 import dev.eightsix.opencode.core.model.MotionPreference
+import dev.eightsix.opencode.core.model.ServersState
 import dev.eightsix.opencode.core.model.ThemeMode
 import dev.eightsix.opencode.feature.settings.UpdatePrompt
 import dev.eightsix.opencode.ui.AppLockScreen
@@ -88,6 +90,18 @@ class MainActivity : ComponentActivity() {
         setContent {
             val loaded by prefsStore.prefs.collectAsState(initial = null)
             val prefs = loaded ?: AppPrefs()
+            val servers by serverStore.state.collectAsState(initial = ServersState())
+            val connectionMap by connections.connections.collectAsState()
+            val activeId = servers.activeServerId
+            val sessionCount by
+                produceState(0, activeId, connectionMap) {
+                    val live = activeId?.let { connectionMap[it]?.live }
+                    if (live == null) {
+                        value = 0
+                    } else {
+                        live.sessions.collect { sessions -> value = sessions.values.count { it.time.archived == null } }
+                    }
+                }
             val dark =
                 when (prefs.themeMode) {
                     ThemeMode.System -> isSystemInDarkTheme()
@@ -143,6 +157,8 @@ class MainActivity : ComponentActivity() {
                                 pairLink = pairLink.value,
                                 onConsumePairLink = { pairLink.value = null },
                                 reduceMotion = prefs.motion == MotionPreference.Reduced,
+                                serverCount = servers.profiles.size,
+                                sessionCount = sessionCount,
                             )
                             UpdatePrompt(autoCheck = prefs.autoUpdateCheck)
                         }

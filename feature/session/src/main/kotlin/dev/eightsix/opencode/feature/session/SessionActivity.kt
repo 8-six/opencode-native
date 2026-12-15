@@ -298,55 +298,6 @@ private object ContainScroll : NestedScrollConnection {
     ): Velocity = Velocity(0f, available.y)
 }
 
-/**
- * Shows [content] when [visible], growing and shrinking from the top with the content drawn the whole time, so the chat
- * moves with the card instead of jumping or leaving an empty gap. [onExpand] runs once each time it finishes opening.
- */
-@Composable
-internal fun Expandable(
-    visible: Boolean,
-    onExpand: () -> Unit = {},
-    content: @Composable () -> Unit,
-) {
-    val reduce = LocalReduceMotion.current
-    val transition =
-        androidx.compose.runtime.remember {
-            androidx.compose.animation.core
-                .MutableTransitionState(visible)
-        }
-    transition.targetState = visible
-    val currentOnExpanded = androidx.compose.runtime.rememberUpdatedState(onExpand)
-    androidx.compose.runtime.LaunchedEffect(transition) {
-        var wasOpen = transition.currentState
-        androidx.compose.runtime
-            .snapshotFlow { transition.isIdle && transition.currentState }
-            .collect { open ->
-                if (open && !wasOpen) currentOnExpanded.value()
-                wasOpen = open
-            }
-    }
-    val spec = tween<androidx.compose.ui.unit.IntSize>(EXPAND_MS, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-    androidx.compose.animation.AnimatedVisibility(
-        visibleState = transition,
-        enter =
-            if (reduce) {
-                androidx.compose.animation.fadeIn(tween(FADE_MS))
-            } else {
-                androidx.compose.animation.expandVertically(spec, expandFrom = Alignment.Top) +
-                    androidx.compose.animation.fadeIn(tween(EXPAND_MS))
-            },
-        exit =
-            if (reduce) {
-                androidx.compose.animation.fadeOut(tween(FADE_MS))
-            } else {
-                androidx.compose.animation.shrinkVertically(spec, shrinkTowards = Alignment.Top) +
-                    androidx.compose.animation.fadeOut(tween(EXPAND_MS))
-            },
-    ) { content() }
-}
-
-private const val EXPAND_MS = 240
-private const val FADE_MS = 120
 private const val GRID = 5
 private const val DOT_RATIO = 0.28f
 private const val MIN_ALPHA = 0.15f

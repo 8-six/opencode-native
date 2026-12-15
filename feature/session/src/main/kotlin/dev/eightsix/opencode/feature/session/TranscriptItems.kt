@@ -69,6 +69,7 @@ import dev.eightsix.opencode.core.model.ToolContent
 import dev.eightsix.opencode.core.model.ToolPart
 import dev.eightsix.opencode.core.model.ToolState
 import dev.eightsix.opencode.core.model.UserMessage
+import dev.eightsix.opencode.core.ui.OcCollapsible
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcMarkdown
 import dev.eightsix.opencode.core.ui.groupedShape
@@ -358,7 +359,7 @@ private fun Thinking(
                 color = dim,
             )
         }
-        Expandable(shown) { QuoteBlock(part.text, dim) }
+        OcCollapsible(shown) { QuoteBlock(part.text, dim) }
     }
 }
 
@@ -457,7 +458,7 @@ private fun CompactionDivider(
             }
             HorizontalDivider(Modifier.weight(1f))
         }
-        Expandable(open) {
+        OcCollapsible(open) {
             OcMarkdown(message.summary.trim(), Modifier.fillMaxWidth().padding(top = 8.dp))
         }
         message.error?.let { SessionErrorCard(it, stringResource(R.string.session_error_title), message.id, Modifier.padding(top = 8.dp)) }
@@ -514,7 +515,7 @@ private fun InstructionsNote(
             }
             HorizontalDivider(Modifier.weight(1f).widthIn(min = 16.dp))
         }
-        Expandable(open) {
+        OcCollapsible(open) {
             val scroll = rememberScrollState()
             Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium) {
                 Box(
@@ -619,7 +620,7 @@ private fun ToolRun(
                 }
             }
             if (folded) {
-                Expandable(open) { body() }
+                OcCollapsible(open) { body() }
             } else {
                 body()
             }

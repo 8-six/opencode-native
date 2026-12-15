@@ -57,6 +57,7 @@ import dev.eightsix.opencode.core.model.ToolState
 import dev.eightsix.opencode.core.ui.DarkSyntax
 import dev.eightsix.opencode.core.ui.Lang
 import dev.eightsix.opencode.core.ui.LightSyntax
+import dev.eightsix.opencode.core.ui.OcCollapsible
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.Syntax
 import dev.eightsix.opencode.core.ui.highlightDiff
@@ -428,7 +429,7 @@ fun ToolCard(
                     )
                 }
             }
-            Expandable(open && !sheet) {
+            OcCollapsible(open && !sheet) {
                 SelectionContainer {
                     Column(
                         Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),

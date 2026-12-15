@@ -224,72 +224,32 @@ private fun Block(
         }
 
         is TableBlock -> {
-            MdTable(node, link, typo)
+            val codeBg = MaterialTheme.colorScheme.surfaceContainerHighest
+            val opener = LocalPathOpener.current
+            val rows =
+                buildList {
+                    var section = node.firstChild
+                    while (section != null) {
+                        val header = section is TableHead
+                        var row = section.firstChild
+                        while (row != null) {
+                            val cells = mutableListOf<androidx.compose.ui.text.AnnotatedString>()
+                            var cell = row.firstChild
+                            while (cell != null) {
+                                cells.add(inline(cell, link, codeBg, opener))
+                                cell = cell.next
+                            }
+                            add(OcTableRow(cells, header))
+                            row = row.next
+                        }
+                        section = section.next
+                    }
+                }
+            OcTable(rows, scrollWide = LocalScrollWideTables.current)
         }
 
         else -> {
             Blocks(node, depth, link, typo)
-        }
-    }
-}
-
-/** The narrowest a table column may get before the table scrolls sideways instead. */
-private val CellMinWidth = 96.dp
-
-@Composable
-private fun MdTable(
-    table: TableBlock,
-    link: androidx.compose.ui.graphics.Color,
-    typo: androidx.compose.material3.Typography,
-) {
-    val codeBg = MaterialTheme.colorScheme.surfaceContainerHighest
-    val scrolls = LocalScrollWideTables.current
-    val opener = LocalPathOpener.current
-    val columns = remember(table) { generateSequence(table.firstChild?.firstChild?.firstChild) { it.next }.count().coerceAtLeast(1) }
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val needed = CellMinWidth * columns
-        val scroll = scrolls && needed > maxWidth
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = RoundedCornerShape(12.dp),
-            modifier = if (scroll) Modifier.horizontalScroll(rememberScrollState()).width(needed) else Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.fillMaxWidth()) {
-                var index = 0
-                val stripe = MaterialTheme.colorScheme.surfaceContainerHigh
-                var section = table.firstChild
-                while (section != null) {
-                    val header = section is TableHead
-                    var row = section.firstChild
-                    while (row != null) {
-                        val bg =
-                            if (header) {
-                                stripe
-                            } else if (index % 2 == 1) {
-                                stripe
-                            } else {
-                                androidx.compose.ui.graphics.Color.Transparent
-                            }
-                        if (!header) index++
-                        Row(Modifier.background(bg)) {
-                            var cell = row.firstChild
-                            while (cell != null) {
-                                Text(
-                                    inline(cell, link, codeBg, opener),
-                                    Modifier
-                                        .weight(1f)
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                    style = typo.bodyMedium,
-                                    fontWeight = if (header) FontWeight.SemiBold else null,
-                                )
-                                cell = cell.next
-                            }
-                        }
-                        row = row.next
-                    }
-                    section = section.next
-                }
-            }
         }
     }
 }
