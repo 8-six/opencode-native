@@ -128,6 +128,7 @@ import dev.eightsix.opencode.core.model.MotionPreference
 import dev.eightsix.opencode.core.model.PermissionRequest
 import dev.eightsix.opencode.core.model.ToolRowMode
 import dev.eightsix.opencode.core.ui.OcButton
+import dev.eightsix.opencode.core.ui.OcConfirmDialog
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.userMessage
@@ -156,6 +157,7 @@ fun SessionScreen(
     val attachments by viewModel.attachments.collectAsState()
     val prefill by viewModel.prefill.collectAsState()
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmArchive by remember { mutableStateOf(false) }
     val sheet by viewModel.sheet.collectAsState()
     val appPrefs by viewModel.prefs.collectAsState()
     val jobs by viewModel.jobs.collectAsState()
@@ -339,7 +341,7 @@ fun SessionScreen(
                         HorizontalDivider()
                         MenuRow(OcIcons.Archive, R.string.session_archive) {
                             menu = false
-                            viewModel.archive(onBack)
+                            confirmArchive = true
                         }
                         MenuRow(OcIcons.Compress, R.string.session_compact) {
                             menu = false
@@ -435,21 +437,28 @@ fun SessionScreen(
             }
         }
         if (confirmDelete) {
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { confirmDelete = false },
-                title = { Text(stringResource(R.string.session_delete_title)) },
-                text = { Text(stringResource(R.string.session_delete_body)) },
-                confirmButton = {
-                    OcButton(onClick = {
-                        confirmDelete = false
-                        viewModel.delete(onBack)
-                    }) { Text(stringResource(R.string.session_delete), color = MaterialTheme.colorScheme.error) }
+            OcConfirmDialog(
+                stringResource(R.string.session_delete_title),
+                stringResource(R.string.session_delete_body),
+                stringResource(R.string.session_delete),
+                onConfirm = {
+                    confirmDelete = false
+                    viewModel.delete(onBack)
                 },
-                dismissButton = {
-                    OcButton(onClick = { confirmDelete = false }) {
-                        Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_cancel))
-                    }
+                onDismiss = { confirmDelete = false },
+                destructive = true,
+            )
+        }
+        if (confirmArchive) {
+            OcConfirmDialog(
+                stringResource(R.string.session_archive_title),
+                stringResource(R.string.session_archive_body),
+                stringResource(R.string.session_archive),
+                onConfirm = {
+                    confirmArchive = false
+                    viewModel.archive(onBack)
                 },
+                onDismiss = { confirmArchive = false },
             )
         }
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {

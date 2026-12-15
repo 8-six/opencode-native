@@ -92,6 +92,8 @@
     <string name="session_menu">More options</string>
     <string name="session_compact">Compact</string>
     <string name="session_archive">Archive</string>
+    <string name="session_archive_title">Archive this session?</string>
+    <string name="session_archive_body">It leaves the session list but its messages stay on the server.</string>
     <string name="session_delete">Delete</string>
     <string name="session_delete_title">Delete this session?</string>
     <string name="session_delete_body">Its messages are removed from the server. This cannot be undone.</string>
