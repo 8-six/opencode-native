@@ -108,9 +108,6 @@ data class ServerPrefs(
     val recentSearches: List<String> = emptyList(),
     val defaultAgent: String? = null,
     val defaultModel: ModelRef? = null,
-    /** Optional opencode-mem plugin web API URL and Basic-auth username (secret stays in the secret store). */
-    val memoryBaseUrl: String? = null,
-    val memoryUsername: String = "",
 )
 
 @Serializable

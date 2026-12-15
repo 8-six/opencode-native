@@ -61,7 +61,6 @@ fun ServerSettingsScreen(
     onOpenMcp: () -> Unit,
     onOpenIntegrations: () -> Unit,
     modifier: Modifier = Modifier,
-    onOpenMemory: () -> Unit = {},
     viewModel: ServerSettingsViewModel =
         hiltViewModel<ServerSettingsViewModel, ServerSettingsViewModel.Factory>(creationCallback = { it.create(serverId) }),
 ) {
@@ -122,25 +121,6 @@ fun ServerSettingsScreen(
                         )
                     }
                 }
-                if (state.plugins.any { isMemoryPlugin(it.id) }) {
-                    item(key = "extras-title") {
-                        OcGroupTitle(R.string.server_settings_extras, Modifier.padding(top = OcDimens.sizes.sectionTop))
-                    }
-                    item(key = "memory") {
-                        Surface(
-                            Modifier.padding(top = OcDimens.seam),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            shape = groupedShape(0, 1),
-                        ) {
-                            OcSettingRow(
-                                OcIcons.Memory,
-                                stringResource(R.string.server_settings_memory),
-                                stringResource(R.string.server_settings_memory_summary),
-                                Modifier.clickable(role = Role.Button, onClick = onOpenMemory),
-                            )
-                        }
-                    }
-                }
                 pluginSection(state.plugins)
                 groupSection(R.string.server_settings_saved, state.saved, { "s" + it.id }) { s ->
                     OcSettingRow(OcIcons.Shield, s.action, s.resource) {
@@ -153,9 +133,6 @@ fun ServerSettingsScreen(
         }
     }
 }
-
-/** True when the optional opencode-mem plugin is installed on the server. */
-internal fun isMemoryPlugin(id: String): Boolean = id.contains("opencode-mem", ignoreCase = true)
 
 private fun androidx.compose.foundation.lazy.LazyListScope.pluginSection(plugins: List<dev.eightsix.opencode.core.model.PluginInfo>) {
     if (plugins.isEmpty()) return

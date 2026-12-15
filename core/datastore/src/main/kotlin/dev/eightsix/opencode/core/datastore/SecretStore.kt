@@ -26,8 +26,6 @@ interface SecretStore {
 
     companion object {
         fun serverKey(serverId: String) = "server/$serverId/secret"
-
-        fun memoryKey(serverId: String) = "memory/$serverId/secret"
     }
 }
 

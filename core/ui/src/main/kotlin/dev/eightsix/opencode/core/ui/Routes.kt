@@ -29,11 +29,6 @@ data class McpRoute(
 ) : NavKey
 
 @Serializable
-data class MemoryRoute(
-    val serverId: String,
-) : NavKey
-
-@Serializable
 data class SessionRoute(
     val serverId: String,
     val sessionId: String,

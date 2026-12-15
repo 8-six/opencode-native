@@ -91,7 +91,6 @@ object OcIcons {
     val Help = R.drawable.ic_help_24
     val Language = R.drawable.ic_language_24
     val Dns = R.drawable.ic_dns_24
-    val Memory = R.drawable.ic_memory_24
     val Computer = R.drawable.ic_computer_24
     val Devices = R.drawable.ic_devices_24
     val Palette = R.drawable.ic_palette_24
