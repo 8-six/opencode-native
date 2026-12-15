@@ -59,6 +59,7 @@ fun OpenCodeTheme(
     MaterialExpressiveTheme(
         colorScheme = scheme,
         motionScheme = if (prefs.motion == MotionPreference.Reduced) MotionScheme.standard() else MotionScheme.expressive(),
-        content = content,
-    )
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalOcSizes provides sizesFor(prefs.density), content = content)
+    }
 }

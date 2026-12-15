@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -21,8 +21,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -40,7 +38,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -48,8 +45,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.model.ServerProfile
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcIconBadge
+import dev.eightsix.opencode.core.ui.OcRow
+import dev.eightsix.opencode.core.ui.groupedShape
 
 private val HealthGreen =
     androidx.compose.ui.graphics
@@ -129,85 +130,79 @@ fun ServerListScreen(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 96.dp),
             ) {
-                items(profiles, key = { it.id }) { profile ->
-                    ListItem(
-                        headlineContent = { Text(profile.name) },
-                        supportingContent = {
-                            val host = profile.baseUrls.first().substringAfter("://")
-                            val h = health[profile.id]
-                            Column {
-                                if (host != profile.name) Text(host)
-                                val (label, color) =
-                                    when {
-                                        h?.up == true -> {
-                                            val v = h.version?.let { " · v$it" }.orEmpty()
-                                            stringResource(R.string.servers_online, h.ms) + v to HealthGreen
-                                        }
+                itemsIndexed(profiles, key = { _, it -> it.id }) { index, profile ->
+                    Surface(
+                        Modifier
+                            .padding(horizontal = OcDimens.sizes.rowPadH)
+                            .padding(top = if (index == 0) 0.dp else OcDimens.seam),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = groupedShape(index, profiles.size),
+                    ) {
+                        OcRow(
+                            profile.name,
+                            Modifier.clickable(role = Role.Button) { onOpen(profile) },
+                            leading = { OcIconBadge(OcIcons.Dns) },
+                            below = {
+                                val host = profile.baseUrls.first().substringAfter("://")
+                                val h = health[profile.id]
+                                Column {
+                                    if (host != profile.name) Text(host)
+                                    val (label, color) =
+                                        when {
+                                            h?.up == true -> {
+                                                val v = h.version?.let { " · v$it" }.orEmpty()
+                                                stringResource(R.string.servers_online, h.ms) + v to HealthGreen
+                                            }
 
-                                        h?.up == false && h.auth -> {
-                                            stringResource(R.string.servers_auth) to MaterialTheme.colorScheme.error
-                                        }
+                                            h?.up == false && h.auth -> {
+                                                stringResource(R.string.servers_auth) to MaterialTheme.colorScheme.error
+                                            }
 
-                                        h?.up == false -> {
-                                            stringResource(R.string.servers_offline) to MaterialTheme.colorScheme.error
-                                        }
+                                            h?.up == false -> {
+                                                stringResource(R.string.servers_offline) to MaterialTheme.colorScheme.error
+                                            }
 
-                                        else -> {
-                                            stringResource(R.string.servers_checking) to MaterialTheme.colorScheme.onSurfaceVariant
+                                            else -> {
+                                                stringResource(R.string.servers_checking) to MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
                                         }
-                                    }
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Box(Modifier.size(8.dp).background(color, CircleShape))
-                                    Text(label, color = color, style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                        },
-                        leadingContent = {
-                            Surface(
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                shape = CircleShape,
-                                modifier = Modifier.size(40.dp),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    val initial = profile.name.firstOrNull()
-                                    if (initial != null && initial.isLetter()) {
-                                        Text(initial.uppercase(), style = MaterialTheme.typography.titleMedium)
-                                    } else {
-                                        OcIcon(OcIcons.Dns, null, Modifier.size(24.dp))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Box(Modifier.size(8.dp).background(color, CircleShape))
+                                        Text(label, color = color, style = MaterialTheme.typography.labelMedium)
                                     }
                                 }
-                            }
-                        },
-                        trailingContent = {
-                            var menu by remember { mutableStateOf(false) }
-                            Box {
-                                IconButton(onClick = { menu = true }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.servers_more)) }
-                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.servers_edit)) },
-                                        onClick = {
-                                            menu = false
-                                            onEdit(profile)
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.servers_remove), color = MaterialTheme.colorScheme.error) },
-                                        onClick = {
-                                            menu = false
-                                            removing = profile
-                                        },
-                                    )
+                            },
+                            trailing = {
+                                var menu by remember { mutableStateOf(false) }
+                                Box {
+                                    IconButton(onClick = { menu = true }) {
+                                        OcIcon(OcIcons.MoreVert, stringResource(R.string.servers_more))
+                                    }
+                                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.servers_edit)) },
+                                            onClick = {
+                                                menu = false
+                                                onEdit(profile)
+                                            },
+                                        )
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(stringResource(R.string.servers_remove), color = MaterialTheme.colorScheme.error)
+                                            },
+                                            onClick = {
+                                                menu = false
+                                                removing = profile
+                                            },
+                                        )
+                                    }
                                 }
-                            }
-                        },
-                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                        modifier =
-                            Modifier
-                                .padding(horizontal = 16.dp, vertical = 3.dp)
-                                .clip(MaterialTheme.shapes.extraLarge)
-                                .clickable(role = Role.Button) { onOpen(profile) },
-                    )
+                            },
+                        )
+                    }
                 }
             }
         }

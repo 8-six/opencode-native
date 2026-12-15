@@ -15,6 +15,10 @@ enum class ColorSourceKind { Dynamic, Brand, Seed }
 @Serializable
 enum class ContrastLevel { Standard, Medium, High }
 
+/** How tight lists and rows are across the app (08 §2). */
+@Serializable
+enum class UiDensity { Compact, Comfortable, Spacious }
+
 @Serializable
 enum class MotionPreference { Expressive, Standard, Reduced }
 
@@ -59,6 +63,7 @@ data class AppPrefs(
     val followSystemContrast: Boolean = true,
     val pureBlack: Boolean = false,
     val motion: MotionPreference = MotionPreference.Expressive,
+    val density: UiDensity = UiDensity.Comfortable,
     /** Transcript text scale in percent (85–130). */
     val transcriptTextPercent: Int = 100,
     val codeFontSp: Int = 13,

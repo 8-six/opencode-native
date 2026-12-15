@@ -79,6 +79,7 @@ import dev.eightsix.opencode.core.model.ThemePalette
 import dev.eightsix.opencode.core.model.ThinkingMode
 import dev.eightsix.opencode.core.model.ToolDetail
 import dev.eightsix.opencode.core.model.ToolRowMode
+import dev.eightsix.opencode.core.model.UiDensity
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcIconBadge
 import dev.eightsix.opencode.core.ui.OcSettingRow
@@ -210,6 +211,18 @@ fun SettingsScreen(
                                 ),
                                 prefs.motion,
                             ) { v -> viewModel.update { it.copy(motion = v) } }
+                        }
+                        item {
+                            ChoiceRow(
+                                OcIcons.Compress,
+                                R.string.settings_density,
+                                listOf(
+                                    UiDensity.Compact to R.string.settings_density_compact,
+                                    UiDensity.Comfortable to R.string.settings_density_comfortable,
+                                    UiDensity.Spacious to R.string.settings_density_spacious,
+                                ),
+                                prefs.density,
+                            ) { v -> viewModel.update { it.copy(density = v) } }
                         }
                     }
                 }

@@ -27,8 +27,14 @@ object OcDimens {
     /** Gap between cards of one group (the grouped-list seam). */
     val seam = 2.dp
 
-    /** Minimum height of a one- or two-line list row. */
+    /** Minimum height of a list row at the default density; rows read [sizes] instead. */
     val row = 56.dp
+
+    /** Row sizes for the current density setting. */
+    val sizes: OcSizes
+        @androidx.compose.runtime.Composable
+        @androidx.compose.runtime.ReadOnlyComposable
+        get() = LocalOcSizes.current
 
     /** Row and app bar icons. */
     val icon = 24.dp

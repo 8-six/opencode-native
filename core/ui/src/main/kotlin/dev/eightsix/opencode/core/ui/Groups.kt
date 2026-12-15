@@ -34,31 +34,75 @@ fun OcIconBadge(
     }
 }
 
-/** Icon badge, title, optional supporting text and optional trailing content. Put click or toggle behavior in [modifier]. */
+/**
+ * The app's one list row: optional leading icon, title, optional supporting text and optional trailing content, sized
+ * by the density setting. Put click or toggle behavior in [modifier].
+ */
 @Composable
 fun OcSettingRow(
-    icon: Int,
+    icon: Int?,
     title: String,
     supporting: String?,
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    OcRow(title, modifier, supporting, leading = icon?.let { { OcIconBadge(it) } }, trailing = trailing)
+}
+
+/** [OcSettingRow] with any leading content (an avatar, a provider mark, a radio). */
+@Composable
+fun OcRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    supporting: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    titleMaxLines: Int = Int.MAX_VALUE,
+    below: (@Composable () -> Unit)? = null,
+) {
+    val sizes = OcDimens.sizes
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = OcDimens.row)
-            .padding(horizontal = OcDimens.l, vertical = OcDimens.m),
+            .heightIn(min = sizes.rowMin)
+            .padding(horizontal = sizes.rowPadH, vertical = sizes.rowPadV),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(OcDimens.l),
+        horizontalArrangement = Arrangement.spacedBy(sizes.iconGap),
     ) {
-        OcIconBadge(icon)
+        leading?.invoke()
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = titleMaxLines,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
             if (supporting != null) {
                 Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (below != null) {
+                CompositionLocalProvider(
+                    LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
+                    androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.bodyMedium,
+                ) { below() }
+            }
         }
         trailing?.invoke()
+    }
+}
+
+/** A non-lazy group: optional section title, then one card per row with the grouped seam. */
+@Composable
+fun OcGroup(
+    title: Int?,
+    rows: List<@Composable () -> Unit>,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(OcDimens.seam)) {
+        if (title != null) OcGroupTitle(title)
+        rows.forEachIndexed { i, row ->
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = groupedShape(i, rows.size)) { row() }
+        }
     }
 }
 
@@ -70,7 +114,7 @@ fun OcGroupTitle(
 ) {
     Text(
         stringResource(title),
-        modifier.padding(start = OcDimens.l, bottom = OcDimens.s),
+        modifier.padding(start = OcDimens.sizes.rowPadH, bottom = OcDimens.s),
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
     )
@@ -84,7 +128,7 @@ fun <T> LazyListScope.groupSection(
     content: @Composable (T) -> Unit,
 ) {
     if (items.isEmpty()) return
-    item(key = "title-$title") { OcGroupTitle(title, Modifier.padding(top = OcDimens.xl)) }
+    item(key = "title-$title") { OcGroupTitle(title, Modifier.padding(top = OcDimens.sizes.sectionTop)) }
     items(items.size, key = { key(items[it]) }) { i ->
         Surface(
             Modifier.padding(top = if (i == 0) 0.dp else OcDimens.seam),
