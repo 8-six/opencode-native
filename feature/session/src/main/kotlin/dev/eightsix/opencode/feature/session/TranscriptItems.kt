@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
@@ -445,7 +444,7 @@ private fun CompactionDivider(
             }
             HorizontalDivider(Modifier.weight(1f))
         }
-        if (open) {
+        Expandable(open) {
             OcMarkdown(message.summary.trim(), Modifier.fillMaxWidth().padding(top = 8.dp))
         }
         message.error?.let { SessionErrorCard(it, stringResource(R.string.session_error_title), message.id, Modifier.padding(top = 8.dp)) }
@@ -502,7 +501,7 @@ private fun InstructionsNote(
             }
             HorizontalDivider(Modifier.weight(1f).widthIn(min = 16.dp))
         }
-        if (open) {
+        Expandable(open) {
             val scroll = rememberScrollState()
             Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium) {
                 Box(
@@ -552,20 +551,8 @@ private fun ToolRun(
             }
         }
     }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val bringIntoView =
-        remember {
-            androidx.compose.foundation.relocation
-                .BringIntoViewRequester()
-        }
-    val list = LocalTranscriptList.current
-    var height by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val summary = remember(run) { toolSummary(run.filterIsInstance<ToolPart>()) }
-    Column(
-        Modifier
-            .bringIntoViewRequester(bringIntoView)
-            .onSizeChanged { height = it.height },
-    ) {
+    Column {
         if (folded) {
             val stateText = stringResource(if (open) R.string.session_tool_expanded else R.string.session_tool_collapsed)
             val actionLabel = stringResource(if (open) R.string.session_collapse else R.string.session_expand)
@@ -619,7 +606,7 @@ private fun ToolRun(
                 }
             }
             if (folded) {
-                Expandable(open, onExpand = { scope.launch { revealExpanded(bringIntoView, list, height) } }) { body() }
+                Expandable(open) { body() }
             } else {
                 body()
             }

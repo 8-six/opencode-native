@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -38,7 +36,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
@@ -229,15 +226,6 @@ val LocalToolDisplay = androidx.compose.runtime.compositionLocalOf { ToolDisplay
 
 val LocalTranscriptList = androidx.compose.runtime.compositionLocalOf<androidx.compose.foundation.lazy.LazyListState?> { null }
 
-internal suspend fun revealExpanded(
-    requester: BringIntoViewRequester,
-    list: androidx.compose.foundation.lazy.LazyListState?,
-    height: Int,
-) {
-    val viewport = list?.layoutInfo?.let { it.viewportEndOffset - it.viewportStartOffset } ?: height
-    requester.bringIntoView(Rect(0f, 0f, 1f, minOf(height, viewport).coerceAtLeast(1).toFloat()))
-}
-
 private fun textOf(content: List<ToolContent>): String = content.filterIsInstance<ToolContent.Text>().joinToString("\n") { it.text }
 
 /** A shell result is JSON like {"output": "..."}; show just the output. */
@@ -314,10 +302,6 @@ fun ToolCard(
         return
     }
     var open by rememberSaveable(tool.id) { mutableStateOf(false) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val bringIntoView = remember { BringIntoViewRequester() }
-    val list = LocalTranscriptList.current
-    var height by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val kind = kindOf(tool.name)
     val input = inputOf(state)
     val failed = state is ToolState.Error
@@ -362,11 +346,7 @@ fun ToolCard(
         shape = if (slim) MaterialTheme.shapes.small else shape,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(
-            Modifier
-                .bringIntoViewRequester(bringIntoView)
-                .onSizeChanged { height = it.height },
-        ) {
+        Column {
             Row(
                 Modifier
                     .clickable(enabled = hasBody, role = Role.Button, onClickLabel = actionLabel) {
@@ -446,7 +426,7 @@ fun ToolCard(
                     )
                 }
             }
-            Expandable(open && !sheet, onExpand = { scope.launch { revealExpanded(bringIntoView, list, height) } }) {
+            Expandable(open && !sheet) {
                 SelectionContainer {
                     Column(
                         Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
