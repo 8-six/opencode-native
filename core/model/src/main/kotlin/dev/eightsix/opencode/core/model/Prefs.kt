@@ -65,6 +65,8 @@ data class AppPrefs(
     val showReasoning: ReasoningMode = ReasoningMode.Collapsed,
     val toolRows: ToolRowMode = ToolRowMode.Compact,
     val toolDetail: ToolDetail = ToolDetail.Inline,
+    /** Show "Default" when the model runs at its default reasoning effort. */
+    val showDefaultEffort: Boolean = false,
     /** Fold a run of consecutive tool calls into one expandable row. */
     val groupTools: Boolean = true,
     val thinking: ThinkingMode = ThinkingMode.Expanded,

@@ -240,6 +240,14 @@ fun SettingsScreen(
                             ) { v -> viewModel.update { it.copy(toolDetail = v) } }
                         }
                         item {
+                            SwitchRow(
+                                OcIcons.Psychology,
+                                R.string.settings_default_effort,
+                                R.string.settings_default_effort_desc,
+                                prefs.showDefaultEffort,
+                            ) { v -> viewModel.update { it.copy(showDefaultEffort = v) } }
+                        }
+                        item {
                             ChoiceRow(
                                 OcIcons.Psychology,
                                 R.string.settings_thinking,

@@ -247,7 +247,7 @@ fun SessionScreen(
             Composer(
                 state,
                 modelLabel = modelName,
-                variantLabel = effectiveModel?.variant?.replaceFirstChar { it.uppercase() },
+                variantLabel = shownEffort(effectiveModel?.variant, appPrefs.showDefaultEffort),
                 providerId = effectiveModel?.providerID,
                 agentLabel = (state.session?.agent ?: defaultAgentId)?.let { agentNames[it] ?: it },
                 onAgents = {
@@ -477,6 +477,7 @@ fun SessionScreen(
                                 .orEmpty()
                         CompositionLocalProvider(
                             LocalSessionDirectory provides directory,
+                            LocalShowDefaultEffort provides appPrefs.showDefaultEffort,
                             LocalToolDisplay provides
                                 ToolDisplay(
                                     appPrefs.toolRows == ToolRowMode.Compact,
@@ -921,12 +922,12 @@ private fun Composer(
         }
         val send: @Composable () -> Unit = {
             if (state.isBusy && text.isBlank()) {
-                FilledIconButton(onClick = onStop, modifier = Modifier.size(44.dp)) {
+                FilledIconButton(onClick = onStop, modifier = Modifier.size(COMPOSER_BUTTON)) {
                     OcIcon(OcIcons.Stop, stringResource(R.string.session_stop))
                 }
             } else {
                 FilledIconButton(
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(COMPOSER_BUTTON),
                     onClick = {
                         onSend(text, attachments)
                         setText("")
@@ -991,7 +992,7 @@ private fun Composer(
                 tonalElevation = 2.dp,
                 shadowElevation = 4.dp,
             ) {
-                Column(Modifier.padding(bottom = 4.dp)) {
+                Column(Modifier.padding(bottom = 2.dp)) {
                     AttachmentStrip(
                         attachments,
                         onRemove = { index -> onAttachmentsChange(attachments.filterIndexed { i, _ -> i != index }) },
@@ -1012,7 +1013,7 @@ private fun Composer(
                     } else {
                         field(Modifier.fillMaxWidth())
                         Row(
-                            Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                            Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -1022,8 +1023,8 @@ private fun Composer(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 attach()
-                                ModelChip(modelLabel, variantLabel, providerId, onModels, Modifier.weight(1f, fill = false))
                                 AgentChip(agentLabel, onAgents)
+                                ModelChip(modelLabel, variantLabel, providerId, onModels, Modifier.weight(1f, fill = false))
                             }
                             send()
                         }
@@ -1166,7 +1167,7 @@ private fun ModelChip(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(40.dp),
+        modifier = modifier.height(COMPOSER_CHIP),
         shape = CircleShape,
         color = androidx.compose.ui.graphics.Color.Transparent,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -1183,7 +1184,7 @@ private fun ModelChip(
                     .ProviderBadge(providerId, size = 20.dp)
             }
             Text(
-                if (wide) label else label.removeSuffix(" Free").removeSuffix(" free"),
+                label,
                 Modifier.weight(1f, fill = false),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1210,7 +1211,7 @@ private fun AgentChip(
     if (label == null) return
     Surface(
         onClick = onClick,
-        modifier = Modifier.height(40.dp),
+        modifier = Modifier.height(COMPOSER_CHIP),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.secondaryContainer,
     ) {
@@ -1241,3 +1242,6 @@ private fun MenuRow(
         onClick = onClick,
     )
 }
+
+private val COMPOSER_CHIP = 32.dp
+internal val COMPOSER_BUTTON = 40.dp

@@ -72,7 +72,7 @@ fun AttachButton(
         }
     FilledTonalIconButton(
         onClick = { launcher.launch("image/*") },
-        modifier = modifier.size(44.dp),
+        modifier = modifier.size(COMPOSER_BUTTON),
         shape = shape,
         colors =
             androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(

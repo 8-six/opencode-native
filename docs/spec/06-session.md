@@ -157,6 +157,10 @@ Current build (`ToolCards.kt`, `ToolViews.kt`):
 - Code Mode `execute` reports only each inner call's `tool`/`input`/`status`, not its output: rows without output show
   their arguments, never an empty body.
 - Setting "Tool details" (08 §2.1): Under the row (default) | In a bottom sheet (header icon, title, subtitle, count; same body).
+- Composer (phones): agent chip first, then the model chip with the full model name (ellipsis at the end). Chips 32dp
+  high, attach and send buttons 40dp (touch targets stay 48dp), 6dp row padding. The effort ("Default") is hidden when the
+  model runs at its default effort, in the chip and in the model switch divider, unless Settings → Conversation →
+  "Show default effort" is on (off by default).
 - Instructions updates render as a quiet divider like the model switch ("Instructions updated · source"; tap shows the text);
   a `core/date`-only update reads "Date is now …" and does not expand.
 

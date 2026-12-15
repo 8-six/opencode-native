@@ -131,13 +131,29 @@ internal fun contextFill(
     return (used / limit).toFloat().coerceIn(0f, 1f)
 }
 
+/** Whether to name the default reasoning effort ("Default") next to a model. Off by default. */
+val LocalShowDefaultEffort = androidx.compose.runtime.compositionLocalOf { false }
+
+/** The effort to show next to a model name, or null when it is the default one and that is hidden. */
+fun shownEffort(
+    variant: String?,
+    showDefault: Boolean,
+): String? {
+    val isDefault = variant == null || variant.equals("default", ignoreCase = true)
+    return when {
+        isDefault && !showDefault -> null
+        variant == null -> "Default"
+        else -> variant.replaceFirstChar { it.uppercase() }
+    }
+}
+
 @Composable
 fun ModelSwitchDivider(
     model: ModelRef,
     modifier: Modifier = Modifier,
 ) {
     val name = LocalModelNames.current[model.id] ?: modelLabel(model.id)
-    val effort = model.variant?.replaceFirstChar { it.uppercase() }
+    val effort = shownEffort(model.variant, LocalShowDefaultEffort.current)
     val label =
         if (effort == null) {
             stringResource(R.string.session_model_switched, name)

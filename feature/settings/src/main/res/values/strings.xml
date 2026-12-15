@@ -91,4 +91,6 @@
     <string name="settings_tool_detail">Tool details</string>
     <string name="settings_tool_detail_inline">Under the row</string>
     <string name="settings_tool_detail_sheet">In a bottom sheet</string>
+    <string name="settings_default_effort">Show default effort</string>
+    <string name="settings_default_effort_desc">Name the effort next to the model even when it is the default</string>
 </resources>
