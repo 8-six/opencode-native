@@ -69,6 +69,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -145,10 +146,13 @@ fun HomeScreen(
             )
         },
         floatingActionButton = {
+            val newSession = stringResource(R.string.home_new_session)
+            // The extended FAB does not expose its label to accessibility services on its own; name the button.
             ExtendedFloatingActionButton(
                 onClick = { picking = ProjectPick.NewSession },
                 icon = { OcIcon(OcIcons.Add, null) },
-                text = { Text(stringResource(R.string.home_new_session)) },
+                text = { Text(newSession, Modifier.clearAndSetSemantics {}) },
+                modifier = Modifier.semantics { contentDescription = newSession },
             )
         },
     ) { padding ->
