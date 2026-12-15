@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -61,6 +62,46 @@ fun <T> OcChoiceCards(
                     Modifier
                         .fillMaxWidth()
                         .selectable(isSelected, role = Role.RadioButton) { onSelect(option.value) },
+            ) {
+                Row(
+                    Modifier.heightIn(min = OcDimens.sizes.rowMin).padding(horizontal = OcDimens.sizes.rowPadH),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(OcDimens.sizes.iconGap),
+                ) {
+                    Column(Modifier.weight(1f).padding(vertical = OcDimens.sizes.rowPadV)) {
+                        Text(option.label, style = MaterialTheme.typography.bodyLarge)
+                        option.description?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                        }
+                    }
+                    if (isSelected) OcIcon(OcIcons.Check, null, Modifier.size(20.dp))
+                }
+            }
+        }
+    }
+}
+
+/** Multi-select variant of [OcChoiceCards]: checkboxes, each selected option outlined. */
+@Composable
+fun <T> OcChoiceCardsMultiple(
+    options: List<OcChoice<T>>,
+    selected: Set<T>,
+    onToggle: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val tints = listOf(scheme.secondaryContainer, scheme.tertiaryContainer, scheme.surfaceContainerHighest, scheme.primaryContainer)
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OcDimens.seam)) {
+        options.forEachIndexed { i, option ->
+            val isSelected = option.value in selected
+            Surface(
+                color = tints[i % tints.size].copy(alpha = if (isSelected) 1f else 0.55f),
+                shape = MaterialTheme.shapes.medium,
+                border = if (isSelected) BorderStroke(2.dp, scheme.primary) else null,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .toggleable(isSelected, role = Role.Checkbox) { onToggle(option.value) },
             ) {
                 Row(
                     Modifier.heightIn(min = OcDimens.sizes.rowMin).padding(horizontal = OcDimens.sizes.rowPadH),

@@ -216,20 +216,18 @@ private fun QuestionField(
     when {
         field.type == "string" && !field.options.isNullOrEmpty() -> {
             val current = (answer as? JsonPrimitive)?.contentOrNull
-            field.options.orEmpty().forEachIndexed { i, option ->
-                if (i > 0) RowDivider()
-                ChoiceRow(
-                    label = option.label,
-                    description = option.description,
-                    selected = current == option.value,
-                    multiple = false,
-                    onClick = {
-                        onCustom(null)
-                        onAnswer(JsonPrimitive(option.value))
-                        onChange()
-                    },
-                )
-            }
+            dev.eightsix.opencode.core.ui.OcChoiceCards(
+                field.options.orEmpty().map {
+                    dev.eightsix.opencode.core.ui
+                        .OcChoice(it.value, it.label, it.description)
+                },
+                current,
+                { value ->
+                    onCustom(null)
+                    onAnswer(JsonPrimitive(value))
+                    onChange()
+                },
+            )
             RowDivider()
             if (field.custom) {
                 LastRow(next) {
@@ -273,16 +271,14 @@ private fun QuestionField(
                 onAnswer(if (list.isEmpty()) null else JsonArray(list.map(::JsonPrimitive)))
                 onChange()
             }
-            field.options.orEmpty().forEachIndexed { i, option ->
-                if (i > 0) RowDivider()
-                ChoiceRow(
-                    label = option.label,
-                    description = option.description,
-                    selected = option.value in selected,
-                    multiple = true,
-                    onClick = { update(if (option.value in selected) selected - option.value else selected + option.value, customText) },
-                )
-            }
+            dev.eightsix.opencode.core.ui.OcChoiceCardsMultiple(
+                field.options.orEmpty().map {
+                    dev.eightsix.opencode.core.ui
+                        .OcChoice(it.value, it.label, it.description)
+                },
+                selected,
+                { value -> update(if (value in selected) selected - value else selected + value, customText) },
+            )
             RowDivider()
             LastRow(next) {
                 if (field.custom) {
@@ -341,39 +337,6 @@ private fun QuestionField(
                     modifier = Modifier.weight(1f).padding(start = 4.dp),
                     singleLine = field.format !in setOf("date", "time", "date-time"),
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChoiceRow(
-    label: String,
-    description: String?,
-    selected: Boolean,
-    multiple: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .then(
-                if (multiple) {
-                    Modifier.toggleable(selected, role = Role.Checkbox, onValueChange = { onClick() })
-                } else {
-                    Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick)
-                },
-            ).padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            if (multiple) Checkbox(selected, null) else RadioButton(selected, null)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
-            description?.takeIf { it.isNotBlank() }?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

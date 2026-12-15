@@ -132,32 +132,30 @@ private fun FieldInput(
             field.type == "multiselect" -> {
                 val selected = (value as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty().toSet()
                 Text(label, style = MaterialTheme.typography.labelLarge)
-                field.options.orEmpty().forEach { o ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable {
-                            val next = if (o.value in selected) selected - o.value else selected + o.value
-                            onChange(JsonArray(next.map(::JsonPrimitive)))
-                        },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(o.value in selected, null)
-                        Text(o.label, Modifier.padding(start = 8.dp))
-                    }
-                }
+                dev.eightsix.opencode.core.ui.OcChoiceCardsMultiple(
+                    field.options.orEmpty().map {
+                        dev.eightsix.opencode.core.ui
+                            .OcChoice(it.value, it.label, it.description)
+                    },
+                    selected,
+                    { v ->
+                        val next = if (v in selected) selected - v else selected + v
+                        onChange(JsonArray(next.map(::JsonPrimitive)))
+                    },
+                )
             }
 
             field.type == "string" && !field.options.isNullOrEmpty() -> {
                 val current = (value as? JsonPrimitive)?.contentOrNull
                 Text(label, style = MaterialTheme.typography.labelLarge)
-                field.options.orEmpty().forEach { o ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onChange(JsonPrimitive(o.value)) },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(current == o.value, null)
-                        Text(o.label, Modifier.padding(start = 8.dp))
-                    }
-                }
+                dev.eightsix.opencode.core.ui.OcChoiceCards(
+                    field.options.orEmpty().map {
+                        dev.eightsix.opencode.core.ui
+                            .OcChoice(it.value, it.label, it.description)
+                    },
+                    current,
+                    { v -> onChange(JsonPrimitive(v)) },
+                )
             }
 
             field.type == "string" && field.format in DateFormats -> {
