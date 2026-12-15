@@ -21,6 +21,8 @@
     <string name="session_permission_reject">Reject</string>
     <string name="session_compaction">Context compacted</string>
     <string name="session_info">Session details</string>
+    <string name="files_view_source">View source</string>
+    <string name="files_view_rendered">View rendered</string>
     <string name="files_clear">Clear search</string>
     <string name="files_all">All files</string>
     <string name="files_changed">Changed (%1$d)</string>

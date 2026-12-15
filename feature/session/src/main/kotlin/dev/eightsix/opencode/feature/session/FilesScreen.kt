@@ -633,6 +633,11 @@ private fun PreviewPane(
 ) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
+    val markdown =
+        preview.entry.name
+            .substringAfterLast('.', "")
+            .lowercase() in setOf("md", "markdown", "mdx")
+    var rendered by rememberSaveable(preview.entry.path) { mutableStateOf(true) }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -658,6 +663,14 @@ private fun PreviewPane(
                 },
                 actions = {
                     val text = preview.text
+                    if (markdown && !text.isNullOrEmpty()) {
+                        IconButton(onClick = { rendered = !rendered }) {
+                            OcIcon(
+                                if (rendered) OcIcons.Code else OcIcons.Article,
+                                stringResource(if (rendered) R.string.files_view_source else R.string.files_view_rendered),
+                            )
+                        }
+                    }
                     if (!text.isNullOrEmpty()) {
                         val label = preview.entry.name
                         IconButton(onClick = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, text))) } }) {
@@ -700,7 +713,12 @@ private fun PreviewPane(
                             )
                         }
                     }
-                    CodeView(text, preview.entry.name)
+                    if (markdown && rendered) {
+                        dev.eightsix.opencode.core.ui
+                            .OcMarkdown(text, Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp))
+                    } else {
+                        CodeView(text, preview.entry.name)
+                    }
                 }
             }
         }
