@@ -199,17 +199,22 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        stopService(Intent(this, SyncService::class.java))
+        // A running SyncService sees this and stops itself; stopService() here could race a pending start and crash.
         connections.setForeground(true)
     }
 
     override fun onStop() {
         if (appLockEnabled) locked.value = true
         connections.setForeground(false)
+        // A rotation or other configuration change stops and starts the activity at once; no background sync then.
+        if (isChangingConfigurations) {
+            super.onStop()
+            return
+        }
         lifecycleScope.launch {
             val mode = prefsStore.prefs.first().backgroundSync
             val wanted = mode == BackgroundSync.Always || (mode == BackgroundSync.WhileRunning && connections.anyBusy())
-            if (wanted) {
+            if (wanted && !connections.isForeground) {
                 runCatching {
                     ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, SyncService::class.java))
                 }

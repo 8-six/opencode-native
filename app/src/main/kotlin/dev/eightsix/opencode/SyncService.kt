@@ -48,6 +48,12 @@ class SyncService : Service() {
             connections.startAll()
             var ticks = 0
             while (true) {
+                // The app came back: stop from inside, after startForeground ran. Stopping from outside before that
+                // point crashes the app (ForegroundServiceDidNotStartInTimeException).
+                if (connections.isForeground) {
+                    stopSelf()
+                    break
+                }
                 updateLiveNotification()
                 if (ticks++ % MODE_EVERY_TICKS == 0) {
                     val mode = prefs.prefs.first().backgroundSync

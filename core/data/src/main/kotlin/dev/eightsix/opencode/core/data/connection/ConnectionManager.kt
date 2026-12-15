@@ -38,7 +38,8 @@ class ConnectionManager
         private val byId = ConcurrentHashMap<String, ServerConnection>()
         private val _connections = MutableStateFlow<Map<String, ServerConnection>>(emptyMap())
         private var graceJob: Job? = null
-        private var foreground = false
+
+        @Volatile private var foreground = false
         private var hold = false
 
         /** Every connection created so far; changes when one is added or dropped. */
