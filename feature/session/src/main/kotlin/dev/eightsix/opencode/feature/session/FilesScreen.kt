@@ -727,26 +727,14 @@ private fun CodeView(
     text: String,
     name: String,
 ) {
-    val highlighted by rememberHighlightedAsync(text.removeSuffix("\n"), Syntax.language(name))
-    val lines = text.removeSuffix("\n").lines()
-    val style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, lineHeight = CODE_LINE_HEIGHT)
-    Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow).verticalScroll(rememberScrollState())) {
-        Text(
-            (1..lines.size).joinToString("\n"),
-            Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-            style = style,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.End,
-        )
-        Text(
-            highlighted,
-            Modifier.horizontalScroll(rememberScrollState()).padding(end = 16.dp, top = 12.dp, bottom = 12.dp),
-            style = style,
-            softWrap = false,
-        )
-    }
+    dev.eightsix.opencode.core.ui.OcCodeBlock(
+        text,
+        Modifier.fillMaxSize(),
+        language =
+            dev.eightsix.opencode.core.ui.Syntax
+                .language(name),
+        languageLabel = name,
+        lineNumbers = true,
+        container = MaterialTheme.colorScheme.surfaceContainerLow,
+    )
 }
-
-private val CODE_LINE_HEIGHT =
-    androidx.compose.ui.unit
-        .TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp)

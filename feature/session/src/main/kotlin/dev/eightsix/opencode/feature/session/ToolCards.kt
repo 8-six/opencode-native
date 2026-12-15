@@ -780,50 +780,8 @@ private fun DiffLines(
     lines: List<String>,
     lang: Lang? = null,
 ) {
-    val dark = isDarkSyntaxTheme()
-    val add = if (dark) Color(0xFF1E4D2B) else Color(0xFFC6EBCB)
-    val del = MaterialTheme.colorScheme.errorContainer
-    val colors = if (dark) DarkSyntax else LightSyntax
-    val shownLines =
-        remember(lines, lang, dark) {
-            val visible = lines.take(MAX_DIFF_LINES)
-            val highlighted = highlightDiff(visible.map { (it.firstOrNull() ?: ' ') to it.drop(1) }, lang, colors)
-            visible.mapIndexed { index, line ->
-                androidx.compose.ui.text.buildAnnotatedString {
-                    append(line.take(1))
-                    append(" ")
-                    append(highlighted[index])
-                }
-            }
-        }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = MaterialTheme.shapes.small) {
-        BoxWithConstraints {
-            val full = maxWidth
-            val scroll = rememberScrollState()
-            Column(
-                Modifier
-                    .heightIn(max = MAX_BODY_HEIGHT)
-                    .containedScroll(scroll)
-                    .verticalScroll(scroll)
-                    .horizontalScroll(rememberScrollState())
-                    .widthIn(min = full)
-                    .width(IntrinsicSize.Max),
-            ) {
-                shownLines.forEachIndexed { i, line ->
-                    Text(
-                        line,
-                        Modifier
-                            .fillMaxWidth()
-                            .background(if (lines[i].startsWith("+")) add else del)
-                            .padding(horizontal = 12.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontFamily = FontFamily.Monospace,
-                        softWrap = false,
-                    )
-                }
-            }
-        }
-    }
+    dev.eightsix.opencode.core.ui
+        .OcDiffView(lines.take(MAX_DIFF_LINES), language = lang, maxHeight = MAX_BODY_HEIGHT)
 }
 
 @Composable

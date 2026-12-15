@@ -296,18 +296,14 @@ private fun CodeBlock(
     code: String,
     info: String? = null,
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(
-            rememberHighlighted(code, Syntax.language(info?.trim()?.substringBefore(' '))),
-            fontFamily = FontFamily.Monospace,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(12.dp),
-        )
-    }
+    val label = info?.trim()?.substringBefore(' ')
+    OcCodeBlock(
+        code.trimEnd(),
+        Modifier.fillMaxWidth(),
+        language = Syntax.language(label),
+        languageLabel = label,
+        container = MaterialTheme.colorScheme.surfaceContainerHighest,
+    )
 }
 
 private fun inline(
