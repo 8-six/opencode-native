@@ -66,7 +66,7 @@
     <string name="update_later">Later</string>
     <string name="settings_share_logs">Share logs</string>
     <string name="settings_app_name">OpenCode</string>
-    <string name="settings_palette">Colour theme</string>
+    <string name="settings_palette">Color theme</string>
     <string name="settings_palette_material">Material</string>
     <string name="settings_motion">Motion</string>
     <string name="settings_motion_expressive">Expressive</string>
@@ -83,7 +83,7 @@
     <string name="settings_sync_section">Background</string>
     <string name="settings_updates_section">Updates</string>
     <string name="settings_support_section">Support</string>
-    <string name="settings_appearance_summary">Theme, palette, colour, motion</string>
+    <string name="settings_appearance_summary">Theme, palette, color, motion, density</string>
     <string name="settings_conversation_summary">Text size, tool calls, thinking, sending</string>
     <string name="settings_notify_summary">Alerts and background sync</string>
     <string name="settings_privacy_summary">App lock, recent apps, screen on</string>

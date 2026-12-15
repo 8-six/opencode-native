@@ -176,7 +176,7 @@ fun SettingsScreen(
                         if (prefs.palette == ThemePalette.Material) {
                             item {
                                 ChoiceRow(
-                                    OcIcons.Palette,
+                                    OcIcons.AutoAwesome,
                                     R.string.settings_color,
                                     listOf(
                                         ColorSourceKind.Dynamic to R.string.settings_color_dynamic,
@@ -468,8 +468,11 @@ private fun AccentRow(
     selected: Int,
     onSelect: (Int) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = OcDimens.sizes.rowPadH, vertical = OcDimens.sizes.rowPadV),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OcDimens.sizes.iconGap)) {
             OcIconBadge(OcIcons.Palette)
             Text(stringResource(R.string.settings_accent), style = MaterialTheme.typography.bodyLarge)
         }
@@ -511,7 +514,10 @@ private fun ThemeTiles(
             Triple(ThemeMode.Light, R.string.settings_theme_light, Color(0xFFF6F2FA)),
             Triple(ThemeMode.Dark, R.string.settings_theme_dark, Color(0xFF141218)),
         )
-    Row(Modifier.fillMaxWidth().padding(16.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = OcDimens.sizes.rowPadH, vertical = OcDimens.sizes.rowPadV).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         options.forEach { (mode, label, tone) ->
             val on = mode == selected
             val tileBorder by animateColorAsState(
@@ -556,7 +562,7 @@ private fun ThemeTiles(
                 }
                 Text(
                     stringResource(label),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelMedium,
                     color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = if (on) FontWeight.SemiBold else null,
                 )
@@ -572,17 +578,17 @@ private fun PaletteRow(
     onSelect: (ThemePalette) -> Unit,
 ) {
     val dark = MaterialTheme.colorScheme.background.luminance() < HALF
-    Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = OcDimens.sizes.rowPadV), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
-            Modifier.padding(horizontal = 16.dp),
+            Modifier.padding(horizontal = OcDimens.sizes.rowPadH),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(OcDimens.sizes.iconGap),
         ) {
             OcIconBadge(OcIcons.Palette)
             Text(stringResource(R.string.settings_palette), style = MaterialTheme.typography.bodyLarge)
         }
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).selectableGroup(),
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = OcDimens.sizes.rowPadH).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             ThemePalette.entries.forEach { p ->
@@ -651,8 +657,11 @@ private fun TextSizeRow(
     onChange: (Int) -> Unit,
 ) {
     var drag by remember(percent) { mutableFloatStateOf(percent.toFloat()) }
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = OcDimens.sizes.rowPadH, vertical = OcDimens.sizes.rowPadV),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OcDimens.sizes.iconGap)) {
             OcIconBadge(OcIcons.WrapText)
             Text(stringResource(R.string.settings_text_size), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Text(
