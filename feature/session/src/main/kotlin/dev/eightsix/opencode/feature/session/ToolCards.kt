@@ -313,14 +313,16 @@ fun ToolCard(
             else -> emptyList()
         }
     val parts = remember(content) { splitToolContent(content) }
-    val output = parts.text
-    val media = parts.media
     val metadata =
         when (state) {
             is ToolState.Completed -> state.metadata
             is ToolState.Error -> state.metadata
+            is ToolState.Running -> state.metadata
             else -> null
         }
+    // While a command runs, the server streams what it printed so far in metadata.output.
+    val output = parts.text.ifEmpty { if (state is ToolState.Running) metadata?.str("output").orEmpty() else "" }
+    val media = parts.media
     val label = toolLabel(tool.name)
     val title = label?.let { stringResource(it.title) } ?: titleOf(tool.name)
     val icon = label?.icon ?: toolIcon(kind)

@@ -109,7 +109,20 @@ internal fun MessageItem(
         }
 
         is ShellMessage -> {
-            Note("$ " + message.command, modifier, mono = true)
+            Column(modifier) {
+                Note("$ " + message.command + if (message.status == "running") " …" else "", mono = true)
+                message.output?.output?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        it.trimEnd(),
+                        Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 12,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
 
         is CompactionMessage -> {
