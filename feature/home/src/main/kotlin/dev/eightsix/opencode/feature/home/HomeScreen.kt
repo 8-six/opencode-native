@@ -42,7 +42,6 @@ import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TooltipAnchorPosition
@@ -81,6 +80,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.data.connection.ConnectionState
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.designsystem.theme.OcDimens
+import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcRow
 import dev.eightsix.opencode.core.ui.groupedShape
@@ -214,7 +214,7 @@ fun HomeScreen(
                     item {
                         Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(stringResource(R.string.home_no_match), style = MaterialTheme.typography.titleMedium)
-                            TextButton(onClick = {
+                            OcButton(onClick = {
                                 query = ""
                                 filter = HomeFilter.All
                             }) { Text(stringResource(R.string.home_clear_filters)) }

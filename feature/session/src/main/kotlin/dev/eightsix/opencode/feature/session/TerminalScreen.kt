@@ -41,7 +41,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -92,6 +91,7 @@ import dev.eightsix.opencode.core.data.terminal.TermSnapshot
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.model.PtyInfo
 import dev.eightsix.opencode.core.model.ShellInfo
+import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.userMessage
@@ -140,7 +140,7 @@ fun TerminalScreen(
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 ) {
                     Text(it.userMessage(), Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = viewModel::dismissError) { Text(stringResource(R.string.form_dismiss)) }
+                    OcButton(onClick = viewModel::dismissError) { Text(stringResource(R.string.form_dismiss)) }
                 }
             }
             when {
@@ -190,7 +190,7 @@ fun TerminalScreen(
                 OutlinedTextField(command, { command = it }, label = { Text(stringResource(R.string.shell_command)) }, singleLine = true)
             },
             confirmButton = {
-                TextButton(
+                OcButton(
                     enabled = command.isNotBlank(),
                     onClick = {
                         running = false
@@ -198,7 +198,7 @@ fun TerminalScreen(
                     },
                 ) { Text(stringResource(R.string.shell_run)) }
             },
-            dismissButton = { TextButton(onClick = { running = false }) { Text(stringResource(R.string.form_dismiss)) } },
+            dismissButton = { OcButton(onClick = { running = false }) { Text(stringResource(R.string.form_dismiss)) } },
         )
     }
 }
@@ -258,7 +258,7 @@ private fun PtyList(
             title = { Text(stringResource(R.string.session_rename)) },
             text = { OutlinedTextField(title, { title = it }, singleLine = true) },
             confirmButton = {
-                TextButton(
+                OcButton(
                     enabled = title.isNotBlank(),
                     onClick = {
                         onRename(pty, title.trim())
@@ -266,7 +266,7 @@ private fun PtyList(
                     },
                 ) { Text(stringResource(R.string.session_rename)) }
             },
-            dismissButton = { TextButton(onClick = { renaming = null }) { Text(stringResource(R.string.form_dismiss)) } },
+            dismissButton = { OcButton(onClick = { renaming = null }) { Text(stringResource(R.string.form_dismiss)) } },
         )
     }
 }

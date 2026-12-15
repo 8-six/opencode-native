@@ -21,7 +21,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.designsystem.theme.OcDimens
+import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcGroupTitle
 import dev.eightsix.opencode.core.ui.OcSettingRow
 import dev.eightsix.opencode.core.ui.groupedShape
@@ -316,7 +316,7 @@ private fun ConfigCard(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { picking = false }) { Text(stringResource(R.string.integration_dismiss)) } },
+            confirmButton = { OcButton(onClick = { picking = false }) { Text(stringResource(R.string.integration_dismiss)) } },
         )
     }
 }

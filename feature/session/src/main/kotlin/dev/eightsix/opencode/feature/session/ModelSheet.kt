@@ -32,7 +32,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -61,6 +60,7 @@ import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.model.AgentInfo
 import dev.eightsix.opencode.core.model.ModelInfo
 import dev.eightsix.opencode.core.model.ModelRef
+import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcModalSheet
 import dev.eightsix.opencode.core.ui.ProviderBadge
@@ -221,7 +221,7 @@ internal fun ModelSheetContent(
             }
             if (hiddenCount > 0) {
                 item(key = "hidden-toggle") {
-                    TextButton(
+                    OcButton(
                         onClick = { showHidden = !showHidden },
                         Modifier.padding(horizontal = 8.dp).animateItem(),
                     ) {

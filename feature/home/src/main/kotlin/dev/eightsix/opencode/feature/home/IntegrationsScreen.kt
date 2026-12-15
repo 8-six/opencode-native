@@ -32,7 +32,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,6 +55,7 @@ import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.model.IntegrationInfo
 import dev.eightsix.opencode.core.model.IntegrationMethod
+import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcGroupTitle
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcRow
@@ -178,7 +178,7 @@ fun IntegrationsScreen(
                                         )
                                     }
                                     if (i.methods.any { it.type != "env" }) {
-                                        TextButton(onClick = { connecting = i }, Modifier.padding(start = 8.dp, bottom = 4.dp)) {
+                                        OcButton(onClick = { connecting = i }, Modifier.padding(start = 8.dp, bottom = 4.dp)) {
                                             OcIcon(OcIcons.Add, null, Modifier.size(18.dp))
                                             Spacer(Modifier.width(8.dp))
                                             Text(stringResource(R.string.integration_add_another))
@@ -259,12 +259,12 @@ private fun ConnectionRow(
             title = { Text(stringResource(R.string.integration_rename)) },
             text = { OutlinedTextField(text, { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
             confirmButton = {
-                TextButton(enabled = text.isNotBlank(), onClick = {
+                OcButton(enabled = text.isNotBlank(), onClick = {
                     renaming = false
                     onRename(id!!, text.trim())
                 }) { Text(stringResource(R.string.integration_save)) }
             },
-            dismissButton = { TextButton(onClick = { renaming = false }) { Text(stringResource(R.string.integration_dismiss)) } },
+            dismissButton = { OcButton(onClick = { renaming = false }) { Text(stringResource(R.string.integration_dismiss)) } },
         )
     }
     if (removing) {
@@ -273,12 +273,12 @@ private fun ConnectionRow(
             title = { Text(stringResource(R.string.integration_remove)) },
             text = { Text(stringResource(R.string.integration_remove_confirm, label)) },
             confirmButton = {
-                TextButton(onClick = {
+                OcButton(onClick = {
                     removing = false
                     onRemove(id!!)
                 }) { Text(stringResource(R.string.integration_remove)) }
             },
-            dismissButton = { TextButton(onClick = { removing = false }) { Text(stringResource(R.string.integration_dismiss)) } },
+            dismissButton = { OcButton(onClick = { removing = false }) { Text(stringResource(R.string.integration_dismiss)) } },
         )
     }
 }
@@ -316,7 +316,7 @@ internal fun ConnectDialogs(
         AlertDialog(
             onDismissRequest = actions.onDismissError,
             text = { Text(it.userMessage()) },
-            confirmButton = { TextButton(onClick = actions.onDismissError) { Text(stringResource(R.string.integration_dismiss)) } },
+            confirmButton = { OcButton(onClick = actions.onDismissError) { Text(stringResource(R.string.integration_dismiss)) } },
         )
     }
     val attempt = state.attempt
@@ -329,7 +329,7 @@ internal fun ConnectDialogs(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     attempt.instructions?.let { Text(it) }
                     attempt.url?.let { url ->
-                        TextButton(onClick = { uriHandler.openUri(url) }) { Text(stringResource(R.string.integration_open)) }
+                        OcButton(onClick = { uriHandler.openUri(url) }) { Text(stringResource(R.string.integration_open)) }
                     }
                     if (attempt.needsCode) {
                         OutlinedTextField(
@@ -343,12 +343,12 @@ internal fun ConnectDialogs(
             },
             confirmButton = {
                 if (attempt.needsCode) {
-                    TextButton(enabled = code.isNotBlank(), onClick = { actions.onComplete(code.trim()) }) {
+                    OcButton(enabled = code.isNotBlank(), onClick = { actions.onComplete(code.trim()) }) {
                         Text(stringResource(R.string.integration_submit))
                     }
                 }
             },
-            dismissButton = { TextButton(onClick = actions.onCancel) { Text(stringResource(R.string.integration_dismiss)) } },
+            dismissButton = { OcButton(onClick = actions.onCancel) { Text(stringResource(R.string.integration_dismiss)) } },
         )
     } else if (connecting != null) {
         var key by remember(connecting.id) { mutableStateOf("") }
@@ -388,7 +388,7 @@ internal fun ConnectDialogs(
             },
             confirmButton = {
                 if (connecting.methods.any { it.type == "key" }) {
-                    TextButton(
+                    OcButton(
                         enabled = key.isNotBlank(),
                         onClick = {
                             actions.onKey(connecting.id, key.trim())
@@ -397,7 +397,7 @@ internal fun ConnectDialogs(
                     ) { Text(stringResource(R.string.integration_save_key)) }
                 }
             },
-            dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.integration_dismiss)) } },
+            dismissButton = { OcButton(onClick = onClose) { Text(stringResource(R.string.integration_dismiss)) } },
         )
     }
 }

@@ -22,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -34,6 +33,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcIcon
 
 /** First-run welcome (05 §1): scan a pairing code or type the address. */
@@ -96,7 +96,7 @@ fun OnboardingScreen(
                             style = ButtonDefaults.textStyleFor(ButtonDefaults.MediumContainerHeight),
                         )
                     }
-                    TextButton(onClick = onManual, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                    OcButton(onClick = onManual, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                         Text(stringResource(R.string.onboarding_manual))
                     }
                 }

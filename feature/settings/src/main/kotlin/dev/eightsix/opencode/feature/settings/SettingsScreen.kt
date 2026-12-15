@@ -80,6 +80,7 @@ import dev.eightsix.opencode.core.model.ThinkingMode
 import dev.eightsix.opencode.core.model.ToolDetail
 import dev.eightsix.opencode.core.model.ToolRowMode
 import dev.eightsix.opencode.core.model.UiDensity
+import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcIconBadge
 import dev.eightsix.opencode.core.ui.OcSettingRow
@@ -770,7 +771,7 @@ private fun <T> ChoiceRow(
                 }
             },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { open = false }) {
+                OcButton(onClick = { open = false }) {
                     Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_cancel))
                 }
             },

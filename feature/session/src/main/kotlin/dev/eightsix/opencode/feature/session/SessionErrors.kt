@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -14,6 +13,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.model.StructuredError
+import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcErrorCard
 import kotlinx.coroutines.launch
 
@@ -113,32 +113,35 @@ internal fun SessionErrorCard(
     val scope = rememberCoroutineScope()
     val info = errorInfo(error?.type)
     val message = error?.message?.takeIf { it.isNotBlank() } ?: fallback
-    val colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer)
+    val colors =
+        ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.12f),
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        )
     OcErrorCard(message, modifier, info?.let { stringResource(it.title) }) {
-        // Text buttons line up with the text: their 12dp inner padding sits left of it.
-        val start = Modifier.offset(x = (-12).dp)
+        val start = Modifier
         when (info?.fix) {
             ErrorFix.SwitchModel -> {
-                TextButton(actions.onSwitchModel, start, colors = colors) { Text(stringResource(R.string.session_error_switch_model)) }
+                OcButton(actions.onSwitchModel, start, colors = colors) { Text(stringResource(R.string.session_error_switch_model)) }
             }
 
             ErrorFix.Retry -> {
-                TextButton({ actions.onRetry(retryId) }, start, enabled = !actions.busy, colors = colors) {
+                OcButton({ actions.onRetry(retryId) }, start, enabled = !actions.busy, colors = colors) {
                     Text(stringResource(R.string.message_retry))
                 }
             }
 
             ErrorFix.Providers -> {
-                TextButton(actions.onOpenProviders, start, colors = colors) { Text(stringResource(R.string.session_error_providers)) }
+                OcButton(actions.onOpenProviders, start, colors = colors) { Text(stringResource(R.string.session_error_providers)) }
             }
 
             else -> {
                 Unit
             }
         }
-        TextButton(
+        OcButton(
             { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("error", message))) } },
-            if (info?.fix == null || info.fix == ErrorFix.None) start else Modifier.offset(x = (-12).dp),
+            start,
             colors = colors,
         ) { Text(stringResource(R.string.session_error_copy)) }
     }

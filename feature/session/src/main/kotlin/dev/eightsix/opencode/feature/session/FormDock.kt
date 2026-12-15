@@ -24,7 +24,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
@@ -44,6 +43,7 @@ import dev.eightsix.opencode.core.data.session.FieldError
 import dev.eightsix.opencode.core.data.session.FormLogic
 import dev.eightsix.opencode.core.model.FormField
 import dev.eightsix.opencode.core.model.FormInfo
+import dev.eightsix.opencode.core.ui.OcButton
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -99,7 +99,7 @@ fun FormDock(
                         }
                     }) { Text(stringResource(R.string.form_submit)) }
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.form_dismiss)) }
+                OcButton(onClick = onDismiss) { Text(stringResource(R.string.form_dismiss)) }
             }
         }
     }
@@ -224,10 +224,10 @@ private fun DateField(
         DatePickerDialog(
             onDismissRequest = { step = null },
             confirmButton = {
-                TextButton(
+                OcButton(
                     enabled = state.selectedDateMillis != null,
                     onClick = {
-                        val date = FormDates.date(state.selectedDateMillis ?: return@TextButton)
+                        val date = FormDates.date(state.selectedDateMillis ?: return@OcButton)
                         if (format == "date") {
                             onChange(JsonPrimitive(date))
                             step = null
@@ -238,7 +238,7 @@ private fun DateField(
                     },
                 ) { Text(stringResource(R.string.form_pick_ok)) }
             },
-            dismissButton = { TextButton(onClick = { step = null }) { Text(stringResource(R.string.form_dismiss)) } },
+            dismissButton = { OcButton(onClick = { step = null }) { Text(stringResource(R.string.form_dismiss)) } },
         ) { DatePicker(state) }
     }
     if (step == "time") {
@@ -247,7 +247,7 @@ private fun DateField(
             onDismissRequest = { step = null },
             text = { TimePicker(state) },
             confirmButton = {
-                TextButton(onClick = {
+                OcButton(onClick = {
                     onChange(
                         JsonPrimitive(
                             if (format ==
@@ -262,7 +262,7 @@ private fun DateField(
                     step = null
                 }) { Text(stringResource(R.string.form_pick_ok)) }
             },
-            dismissButton = { TextButton(onClick = { step = null }) { Text(stringResource(R.string.form_dismiss)) } },
+            dismissButton = { OcButton(onClick = { step = null }) { Text(stringResource(R.string.form_dismiss)) } },
         )
     }
 }

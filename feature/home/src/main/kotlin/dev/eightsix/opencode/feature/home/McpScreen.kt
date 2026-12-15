@@ -21,7 +21,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.model.McpServer
+import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcRow
@@ -114,7 +114,7 @@ internal fun McpContent(
                         when {
                             state.error != null -> {
                                 Text(state.error.userMessage(), textAlign = TextAlign.Center)
-                                TextButton(onClick = onRefresh) { Text(stringResource(UiR.string.action_retry)) }
+                                OcButton(onClick = onRefresh) { Text(stringResource(UiR.string.action_retry)) }
                             }
 
                             state.loading -> {
@@ -223,7 +223,7 @@ private fun AddMcpDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            OcButton(
                 enabled = name.isNotBlank() && target.isNotBlank(),
                 onClick = {
                     onAdd(name.trim(), remote, target.trim())
@@ -231,6 +231,6 @@ private fun AddMcpDialog(
                 },
             ) { Text(stringResource(R.string.mcp_add)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.integration_dismiss)) } },
+        dismissButton = { OcButton(onClick = onDismiss) { Text(stringResource(R.string.integration_dismiss)) } },
     )
 }

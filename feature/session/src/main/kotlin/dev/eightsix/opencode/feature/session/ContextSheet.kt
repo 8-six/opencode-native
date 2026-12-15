@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.groupedShape
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -242,7 +243,7 @@ private fun BucketGrid(
             }
         }
         if (rows.size > COLLAPSED_BUCKETS) {
-            androidx.compose.material3.TextButton(onClick = { all = !all }) {
+            OcButton(onClick = { all = !all }) {
                 Text(stringResource(if (all) R.string.ctx_less else R.string.ctx_more, rows.size - COLLAPSED_BUCKETS))
             }
         }

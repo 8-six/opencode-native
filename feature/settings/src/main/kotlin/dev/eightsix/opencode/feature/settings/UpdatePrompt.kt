@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -14,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.data.update.UpdateState
+import dev.eightsix.opencode.core.ui.OcButton
 
 /**
  * Start-up update prompt (mount once at the app root). Checks silently when [autoCheck] is on, then
@@ -65,11 +65,11 @@ internal fun UpdateDialog(
         },
         confirmButton = {
             when (state) {
-                is UpdateState.Available -> TextButton(onClick = onDownload) { Text(stringResource(R.string.update_download)) }
-                is UpdateState.Ready -> TextButton(onClick = onInstall) { Text(stringResource(R.string.update_install)) }
+                is UpdateState.Available -> OcButton(onClick = onDownload) { Text(stringResource(R.string.update_download)) }
+                is UpdateState.Ready -> OcButton(onClick = onInstall) { Text(stringResource(R.string.update_install)) }
                 else -> Unit
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.update_later)) } },
+        dismissButton = { OcButton(onClick = onDismiss) { Text(stringResource(R.string.update_later)) } },
     )
 }

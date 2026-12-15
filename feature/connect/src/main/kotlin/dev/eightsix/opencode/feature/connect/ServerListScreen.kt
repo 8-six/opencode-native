@@ -26,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -50,6 +49,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.model.ServerProfile
+import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcIconBadge
 import dev.eightsix.opencode.core.ui.OcRow
@@ -105,13 +105,13 @@ fun ServerListScreen(
                 title = { Text(stringResource(R.string.servers_remove_title, target.name)) },
                 text = { Text(stringResource(R.string.servers_remove_body)) },
                 confirmButton = {
-                    TextButton(onClick = {
+                    OcButton(onClick = {
                         viewModel.remove(target.id)
                         removing = null
                     }) { Text(stringResource(R.string.servers_remove), color = MaterialTheme.colorScheme.error) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { removing = null }) { Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_cancel)) }
+                    OcButton(onClick = { removing = null }) { Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_cancel)) }
                 },
             )
         }

@@ -71,7 +71,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
@@ -128,6 +127,7 @@ import dev.eightsix.opencode.core.model.FormInfo
 import dev.eightsix.opencode.core.model.MotionPreference
 import dev.eightsix.opencode.core.model.PermissionRequest
 import dev.eightsix.opencode.core.model.ToolRowMode
+import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.userMessage
@@ -440,13 +440,13 @@ fun SessionScreen(
                 title = { Text(stringResource(R.string.session_delete_title)) },
                 text = { Text(stringResource(R.string.session_delete_body)) },
                 confirmButton = {
-                    TextButton(onClick = {
+                    OcButton(onClick = {
                         confirmDelete = false
                         viewModel.delete(onBack)
                     }) { Text(stringResource(R.string.session_delete), color = MaterialTheme.colorScheme.error) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { confirmDelete = false }) {
+                    OcButton(onClick = { confirmDelete = false }) {
                         Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_cancel))
                     }
                 },
@@ -464,7 +464,7 @@ fun SessionScreen(
                     state.error != null && state.messages.isEmpty() -> {
                         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(state.error!!.userMessage(), color = MaterialTheme.colorScheme.error)
-                            TextButton(onClick = viewModel::retry) {
+                            OcButton(onClick = viewModel::retry) {
                                 Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_retry))
                             }
                         }
@@ -800,7 +800,7 @@ private fun PermissionDock(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { onReply(request.id, "once") }) { Text(stringResource(R.string.session_permission_once)) }
                 OutlinedButton(onClick = { onReply(request.id, "always") }) { Text(stringResource(R.string.session_permission_always)) }
-                TextButton(onClick = { onReply(request.id, "reject") }) { Text(stringResource(R.string.session_permission_reject)) }
+                OcButton(onClick = { onReply(request.id, "reject") }) { Text(stringResource(R.string.session_permission_reject)) }
             }
         }
     }
@@ -1146,9 +1146,9 @@ private fun RenameDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(title) }, enabled = title.isNotBlank()) { Text(stringResource(R.string.session_rename_save)) }
+            OcButton(onClick = { onConfirm(title) }, enabled = title.isNotBlank()) { Text(stringResource(R.string.session_rename_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_cancel)) } },
+        dismissButton = { OcButton(onClick = onDismiss) { Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_cancel)) } },
     )
 }
 
@@ -1171,8 +1171,8 @@ private fun RevertBar(
     ) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text, Modifier.weight(1f).padding(vertical = 12.dp), style = MaterialTheme.typography.labelLarge)
-            TextButton(onClick = onRestore) { Text(stringResource(R.string.revert_restore)) }
-            TextButton(onClick = onApply) { Text(stringResource(R.string.revert_apply)) }
+            OcButton(onClick = onRestore) { Text(stringResource(R.string.revert_restore)) }
+            OcButton(onClick = onApply) { Text(stringResource(R.string.revert_apply)) }
         }
     }
 }

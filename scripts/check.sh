@@ -4,6 +4,7 @@
 #   scripts/check.sh :core:network   # one module
 set -euo pipefail
 cd "$(dirname "$0")/.."
+scripts/audit.sh
 if [[ $# -gt 0 ]]; then
   tasks=(formatCheck)
   for m in "$@"; do tasks+=("$m:assembleDebug" "$m:lintDebug" "$m:testDebugUnitTest"); done
