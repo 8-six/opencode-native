@@ -38,4 +38,12 @@ class ToolViewsTest {
         assertEquals("first\nsecond", code)
         assertNull(numberedLines("Binary file"))
     }
+
+    @Test
+    fun `paths show relative to the session folder or the home folder`() {
+        assertEquals("src/main.kt", displayPath("/srv/proj/src/main.kt", "/srv/proj"))
+        assertEquals("~/notes/a.md", displayPath("/home/ana/notes/a.md", "/srv/proj"))
+        assertEquals("/etc/hosts", displayPath("/etc/hosts", "/srv/proj"))
+        assertEquals("a.txt", displayPath("./a.txt", null))
+    }
 }

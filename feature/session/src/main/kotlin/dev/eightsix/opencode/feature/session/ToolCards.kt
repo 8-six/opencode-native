@@ -133,7 +133,7 @@ private fun subtitleOf(
         }
 
         ToolKind.Read, ToolKind.Write, ToolKind.Edit -> {
-            input.str("filePath", "path", "file")?.substringAfterLast('/')
+            input.str("filePath", "path", "file")
         }
 
         ToolKind.Search -> {
@@ -170,6 +170,39 @@ private fun subtitleOf(
     kind: ToolKind,
     input: JsonObject,
 ): String? = if (opencodeTool(name) != null) opencodeSubtitle(name, input) else subtitleOf(kind, input)
+
+private val FILE_KINDS = setOf(ToolKind.Read, ToolKind.Write, ToolKind.Edit)
+
+/** Monospace only for code: a shell command (no description), a grep/glob pattern, and Code Mode source. */
+private fun subtitleIsCode(
+    name: String,
+    kind: ToolKind,
+    input: JsonObject,
+): Boolean =
+    when (kind) {
+        ToolKind.Bash -> input.str("description").isNullOrBlank()
+        ToolKind.Search -> name.substringAfterLast('.').lowercase() in setOf("grep", "glob") && input.str("pattern") != null
+        ToolKind.Code -> true
+        else -> false
+    }
+
+/** The session folder, for showing paths relative to it. */
+val LocalSessionDirectory = androidx.compose.runtime.compositionLocalOf<String?> { null }
+
+private val HOME = Regex("""^/(home/[^/]+|root)(?=/)""")
+
+/** "src/main.kt" inside the session folder, "~/…" inside a home folder, else the path as given. */
+internal fun displayPath(
+    path: String,
+    directory: String?,
+): String {
+    val dir = directory?.trimEnd('/')?.takeIf { it.isNotEmpty() }
+    return when {
+        dir != null && path.startsWith("$dir/") -> path.removePrefix("$dir/")
+        path.startsWith("./") -> path.removePrefix("./")
+        else -> path.replace(HOME, "~")
+    }
+}
 
 /** The tool's own name, one word: "bash", "webfetch" and "mcp_server_tool" show as "Bash", "Webfetch", "Tool". */
 internal fun titleOf(name: String): String =
@@ -303,7 +336,9 @@ fun ToolCard(
     val label = toolLabel(tool.name)
     val title = label?.let { stringResource(it.title) } ?: titleOf(tool.name)
     val icon = label?.icon ?: toolIcon(kind)
-    val subtitle = subtitleOf(tool.name, kind, input)
+    val sessionDir = LocalSessionDirectory.current
+    val subtitle = subtitleOf(tool.name, kind, input)?.let { if (kind in FILE_KINDS) displayPath(it, sessionDir) else it }
+    val subtitleFont = if (subtitleIsCode(tool.name, kind, input)) FontFamily.Monospace else null
     val badge = toolBadge(tool.name, input, metadata, output)
     val sheet = LocalToolDisplay.current.sheet
     val hasBody = kind == ToolKind.Todo || output.isNotBlank() || media.isNotEmpty() || input.isNotEmpty() || failed
@@ -362,7 +397,7 @@ fun ToolCard(
                                 it,
                                 Modifier.weight(1f, fill = false),
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                fontFamily = subtitleFont,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -390,7 +425,7 @@ fun ToolCard(
                             Text(
                                 it,
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                fontFamily = subtitleFont,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -433,7 +468,7 @@ fun ToolCard(
                         Text(
                             it,
                             style = MaterialTheme.typography.bodySmall,
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            fontFamily = subtitleFont,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
                             overflow = TextOverflow.MiddleEllipsis,

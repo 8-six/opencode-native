@@ -476,6 +476,7 @@ fun SessionScreen(
                                 ?.directory
                                 .orEmpty()
                         CompositionLocalProvider(
+                            LocalSessionDirectory provides directory,
                             LocalToolDisplay provides
                                 ToolDisplay(
                                     appPrefs.toolRows == ToolRowMode.Compact,

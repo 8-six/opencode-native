@@ -189,6 +189,7 @@ private fun looksLikePath(line: String): Boolean = !line.startsWith(" ") && ' ' 
 @Composable
 internal fun FileHits(hits: List<FileHit>) {
     val open = dev.eightsix.opencode.core.ui.LocalPathOpener.current
+    val dir = LocalSessionDirectory.current
     val scroll = rememberScrollState()
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = MaterialTheme.shapes.small) {
         Column(
@@ -214,7 +215,7 @@ internal fun FileHits(hits: List<FileHit>) {
                     }
                     Text(hit.path.substringAfterLast('/'), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                     Text(
-                        hit.path.substringBeforeLast('/', ""),
+                        displayPath(hit.path, dir).substringBeforeLast('/', ""),
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
