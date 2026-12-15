@@ -1,5 +1,6 @@
 package dev.eightsix.opencode.feature.session
 
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -48,6 +50,23 @@ class ReducedMotionTest {
     fun `system animator scale zero forces reduce motion`() {
         Settings.Global.putFloat(RuntimeEnvironment.getApplication().contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         assertTrue(reduceMotion(AppPrefs(motion = MotionPreference.Expressive)))
+    }
+
+    @Test
+    fun `system animator scale change is observed live`() {
+        val resolver = RuntimeEnvironment.getApplication().contentResolver
+        Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        var seen = false
+        compose.setContent {
+            OpenCodeTheme(AppPrefs(motion = MotionPreference.Expressive)) { seen = LocalReduceMotion.current }
+        }
+        compose.waitForIdle()
+        assertFalse(seen)
+        Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        resolver.notifyChange(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), null)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        compose.waitForIdle()
+        assertTrue(seen)
     }
 
     @Test

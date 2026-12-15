@@ -60,6 +60,20 @@ class TranscriptReducerTest {
     }
 
     @Test
+    fun toolProgressUpdatesRunningOutputMetadata() {
+        send("session.tool.called", """$msg,"id":"t1","name":"bash","input":{"command":"echo hi"},"executed":true""")
+        send("session.tool.progress", """$msg,"id":"t1","metadata":{"output":"first line"}""")
+        var tool = (state.messages.single() as AssistantMessage).content.single() as ToolPart
+        var running = tool.state as ToolState.Running
+        assertEquals("echo hi", (running.input["command"] as kotlinx.serialization.json.JsonPrimitive).content)
+        assertEquals("first line", (running.metadata["output"] as kotlinx.serialization.json.JsonPrimitive).content)
+        send("session.tool.progress", """$msg,"id":"t1","metadata":{"output":"first line\nsecond"}""")
+        tool = (state.messages.single() as AssistantMessage).content.single() as ToolPart
+        running = tool.state as ToolState.Running
+        assertEquals("first line\nsecond", (running.metadata["output"] as kotlinx.serialization.json.JsonPrimitive).content)
+    }
+
+    @Test
     fun ignoresDurableEventsAlreadySeen() {
         send("session.text.started", """$msg,"ordinal":0""", seq = 5)
         send("session.text.delta", """$msg,"ordinal":0,"delta":"a" """)
