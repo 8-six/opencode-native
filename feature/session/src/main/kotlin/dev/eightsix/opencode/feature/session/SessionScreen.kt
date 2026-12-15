@@ -624,6 +624,18 @@ internal fun Transcript(
             }
     }
 
+    // A finger on the list always wins: stop the automatic scroll so streaming text cannot pull the chat back down while
+    // the reader scrolls up. Leaving the end then releases following; reaching the end again resumes it.
+    LaunchedEffect(list) {
+        list.interactionSource.interactions.collect { interaction ->
+            if (interaction is androidx.compose.foundation.interaction.DragInteraction.Start) {
+                latestScroll.generation++
+                latestScroll.job?.cancel()
+                autoScrolling = false
+            }
+        }
+    }
+
     LaunchedEffect(list, thresholdPx) {
         snapshotFlow {
             FollowSnapshot(
