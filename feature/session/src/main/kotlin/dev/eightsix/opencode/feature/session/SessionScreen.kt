@@ -1144,30 +1144,29 @@ private fun RenameDialog(
     onDismiss: () -> Unit,
 ) {
     var title by remember { mutableStateOf(initial) }
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.session_rename)) },
-        text = {
-            val focus =
-                remember {
-                    androidx.compose.ui.focus
-                        .FocusRequester()
-                }
-            LaunchedEffect(Unit) { focus.requestFocus() }
-            OutlinedTextField(
-                title,
-                { title = it },
-                Modifier.focusRequester(focus),
-                label = { Text(stringResource(R.string.session_rename_label)) },
-                singleLine = true,
-                shape = MaterialTheme.shapes.large,
-            )
-        },
-        confirmButton = {
-            OcButton(onClick = { onConfirm(title) }, enabled = title.isNotBlank()) { Text(stringResource(R.string.session_rename_save)) }
-        },
-        dismissButton = { OcButton(onClick = onDismiss) { Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_cancel)) } },
-    )
+    dev.eightsix.opencode.core.ui.OcConfirmDialog(
+        stringResource(R.string.session_rename),
+        "",
+        stringResource(R.string.session_rename_save),
+        onConfirm = { onConfirm(title) },
+        onDismiss = onDismiss,
+        confirmEnabled = title.isNotBlank(),
+    ) {
+        val focus =
+            remember {
+                androidx.compose.ui.focus
+                    .FocusRequester()
+            }
+        LaunchedEffect(Unit) { focus.requestFocus() }
+        OutlinedTextField(
+            title,
+            { title = it },
+            Modifier.focusRequester(focus),
+            label = { Text(stringResource(R.string.session_rename_label)) },
+            singleLine = true,
+            shape = MaterialTheme.shapes.large,
+        )
+    }
 }
 
 @Composable

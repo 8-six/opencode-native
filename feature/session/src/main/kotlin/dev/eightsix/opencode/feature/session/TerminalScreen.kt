@@ -183,23 +183,20 @@ fun TerminalScreen(
     }
     if (running) {
         var command by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { running = false },
-            title = { Text(stringResource(R.string.shell_run)) },
-            text = {
-                OutlinedTextField(command, { command = it }, label = { Text(stringResource(R.string.shell_command)) }, singleLine = true)
+        dev.eightsix.opencode.core.ui.OcConfirmDialog(
+            stringResource(R.string.shell_run),
+            "",
+            stringResource(R.string.shell_run),
+            onConfirm = {
+                running = false
+                viewModel.runShell(command.trim())
             },
-            confirmButton = {
-                OcButton(
-                    enabled = command.isNotBlank(),
-                    onClick = {
-                        running = false
-                        viewModel.runShell(command.trim())
-                    },
-                ) { Text(stringResource(R.string.shell_run)) }
-            },
-            dismissButton = { OcButton(onClick = { running = false }) { Text(stringResource(R.string.form_dismiss)) } },
-        )
+            onDismiss = { running = false },
+            confirmEnabled = command.isNotBlank(),
+            dismissLabel = stringResource(R.string.form_dismiss),
+        ) {
+            OutlinedTextField(command, { command = it }, label = { Text(stringResource(R.string.shell_command)) }, singleLine = true)
+        }
     }
 }
 
@@ -253,21 +250,20 @@ private fun PtyList(
     }
     renaming?.let { pty ->
         var title by remember(pty.id) { mutableStateOf(pty.title) }
-        AlertDialog(
-            onDismissRequest = { renaming = null },
-            title = { Text(stringResource(R.string.session_rename)) },
-            text = { OutlinedTextField(title, { title = it }, singleLine = true) },
-            confirmButton = {
-                OcButton(
-                    enabled = title.isNotBlank(),
-                    onClick = {
-                        onRename(pty, title.trim())
-                        renaming = null
-                    },
-                ) { Text(stringResource(R.string.session_rename)) }
+        dev.eightsix.opencode.core.ui.OcConfirmDialog(
+            stringResource(R.string.session_rename),
+            "",
+            stringResource(R.string.session_rename),
+            onConfirm = {
+                onRename(pty, title.trim())
+                renaming = null
             },
-            dismissButton = { OcButton(onClick = { renaming = null }) { Text(stringResource(R.string.form_dismiss)) } },
-        )
+            onDismiss = { renaming = null },
+            confirmEnabled = title.isNotBlank(),
+            dismissLabel = stringResource(R.string.form_dismiss),
+        ) {
+            OutlinedTextField(title, { title = it }, singleLine = true)
+        }
     }
 }
 

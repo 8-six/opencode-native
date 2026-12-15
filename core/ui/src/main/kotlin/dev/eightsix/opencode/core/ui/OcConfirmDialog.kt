@@ -15,19 +15,22 @@ fun OcConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     destructive: Boolean = false,
+    confirmEnabled: Boolean = true,
+    dismissLabel: String? = null,
+    content: (@Composable () -> Unit)? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { Text(body) },
+        text = { if (content != null) content() else Text(body) },
         confirmButton = {
-            OcButton(onClick = onConfirm) {
+            OcButton(enabled = confirmEnabled, onClick = onConfirm) {
                 Text(
                     confirmLabel,
                     color = if (destructive) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified,
                 )
             }
         },
-        dismissButton = { OcButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { OcButton(onClick = onDismiss) { Text(dismissLabel ?: stringResource(R.string.action_cancel)) } },
     )
 }
