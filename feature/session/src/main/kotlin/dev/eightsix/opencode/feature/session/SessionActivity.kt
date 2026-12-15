@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
 import dev.eightsix.opencode.core.model.AssistantMessage
 import dev.eightsix.opencode.core.model.Message
 import dev.eightsix.opencode.core.model.ModelRef
@@ -51,9 +52,6 @@ import kotlin.math.sin
 
 /** Model display names by model id, for the transcript (model switch dividers). */
 val LocalModelNames = androidx.compose.runtime.compositionLocalOf<Map<String, String>> { emptyMap() }
-
-/** Reduced motion for transcript decorations that animate forever. */
-val LocalReduceMotion = androidx.compose.runtime.compositionLocalOf { false }
 
 /**
  * Joins consecutive assistant steps into one block, so a turn's tool calls form one run instead of one run per step.

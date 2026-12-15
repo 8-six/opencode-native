@@ -56,10 +56,15 @@ fun OpenCodeTheme(
                 }
             if (dark && prefs.pureBlack) base.copy(background = Color.Black, surface = Color.Black) else base
         }
+    val reduceMotion = prefs.motion == MotionPreference.Reduced || systemAnimationsOff()
     MaterialExpressiveTheme(
         colorScheme = scheme,
-        motionScheme = if (prefs.motion == MotionPreference.Reduced) MotionScheme.standard() else MotionScheme.expressive(),
+        motionScheme = if (reduceMotion) MotionScheme.standard() else MotionScheme.expressive(),
     ) {
-        androidx.compose.runtime.CompositionLocalProvider(LocalOcSizes provides sizesFor(prefs.density), content = content)
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalOcSizes provides sizesFor(prefs.density),
+            LocalReduceMotion provides reduceMotion,
+            content = content,
+        )
     }
 }

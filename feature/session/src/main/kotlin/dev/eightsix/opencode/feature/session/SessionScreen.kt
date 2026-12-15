@@ -123,6 +123,7 @@ import dev.eightsix.opencode.core.data.session.Mentions
 import dev.eightsix.opencode.core.data.session.SlashCommands
 import dev.eightsix.opencode.core.data.session.TranscriptState
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
 import dev.eightsix.opencode.core.model.FormInfo
 import dev.eightsix.opencode.core.model.MotionPreference
 import dev.eightsix.opencode.core.model.PermissionRequest

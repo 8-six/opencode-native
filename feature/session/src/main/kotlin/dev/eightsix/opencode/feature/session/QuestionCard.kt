@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.data.session.FormLogic
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
 import dev.eightsix.opencode.core.model.FormField
 import dev.eightsix.opencode.core.model.FormInfo
 import dev.eightsix.opencode.core.ui.OcIcon
