@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -88,13 +89,37 @@ fun OcMarkdown(
     val doc = remember(text) { parser.parse(text) }
     val scheme = MaterialTheme.colorScheme
     val typo = MaterialTheme.typography
-    Column(
-        modifier,
-        verticalArrangement =
-            androidx.compose.foundation.layout.Arrangement
-                .spacedBy(8.dp),
-    ) {
-        Blocks(doc, 0, scheme.primary, typo)
+    val system = androidx.compose.ui.platform.LocalUriHandler.current
+    val pending = remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val handler =
+        remember(system) {
+            object : androidx.compose.ui.platform.UriHandler {
+                override fun openUri(uri: String) {
+                    if (uri.startsWith("https://", ignoreCase = true)) system.openUri(uri) else pending.value = uri
+                }
+            }
+        }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides handler) {
+        Column(
+            modifier,
+            verticalArrangement =
+                androidx.compose.foundation.layout.Arrangement
+                    .spacedBy(8.dp),
+        ) {
+            Blocks(doc, 0, scheme.primary, typo)
+        }
+    }
+    pending.value?.let { url ->
+        OcConfirmDialog(
+            stringResource(R.string.link_open_title),
+            url,
+            stringResource(R.string.link_open_confirm),
+            onConfirm = {
+                pending.value = null
+                runCatching { system.openUri(url) }
+            },
+            onDismiss = { pending.value = null },
+        )
     }
 }
 
