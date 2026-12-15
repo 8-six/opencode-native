@@ -22,8 +22,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -101,6 +103,8 @@ fun HomeScreen(
 ) {
     val state by viewModel.state.collectAsState()
     var picking by remember { mutableStateOf<ProjectPick?>(null) }
+    var showArchived by remember { mutableStateOf(false) }
+    val archived by viewModel.archived.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(HomeFilter.All) }
     val rows =
@@ -139,6 +143,11 @@ fun HomeScreen(
                     }
                 },
                 actions = {
+                    val archivedLabel = stringResource(R.string.home_archived_title)
+                    IconButton(onClick = {
+                        showArchived = true
+                        viewModel.loadArchived()
+                    }) { OcIcon(OcIcons.Archive, archivedLabel) }
                     val filesLabel = stringResource(R.string.home_browse_files)
                     IconButton(onClick = {
                         if (state.projects.size == 1) onOpenFiles(state.projects[0].canonical) else picking = ProjectPick.Files
@@ -166,6 +175,41 @@ fun HomeScreen(
             )
         },
     ) { padding ->
+        if (showArchived) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showArchived = false },
+                title = { Text(stringResource(R.string.home_archived_title)) },
+                text = {
+                    Column(
+                        Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (archived.isEmpty()) {
+                            Text(stringResource(R.string.home_archived_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            archived.forEach { row ->
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        row.session.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.home_untitled),
+                                        Modifier.weight(1f),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    OcButton(onClick = { viewModel.unarchive(row.session.id) }) {
+                                        Text(stringResource(R.string.home_unarchive))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    OcButton(onClick = { showArchived = false }) {
+                        Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_dismiss))
+                    }
+                },
+            )
+        }
         if (state.rows.isEmpty()) {
             Column(
                 Modifier.fillMaxSize().padding(padding).padding(24.dp),

@@ -52,6 +52,31 @@ class HomeViewModel
         private val connection = MutableStateFlow<ServerConnection?>(null)
         val error = MutableStateFlow<AppError?>(null)
 
+        /** Sessions archived on the server, loaded on demand for the Archived list. */
+        val archived = MutableStateFlow<List<SessionRow>>(emptyList())
+
+        fun loadArchived() {
+            val conn = connection.value ?: return
+            viewModelScope.launch {
+                runCatching { conn.api.sessionList(archived = true, limit = 100).data }
+                    .onSuccess { list ->
+                        archived.value =
+                            list.sortedByDescending { it.time.updated }.map { SessionRow(it, busy = false, needsInput = false) }
+                    }
+            }
+        }
+
+        fun unarchive(sessionId: String) {
+            val conn = connection.value ?: return
+            viewModelScope.launch {
+                runCatching {
+                    conn.api.sessionUpdate(sessionId, archived = false)
+                    archived.value = archived.value.filterNot { it.session.id == sessionId }
+                    runCatching { conn.live.putSessions(conn.api.sessionList().data) }
+                }
+            }
+        }
+
         init {
             viewModelScope.launch {
                 connection.value = manager.connection(serverId)?.also { it.start() }

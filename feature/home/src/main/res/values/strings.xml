@@ -2,6 +2,9 @@
 <resources>
     <string name="home_empty_title">No sessions yet</string>
     <string name="home_new_session">New session</string>
+    <string name="home_archived_title">Archived sessions</string>
+    <string name="home_archived_empty">No archived sessions.</string>
+    <string name="home_unarchive">Unarchive</string>
     <string name="home_browse_files">Browse files</string>
     <string name="home_choose_project">Choose a project</string>
     <string name="home_no_projects">This server has no projects yet. Open one on your computer first.</string>
