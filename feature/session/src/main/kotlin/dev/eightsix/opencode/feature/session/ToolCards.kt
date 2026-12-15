@@ -442,12 +442,24 @@ fun ToolCard(
                 }
                 badge?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            SelectionContainer {
-                Column(
-                    Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ToolBody(tool.name, kind, input, output, state, media)
+            val opener = dev.eightsix.opencode.core.ui.LocalPathOpener.current
+            // Opening a file from the sheet closes it, so Back returns to the chat.
+            androidx.compose.runtime.CompositionLocalProvider(
+                dev.eightsix.opencode.core.ui.LocalPathOpener provides
+                    opener?.let { openPath ->
+                        { path: String ->
+                            open = false
+                            openPath(path)
+                        }
+                    },
+            ) {
+                SelectionContainer {
+                    Column(
+                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ToolBody(tool.name, kind, input, output, state, media)
+                    }
                 }
             }
         }
