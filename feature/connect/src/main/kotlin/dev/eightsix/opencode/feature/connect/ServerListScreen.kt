@@ -41,6 +41,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -85,10 +88,13 @@ fun ServerListScreen(
             )
         },
         floatingActionButton = {
+            val add = stringResource(R.string.servers_add)
+            // The extended FAB does not expose its label to accessibility services on its own; name the button.
             ExtendedFloatingActionButton(
                 onClick = onAdd,
                 icon = { OcIcon(OcIcons.Add, null) },
-                text = { Text(stringResource(R.string.servers_add)) },
+                text = { Text(add, Modifier.clearAndSetSemantics {}) },
+                modifier = Modifier.semantics { contentDescription = add },
             )
         },
     ) { padding ->

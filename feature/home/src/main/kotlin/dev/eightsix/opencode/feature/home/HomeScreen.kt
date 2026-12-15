@@ -396,6 +396,8 @@ private fun SessionTime(
             modifier,
             style = MaterialTheme.typography.labelMedium,
             fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+            softWrap = false,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

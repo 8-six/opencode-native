@@ -19,4 +19,9 @@ class DirectoryStatusesTest {
             directoryStatuses(mapOf("src/new/file.kt" to "added", "src/gone/file.kt" to "deleted", "root.txt" to "added")),
         )
     }
+
+    @Test
+    fun `ignores a leading dot-slash and empty segments`() {
+        assertEquals(mapOf("src" to "added"), directoryStatuses(mapOf("./src//file.kt" to "added")))
+    }
 }

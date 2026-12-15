@@ -357,7 +357,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.treeItems(
                 expanded = entry.path in state.expanded,
                 loading = entry.path in state.loading,
                 status = if (picker) null else state.status[entry.path],
-                directoryStatus = if (picker) null else directoryStatuses[entry.path].takeIf { entry.isDirectory },
+                directoryStatus = if (picker) null else directoryStatuses[entry.path.trimEnd('/')].takeIf { entry.isDirectory },
                 selected = picker && picked == entry.path,
                 onClick = {
                     if (entry.isDirectory) {
@@ -464,6 +464,8 @@ private fun TreeRow(
                 },
         )
         if (selected) OcIcon(OcIcons.Check, null, Modifier.size(18.dp))
+        // A folder with changed files inside: a dot in the change colour, so it shows even when the name is ignored or selected.
+        if (directoryChange != null && change == null) Box(Modifier.size(8.dp).background(directoryChange.color, CircleShape))
         if (change != null) {
             if (status.additions + status.deletions > 0) {
                 Text(
@@ -500,7 +502,7 @@ private fun GitSummary(state: FilesState) {
             maxLines = 1,
             overflow = TextOverflow.MiddleEllipsis,
         )
-        state.base?.let {
+        state.base?.takeIf { it != branch }?.let {
             Text("← $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
         Spacer(Modifier.weight(1f))

@@ -41,7 +41,12 @@ internal fun resolveProjectDirectory(
 internal fun directoryStatuses(files: Map<String, String>): Map<String, String> {
     val result = mutableMapOf<String, String>()
     for ((path, status) in files) {
-        val parts = path.split('/').dropLast(1)
+        val parts =
+            path
+                .removePrefix("./")
+                .split('/')
+                .dropLast(1)
+                .filter { it.isNotEmpty() }
         var directory = ""
         for (part in parts) {
             directory = if (directory.isEmpty()) part else "$directory/$part"
