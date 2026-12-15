@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.model.SessionInfo
 import dev.eightsix.opencode.core.ui.OcIcon
 
@@ -60,8 +61,8 @@ fun SessionInfoSheet(
     var timelineOpen by rememberSaveable(session?.id) { mutableStateOf(false) }
     dev.eightsix.opencode.core.ui.OcModalSheet(onDismissRequest = onDismiss, modifier = modifier) {
         LazyColumn(
-            Modifier.navigationBarsPadding().padding(horizontal = 16.dp).testTag("session-info-list"),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            Modifier.navigationBarsPadding().padding(horizontal = OcDimens.sizes.rowPadH).testTag("session-info-list"),
+            verticalArrangement = Arrangement.spacedBy(OcDimens.seam),
         ) {
             item(key = "title") { TitleEditor(session?.title.orEmpty(), onRename) }
             item(key = "facts") {
@@ -118,7 +119,7 @@ private fun SectionHeader(
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = OcDimens.sizes.rowMin)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics {
                 heading()

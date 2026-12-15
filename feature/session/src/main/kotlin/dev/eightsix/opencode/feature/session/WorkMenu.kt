@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.model.AssistantMessage
 import dev.eightsix.opencode.core.model.Message
 import dev.eightsix.opencode.core.model.ToolPart
@@ -196,7 +197,7 @@ fun WorkSheet(
                     }
                 }
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(OcDimens.seam)) {
                 if (kind == WorkKind.Goal) {
                     goal?.let { current ->
                         item(key = "goal") {
@@ -218,7 +219,7 @@ fun WorkSheet(
                             shape = groupedShape(i, todos.size),
                         ) {
                             Row(
-                                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                Modifier.padding(horizontal = OcDimens.sizes.rowPadH, vertical = OcDimens.sizes.rowPadV),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
