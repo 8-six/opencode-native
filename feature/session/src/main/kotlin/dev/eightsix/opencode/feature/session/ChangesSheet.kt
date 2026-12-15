@@ -226,75 +226,16 @@ private fun Patch(
     file: String,
 ) {
     val lines = androidx.compose.runtime.remember(patch) { parsePatch(patch) }
-    val dark = isDarkSyntaxTheme()
-    val addBg = Color(0x332E7D32)
-    val delBg = if (dark) Color(0x33C62828) else Color(0x22C62828)
-    val addInk = changeStyle("added").color
-    val delInk = changeStyle("deleted").color
-    val hunkInk = MaterialTheme.colorScheme.primary
-    val lang = Syntax.language(file)
-    val texts =
-        androidx.compose.runtime.remember(lines, lang, dark, addInk, delInk, hunkInk) {
-            val colors = if (dark) DarkSyntax else LightSyntax
-            val highlighted = highlightDiff(lines.map { it.kind to it.text }, lang, colors)
-            lines.mapIndexed { index, l ->
-                androidx.compose.ui.text.buildAnnotatedString {
-                    when (l.kind) {
-                        '@' -> {
-                            pushStyle(
-                                androidx.compose.ui.text
-                                    .SpanStyle(color = hunkInk),
-                            )
-                            append(l.text)
-                            pop()
-                        }
-
-                        else -> {
-                            val ink =
-                                if (l.kind == '+') {
-                                    addInk
-                                } else if (l.kind == '-') {
-                                    delInk
-                                } else {
-                                    Color.Unspecified
-                                }
-                            pushStyle(
-                                androidx.compose.ui.text
-                                    .SpanStyle(color = ink, fontWeight = FontWeight.Bold),
-                            )
-                            append(if (l.kind == ' ') " " else l.kind.toString())
-                            pop()
-                            append(" ")
-                            append(highlighted[index])
-                        }
-                    }
-                }
-            }
+    val rendered =
+        androidx.compose.runtime.remember(lines) {
+            lines.map { if (it.kind == '@') it.text else it.kind.toString() + it.text }
         }
-    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
-        Column(Modifier.horizontalScroll(rememberScrollState()).width(IntrinsicSize.Max)) {
-            lines.forEachIndexed { i, l ->
-                val bg =
-                    when (l.kind) {
-                        '+' -> addBg
-                        '-' -> delBg
-                        '@' -> MaterialTheme.colorScheme.surfaceContainerHigh
-                        else -> Color.Transparent
-                    }
-                Row(Modifier.fillMaxWidth().background(bg)) {
-                    Gutter(l.old)
-                    Gutter(l.new)
-                    Text(
-                        texts[i],
-                        Modifier.padding(end = 12.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                        softWrap = false,
-                    )
-                }
-            }
-        }
-    }
+    dev.eightsix.opencode.core.ui.OcDiffView(
+        rendered,
+        Modifier.fillMaxWidth(),
+        language = Syntax.language(file),
+        maxHeight = 420.dp,
+    )
 }
 
 @Composable

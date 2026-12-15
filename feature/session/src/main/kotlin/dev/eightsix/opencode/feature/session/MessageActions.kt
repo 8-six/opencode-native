@@ -222,7 +222,9 @@ internal fun AssistantFooter(
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
         ) {
-            IconButton(onClick = onCopy) { OcIcon(OcIcons.ContentCopy, stringResource(R.string.message_copy)) }
+            androidx.compose.material3.FilledTonalIconButton(onClick = onCopy) {
+                OcIcon(OcIcons.ContentCopy, stringResource(R.string.message_copy))
+            }
             IconButton(onClick = { actions.onRetry(message.id) }, enabled = !actions.busy) {
                 OcIcon(OcIcons.Replay, stringResource(R.string.message_retry))
             }
