@@ -52,6 +52,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.model.ServerProfile
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.userMessage
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -106,7 +107,7 @@ fun AddServerScreen(
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            OcTopBar(
                 scrollBehavior = scroll,
                 title = { Text(stringResource(R.string.add_title)) },
                 navigationIcon = {

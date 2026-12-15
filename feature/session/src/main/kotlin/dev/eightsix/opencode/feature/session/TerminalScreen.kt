@@ -41,7 +41,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -94,6 +93,7 @@ import dev.eightsix.opencode.core.model.ShellInfo
 import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.userMessage
 
 /** Terminals and shells of a session's project (07 §5, §6). */
@@ -114,7 +114,7 @@ fun TerminalScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
+            OcTopBar(
                 title = {
                     Text(state.openPty?.title ?: state.openShell?.command ?: stringResource(R.string.terminal_title), maxLines = 1)
                 },

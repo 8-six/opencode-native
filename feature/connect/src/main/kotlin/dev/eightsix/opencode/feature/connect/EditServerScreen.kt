@@ -19,7 +19,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.userMessage
 
 /** Edit a saved server: name, several URLs (one per line, tried in order), credentials, connection test (04 §4). */
@@ -56,7 +56,7 @@ fun EditServerScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
+            OcTopBar(
                 title = { Text(stringResource(R.string.edit_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

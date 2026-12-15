@@ -132,6 +132,7 @@ import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcConfirmDialog
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.userMessage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -297,7 +298,7 @@ fun SessionScreen(
         modifier = modifier.imePadding().nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
+            OcTopBar(
                 scrollBehavior = scroll,
                 title = {
                     Text(

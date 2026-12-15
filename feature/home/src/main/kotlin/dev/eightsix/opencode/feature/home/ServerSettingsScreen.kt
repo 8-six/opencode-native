@@ -23,7 +23,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +47,7 @@ import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcGroupTitle
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcSettingRow
+import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.groupSection
 import dev.eightsix.opencode.core.ui.groupedShape
 import dev.eightsix.opencode.core.ui.userMessage
@@ -69,7 +69,7 @@ fun ServerSettingsScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
+            OcTopBar(
                 title = { Text(stringResource(R.string.server_settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

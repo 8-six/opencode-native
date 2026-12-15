@@ -83,6 +83,7 @@ import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcRow
+import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.groupedShape
 import dev.eightsix.opencode.core.ui.relativeTime
 
@@ -123,7 +124,7 @@ fun HomeScreen(
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            OcTopBar(
                 title = { ServerTitle(state.serverName, state.connection) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

@@ -21,7 +21,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +43,7 @@ import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcRow
+import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.userMessage
 import dev.eightsix.opencode.core.ui.R as UiR
 
@@ -83,7 +83,7 @@ internal fun McpContent(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
+            OcTopBar(
                 title = { Text(stringResource(R.string.mcp_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { OcIcon(OcIcons.ArrowBack, stringResource(UiR.string.action_back)) }

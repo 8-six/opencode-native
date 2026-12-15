@@ -86,6 +86,7 @@ import dev.eightsix.opencode.core.ui.OcChoiceDropdown
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcIconBadge
 import dev.eightsix.opencode.core.ui.OcSettingRow
+import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.groupedShape
 import kotlin.math.roundToInt
 
@@ -115,7 +116,7 @@ fun SettingsScreen(
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            OcTopBar(
                 scrollBehavior = scroll,
                 title = { Text(stringResource(page?.title ?: R.string.settings_title)) },
                 navigationIcon = {

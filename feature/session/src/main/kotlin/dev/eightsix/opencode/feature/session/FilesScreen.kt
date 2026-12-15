@@ -80,6 +80,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.model.FsEntry
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.Syntax
 import dev.eightsix.opencode.core.ui.rememberHighlightedAsync
 import dev.eightsix.opencode.core.ui.userMessage
@@ -138,7 +139,7 @@ private fun TreePane(
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            OcTopBar(
                 scrollBehavior = scroll,
                 title = {
                     Column {
@@ -637,7 +638,7 @@ private fun PreviewPane(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
+            OcTopBar(
                 title = {
                     Column {
                         Text(preview.entry.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)

@@ -20,7 +20,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -49,6 +48,7 @@ import dev.eightsix.opencode.core.model.TextPart
 import dev.eightsix.opencode.core.model.UserMessage
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcModalSheet
+import dev.eightsix.opencode.core.ui.OcTopBar
 import kotlinx.coroutines.launch
 import dev.eightsix.opencode.core.ui.R as UiR
 
@@ -173,7 +173,7 @@ internal fun SelectTextDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Scaffold(
             topBar = {
-                TopAppBar(
+                OcTopBar(
                     title = { Text(stringResource(R.string.message_select_text)) },
                     navigationIcon = {
                         IconButton(onClick = onDismiss) { OcIcon(OcIcons.ArrowBack, stringResource(UiR.string.action_back)) }
