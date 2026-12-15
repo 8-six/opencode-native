@@ -81,6 +81,8 @@ import dev.eightsix.opencode.core.model.ToolDetail
 import dev.eightsix.opencode.core.model.ToolRowMode
 import dev.eightsix.opencode.core.model.UiDensity
 import dev.eightsix.opencode.core.ui.OcButton
+import dev.eightsix.opencode.core.ui.OcChoice
+import dev.eightsix.opencode.core.ui.OcChoiceDropdown
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcIconBadge
 import dev.eightsix.opencode.core.ui.OcSettingRow
@@ -728,7 +730,7 @@ private fun SwitchRow(
     ) { Switch(checked = checked, onCheckedChange = null) }
 }
 
-/** A row showing the current choice; tapping opens a dialog with one radio per option (Mihon list preference). */
+/** A row showing the current choice; tapping folds the option cards open below it. */
 @Composable
 private fun <T> ChoiceRow(
     icon: Int,
@@ -737,44 +739,11 @@ private fun <T> ChoiceRow(
     selected: T,
     onSelect: (T) -> Unit,
 ) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    val current = options.firstOrNull { it.first == selected }?.second
-    OcSettingRow(
+    OcChoiceDropdown(
         icon,
         stringResource(title),
-        current?.let { stringResource(it) },
-        Modifier.clickable(role = Role.Button) { open = true },
+        options.map { (value, label) -> OcChoice(value, stringResource(label)) },
+        selected,
+        onSelect,
     )
-    if (open) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { open = false },
-            title = { Text(stringResource(title)) },
-            text = {
-                Column(Modifier.selectableGroup()) {
-                    options.forEach { (value, label) ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .clip(MaterialTheme.shapes.small)
-                                .selectable(selected = value == selected, role = Role.RadioButton) {
-                                    open = false
-                                    onSelect(value)
-                                },
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(OcDimens.l),
-                        ) {
-                            RadioButton(selected = value == selected, onClick = null)
-                            Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                OcButton(onClick = { open = false }) {
-                    Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_cancel))
-                }
-            },
-        )
-    }
 }
