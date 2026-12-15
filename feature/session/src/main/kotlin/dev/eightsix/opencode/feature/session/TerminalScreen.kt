@@ -25,7 +25,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -135,13 +134,11 @@ fun TerminalScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             state.error?.let {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                ) {
-                    Text(it.userMessage(), Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
-                    OcButton(onClick = viewModel::dismissError) { Text(stringResource(R.string.form_dismiss)) }
-                }
+                dev.eightsix.opencode.core.ui.OcErrorCard(
+                    it.userMessage(),
+                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    actions = { OcButton(onClick = viewModel::dismissError) { Text(stringResource(R.string.form_dismiss)) } },
+                )
             }
             when {
                 state.openPty != null -> {

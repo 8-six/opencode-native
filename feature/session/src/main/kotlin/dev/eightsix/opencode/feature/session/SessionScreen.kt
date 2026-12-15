@@ -475,8 +475,10 @@ fun SessionScreen(
                     }
 
                     state.error != null && state.messages.isEmpty() -> {
-                        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(state.error!!.userMessage(), color = MaterialTheme.colorScheme.error)
+                        dev.eightsix.opencode.core.ui.OcErrorCard(
+                            state.error!!.userMessage(),
+                            Modifier.align(Alignment.Center).padding(16.dp),
+                        ) {
                             OcButton(onClick = viewModel::retry) {
                                 Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_retry))
                             }

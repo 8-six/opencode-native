@@ -79,6 +79,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.model.FsEntry
+import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.Syntax
@@ -315,10 +316,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.treeItems(
     }
     state.error?.let { err ->
         item(key = "error") {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(err.userMessage(), color = MaterialTheme.colorScheme.error)
-                Button(onClick = actions.refresh) { Text(stringResource(R.string.files_retry)) }
-            }
+            dev.eightsix.opencode.core.ui.OcErrorCard(
+                err.userMessage(),
+                Modifier.padding(16.dp),
+                actions = { OcButton(onClick = actions.refresh) { Text(stringResource(R.string.files_retry)) } },
+            )
         }
     }
     if (state.children[ROOT]?.isEmpty() == true) item(key = "empty") { Notice(stringResource(R.string.files_empty_folder)) }
@@ -689,10 +691,11 @@ private fun PreviewPane(
                 }
 
                 preview.error != null -> {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(preview.error.userMessage(), color = MaterialTheme.colorScheme.error)
-                        Button(onClick = onRetry) { Text(stringResource(R.string.files_retry)) }
-                    }
+                    dev.eightsix.opencode.core.ui.OcErrorCard(
+                        preview.error.userMessage(),
+                        Modifier.padding(16.dp),
+                        actions = { OcButton(onClick = onRetry) { Text(stringResource(R.string.files_retry)) } },
+                    )
                 }
 
                 preview.binary -> {

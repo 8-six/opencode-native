@@ -113,8 +113,10 @@ internal fun McpContent(
                     ) {
                         when {
                             state.error != null -> {
-                                Text(state.error.userMessage(), textAlign = TextAlign.Center)
-                                OcButton(onClick = onRefresh) { Text(stringResource(UiR.string.action_retry)) }
+                                dev.eightsix.opencode.core.ui.OcErrorCard(
+                                    state.error.userMessage(),
+                                    actions = { OcButton(onClick = onRefresh) { Text(stringResource(UiR.string.action_retry)) } },
+                                )
                             }
 
                             state.loading -> {
