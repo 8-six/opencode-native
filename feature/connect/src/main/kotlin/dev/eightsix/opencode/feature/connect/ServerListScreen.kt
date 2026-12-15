@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -55,9 +56,16 @@ import dev.eightsix.opencode.core.ui.OcIconBadge
 import dev.eightsix.opencode.core.ui.OcRow
 import dev.eightsix.opencode.core.ui.groupedShape
 
-private val HealthGreen =
-    androidx.compose.ui.graphics
-        .Color(0xFF2E9E5B)
+/** Online green with at least 4.5:1 contrast on the current surface (a deep green on light themes, a light one on dark). */
+@Composable
+private fun healthGreen() =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+        androidx.compose.ui.graphics
+            .Color(0xFF6DD58C)
+    } else {
+        androidx.compose.ui.graphics
+            .Color(0xFF1B6E3A)
+    }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -157,7 +165,7 @@ fun ServerListScreen(
                                         when {
                                             h?.up == true -> {
                                                 val v = h.version?.let { " · v$it" }.orEmpty()
-                                                stringResource(R.string.servers_online, h.ms) + v to HealthGreen
+                                                stringResource(R.string.servers_online, h.ms) + v to healthGreen()
                                             }
 
                                             h?.up == false && h.auth -> {

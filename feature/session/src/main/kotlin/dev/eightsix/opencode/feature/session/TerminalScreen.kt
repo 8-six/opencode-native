@@ -528,7 +528,7 @@ private fun TerminalView(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            FilterChip(ctrl, { ctrl = !ctrl }, label = { Text("Ctrl") })
+            FilterChip(ctrl, { ctrl = !ctrl }, label = { Text(stringResource(R.string.terminal_ctrl)) })
             ExtraKeys.forEach { (label, seq, app) ->
                 FilledTonalButton(
                     onClick = { currentInput(if (term.appCursor && app != null) app else seq) },
