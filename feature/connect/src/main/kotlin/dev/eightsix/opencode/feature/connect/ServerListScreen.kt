@@ -125,20 +125,17 @@ fun ServerListScreen(
     ) { padding ->
         val profiles = state?.profiles.orEmpty()
         removing?.let { target ->
-            AlertDialog(
-                onDismissRequest = { removing = null },
-                title = { Text(stringResource(R.string.servers_remove_title, target.name)) },
-                text = { Text(stringResource(R.string.servers_remove_body)) },
-                confirmButton = {
-                    OcButton(onClick = {
-                        viewModel.remove(target.id)
-                        removing = null
-                        scope.launch { snackbars.showSnackbar(removedMessage) }
-                    }) { Text(stringResource(R.string.servers_remove), color = MaterialTheme.colorScheme.error) }
+            dev.eightsix.opencode.core.ui.OcConfirmDialog(
+                stringResource(R.string.servers_remove_title, target.name),
+                stringResource(R.string.servers_remove_body),
+                stringResource(R.string.servers_remove),
+                onConfirm = {
+                    viewModel.remove(target.id)
+                    removing = null
+                    scope.launch { snackbars.showSnackbar(removedMessage) }
                 },
-                dismissButton = {
-                    OcButton(onClick = { removing = null }) { Text(stringResource(dev.eightsix.opencode.core.ui.R.string.action_cancel)) }
-                },
+                onDismiss = { removing = null },
+                destructive = true,
             )
         }
         if (state != null && profiles.isEmpty()) {
