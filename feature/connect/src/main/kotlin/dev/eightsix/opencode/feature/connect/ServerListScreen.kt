@@ -87,6 +87,14 @@ fun ServerListScreen(
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.servers_title)) },
+                navigationIcon = {
+                    val drawer = dev.eightsix.opencode.core.ui.LocalDrawerController.current
+                    if (drawer != null) {
+                        IconButton(onClick = drawer) {
+                            OcIcon(OcIcons.Menu, stringResource(dev.eightsix.opencode.core.ui.R.string.action_open_navigation))
+                        }
+                    }
+                },
                 actions = {
                     IconButton(onClick = onSettings) {
                         OcIcon(OcIcons.Settings, stringResource(R.string.servers_settings))

@@ -5,6 +5,7 @@
     <string name="action_cancel">Cancel</string>
     <string name="link_open_title">Open this link?</string>
     <string name="link_open_confirm">Open</string>
+    <string name="action_open_navigation">Open navigation</string>
     <string name="action_dismiss">Dismiss</string>
     <string name="action_copy">Copy</string>
     <string name="error_network">Can\'t reach the server.</string>

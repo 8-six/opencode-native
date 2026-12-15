@@ -127,8 +127,15 @@ fun HomeScreen(
             OcTopBar(
                 title = { ServerTitle(state.serverName, state.connection) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        OcIcon(OcIcons.ArrowBack, stringResource(dev.eightsix.opencode.core.ui.R.string.action_back))
+                    val drawer = dev.eightsix.opencode.core.ui.LocalDrawerController.current
+                    if (drawer != null) {
+                        IconButton(onClick = drawer) {
+                            OcIcon(OcIcons.Menu, stringResource(dev.eightsix.opencode.core.ui.R.string.action_open_navigation))
+                        }
+                    } else {
+                        IconButton(onClick = onBack) {
+                            OcIcon(OcIcons.ArrowBack, stringResource(dev.eightsix.opencode.core.ui.R.string.action_back))
+                        }
                     }
                 },
                 actions = {

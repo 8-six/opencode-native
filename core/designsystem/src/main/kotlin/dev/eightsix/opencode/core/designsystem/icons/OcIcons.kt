@@ -6,6 +6,7 @@ import dev.eightsix.opencode.core.designsystem.R
 object OcIcons {
     val Add = R.drawable.ic_add_24
     val ArrowBack = R.drawable.ic_arrow_back_24
+    val Menu = R.drawable.ic_menu_24
     val ArrowUpward = R.drawable.ic_arrow_upward_24
     val Stop = R.drawable.ic_stop_24
     val Close = R.drawable.ic_close_24

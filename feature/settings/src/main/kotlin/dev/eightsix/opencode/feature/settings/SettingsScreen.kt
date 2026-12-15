@@ -120,8 +120,15 @@ fun SettingsScreen(
                 scrollBehavior = scroll,
                 title = { Text(stringResource(page?.title ?: R.string.settings_title)) },
                 navigationIcon = {
-                    IconButton(onClick = { if (page != null) page = null else onBack() }) {
-                        OcIcon(OcIcons.ArrowBack, stringResource(dev.eightsix.opencode.core.ui.R.string.action_back))
+                    val drawer = if (page == null) dev.eightsix.opencode.core.ui.LocalDrawerController.current else null
+                    if (drawer != null) {
+                        IconButton(onClick = drawer) {
+                            OcIcon(OcIcons.Menu, stringResource(dev.eightsix.opencode.core.ui.R.string.action_open_navigation))
+                        }
+                    } else {
+                        IconButton(onClick = { if (page != null) page = null else onBack() }) {
+                            OcIcon(OcIcons.ArrowBack, stringResource(dev.eightsix.opencode.core.ui.R.string.action_back))
+                        }
                     }
                 },
             )

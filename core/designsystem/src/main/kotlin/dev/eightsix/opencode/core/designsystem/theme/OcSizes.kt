@@ -22,13 +22,44 @@ data class OcSizes(
     val iconGap: Dp,
     /** Space above a section title. */
     val sectionTop: Dp,
+    /** Height of one navigation drawer item; the drawer is slimmer than the Material default (56dp). */
+    val drawerItem: Dp,
 )
 
 fun sizesFor(density: UiDensity): OcSizes =
     when (density) {
-        UiDensity.Compact -> OcSizes(rowMin = 48.dp, rowPadV = 6.dp, rowPadH = 16.dp, iconGap = 16.dp, sectionTop = 16.dp)
-        UiDensity.Comfortable -> OcSizes(rowMin = 56.dp, rowPadV = 10.dp, rowPadH = 16.dp, iconGap = 16.dp, sectionTop = 20.dp)
-        UiDensity.Spacious -> OcSizes(rowMin = 64.dp, rowPadV = 14.dp, rowPadH = 20.dp, iconGap = 20.dp, sectionTop = 24.dp)
+        UiDensity.Compact -> {
+            OcSizes(
+                rowMin = 48.dp,
+                rowPadV = 6.dp,
+                rowPadH = 16.dp,
+                iconGap = 16.dp,
+                sectionTop = 16.dp,
+                drawerItem = 40.dp,
+            )
+        }
+
+        UiDensity.Comfortable -> {
+            OcSizes(
+                rowMin = 56.dp,
+                rowPadV = 10.dp,
+                rowPadH = 16.dp,
+                iconGap = 16.dp,
+                sectionTop = 20.dp,
+                drawerItem = 48.dp,
+            )
+        }
+
+        UiDensity.Spacious -> {
+            OcSizes(
+                rowMin = 64.dp,
+                rowPadV = 14.dp,
+                rowPadH = 20.dp,
+                iconGap = 20.dp,
+                sectionTop = 24.dp,
+                drawerItem = 56.dp,
+            )
+        }
     }
 
 val LocalOcSizes = staticCompositionLocalOf { sizesFor(UiDensity.Comfortable) }
