@@ -145,6 +145,7 @@
     <string name="session_attachment">Attachment</string>
     <string name="session_terminal">Terminal</string>
     <string name="terminal_title">Console</string>
+    <string name="terminal_title_n">Terminal %1$d</string>
     <string name="terminal_tab">Terminals</string>
     <string name="shells_tab">Shells</string>
     <string name="terminal_new">New terminal</string>

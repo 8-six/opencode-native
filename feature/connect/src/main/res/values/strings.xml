@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="servers_removed">Server removed</string>
     <string name="servers_title">Servers</string>
     <string name="servers_empty_title">No servers yet</string>
     <string name="servers_add">Add server</string>

@@ -49,6 +49,7 @@ class TerminalViewModel
         @Assisted("server") private val serverId: String,
         @Assisted("session") private val sessionId: String,
         private val manager: ConnectionManager,
+        @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     ) : ViewModel() {
         @AssistedFactory
         interface Factory {
@@ -85,7 +86,7 @@ class TerminalViewModel
         fun newTerminal() {
             viewModelScope.launch {
                 val conn = connect() ?: return@launch
-                val title = "Terminal ${_state.value.ptys.size + 1}"
+                val title = context.getString(R.string.terminal_title_n, _state.value.ptys.size + 1)
                 report(ocResult { conn.api.ptyCreate(directory, directory, title) }) { openTerminal(it) }
             }
         }

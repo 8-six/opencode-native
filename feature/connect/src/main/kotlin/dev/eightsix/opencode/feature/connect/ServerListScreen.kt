@@ -34,6 +34,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +56,7 @@ import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcIconBadge
 import dev.eightsix.opencode.core.ui.OcRow
 import dev.eightsix.opencode.core.ui.groupedShape
+import kotlinx.coroutines.launch
 
 /** Online green with at least 4.5:1 contrast on the current surface (a deep green on light themes, a light one on dark). */
 @Composable
@@ -82,6 +84,9 @@ fun ServerListScreen(
     LaunchedEffect(Unit) { viewModel.pingAll() }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var removing by remember { mutableStateOf<ServerProfile?>(null) }
+    val snackbars = remember { androidx.compose.material3.SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val removedMessage = stringResource(R.string.servers_removed)
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
@@ -102,6 +107,10 @@ fun ServerListScreen(
                 },
                 scrollBehavior = scroll,
             )
+        },
+        snackbarHost = {
+            dev.eightsix.opencode.core.ui
+                .OcSnackbarHost(snackbars)
         },
         floatingActionButton = {
             val add = stringResource(R.string.servers_add)
@@ -124,6 +133,7 @@ fun ServerListScreen(
                     OcButton(onClick = {
                         viewModel.remove(target.id)
                         removing = null
+                        scope.launch { snackbars.showSnackbar(removedMessage) }
                     }) { Text(stringResource(R.string.servers_remove), color = MaterialTheme.colorScheme.error) }
                 },
                 dismissButton = {
