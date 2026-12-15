@@ -324,7 +324,9 @@ fun SessionScreen(
                 actions = {
                     var menu by remember { mutableStateOf(false) }
                     val menuButton: @Composable () -> Unit = {
-                        IconButton(onClick = { menu = true }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.session_menu)) }
+                        androidx.compose.material3.FilledTonalIconButton(onClick = {
+                            menu = true
+                        }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.session_menu)) }
                     }
                     val fill = contextFill
                     if (fill != null) ContextRing(fill) { menuButton() } else menuButton()

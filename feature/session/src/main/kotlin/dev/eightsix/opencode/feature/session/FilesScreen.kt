@@ -244,7 +244,7 @@ private fun TreePane(
                                 leadingIcon = { OcIcon(OcIcons.Search, null) },
                                 trailingIcon = {
                                     if (state.query.isNotEmpty()) {
-                                        IconButton(onClick = { actions.search("") }) {
+                                        androidx.compose.material3.FilledTonalIconButton(onClick = { actions.search("") }) {
                                             OcIcon(OcIcons.Close, stringResource(R.string.files_clear))
                                         }
                                     }
@@ -661,7 +661,7 @@ private fun PreviewPane(
                 actions = {
                     val text = preview.text
                     if (markdown && !text.isNullOrEmpty()) {
-                        IconButton(onClick = { rendered = !rendered }) {
+                        androidx.compose.material3.FilledTonalIconButton(onClick = { rendered = !rendered }) {
                             OcIcon(
                                 if (rendered) OcIcons.Code else OcIcons.Article,
                                 stringResource(if (rendered) R.string.files_view_source else R.string.files_view_rendered),
@@ -670,9 +670,12 @@ private fun PreviewPane(
                     }
                     if (!text.isNullOrEmpty()) {
                         val label = preview.entry.name
-                        IconButton(onClick = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, text))) } }) {
-                            OcIcon(OcIcons.ContentCopy, stringResource(R.string.files_copy))
-                        }
+                        androidx.compose.material3
+                            .FilledTonalIconButton(
+                                onClick = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, text))) } },
+                            ) {
+                                OcIcon(OcIcons.ContentCopy, stringResource(R.string.files_copy))
+                            }
                     }
                 },
             )
