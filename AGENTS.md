@@ -101,6 +101,13 @@ Rules:
   A system-images folder with only `vendor.img` and `package.xml` is a broken install: delete that folder, then reinstall.
 - Emulator reaches the host at `10.0.2.2`. Do not use the developer's real servers or credentials for tests.
 
+## Background processes (mandatory)
+
+- Always terminate the processes you start yourself, manually and explicitly (kill the PID, or a
+  bracketed pattern such as `[o]pencode serve ...`). `--stop`, Gradle `--stop`, or a tool call
+  ending does NOT reliably stop them and leaves orphan processes holding RAM and CPU indefinitely.
+- After stopping anything you started, verify with `pgrep -af '[p]attern'`; leave nothing orphaned.
+
 ## Releases (GitHub Releases only)
 
 | Workflow | Trigger | Output |
