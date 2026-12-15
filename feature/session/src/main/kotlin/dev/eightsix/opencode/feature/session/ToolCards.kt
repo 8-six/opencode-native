@@ -156,8 +156,8 @@ private fun subtitleOf(
             input
                 .str("code")
                 ?.lineSequence()
-                ?.firstOrNull { it.isNotBlank() }
-                ?.trim()
+                ?.map { it.trim() }
+                ?.firstOrNull { it.isNotEmpty() && !isTrivialCodeLine(it) }
         }
 
         ToolKind.Other -> {
@@ -185,6 +185,10 @@ private fun subtitleIsCode(
         ToolKind.Code -> true
         else -> false
     }
+
+/** Lines that say nothing about what the code does: braces, "try {", comments. */
+internal fun isTrivialCodeLine(line: String): Boolean =
+    line.trimEnd('{', ' ').let { it.isEmpty() || it == "try" || it == "async () =>" } || line.startsWith("//") || line.startsWith("/*")
 
 /** The session folder, for showing paths relative to it. */
 val LocalSessionDirectory = androidx.compose.runtime.compositionLocalOf<String?> { null }

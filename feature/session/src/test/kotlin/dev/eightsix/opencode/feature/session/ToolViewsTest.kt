@@ -46,4 +46,12 @@ class ToolViewsTest {
         assertEquals("/etc/hosts", displayPath("/etc/hosts", "/srv/proj"))
         assertEquals("a.txt", displayPath("./a.txt", null))
     }
+
+    @Test
+    fun `trivial code lines are skipped for the execute subtitle`() {
+        assert(isTrivialCodeLine("try {"))
+        assert(isTrivialCodeLine("{"))
+        assert(isTrivialCodeLine("// find the models"))
+        assert(!isTrivialCodeLine("const r = await tools.opencode.session.search({ query })"))
+    }
 }
