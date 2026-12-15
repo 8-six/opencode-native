@@ -23,7 +23,7 @@
 | `:core:datastore` | library + hilt | Proto/Preferences DataStore: app prefs, server list, per-server prefs; `SecretStore` (Keystore AES-GCM) |
 | `:core:data` | library + hilt | repositories (10 §10), `SessionSyncEngine`, `ConnectionManager`, `NotificationRouter` interfaces |
 | `:core:designsystem` | library.compose | theme, tokens, `Oc*` components, icons, motions |
-| `:core:ui` | library.compose | shared feature UI: `OcMarkdown`, `OcDiffView`, `OcCodeBlock`, syntax highlighter, `OcTerminalView` renderer, formatters (time/cost/tokens), `UiText` |
+| `:core:ui` | library.compose | shared feature UI: `OcMarkdown`, `OcDiffView`, `OcCodeBlock`, `OcTopBar`, `OcConfirmDialog`, `OcSnackbarHost`, `OcDrawer*`, `OcRow`, `OcButton`, `OcChoiceCards`, syntax highlighter, `OcTerminalView` renderer, formatters (time/cost/tokens), `UiText`. `scripts/audit.sh` bans `TextButton`, `ListItem`, `TopAppBar` and `AlertDialog` outside `:core:ui`. |
 | `:feature:*` | feature | screens + ViewModels; no cross-feature deps (navigation via keys in `:core:ui` `navigation/Routes.kt`) |
 | `:core:testing` | library | test utilities |
 

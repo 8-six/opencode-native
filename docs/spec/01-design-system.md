@@ -18,8 +18,9 @@ fun OpenCodeTheme(
 ```
 
 - Uses `MaterialExpressiveTheme(colorScheme, motionScheme, shapes = OcShapes, typography = OcTypography)`.
-- Provides `LocalOcSpacing`, `LocalOcMotion` (wrapper incl. reduced-motion flag), `LocalOcCodeColors`
-  (syntax + diff palette), `LocalOcHaptics`.
+- Provides `LocalOcSpacing`, `LocalReduceMotion` (core/designsystem `theme/OcMotion.kt`; true when
+  `Motion = Reduced` or the system `ANIMATOR_DURATION_SCALE == 0`, observed live), `LocalOcSizes`,
+  `LocalDrawerController`, `LocalOcCodeColors` (syntax + diff palette), `LocalOcHaptics`.
 - Preferences come from `AppearanceRepository` (DataStore), see 08 §2. `MainActivity` collects
   them before `setContent` returns its first frame (splash keeps until loaded, max 300 ms).
 - Edge-to-edge always on (`enableEdgeToEdge()`), system bar icon contrast follows `isDark`.
@@ -96,8 +97,9 @@ fun OpenCodeTheme(
 `MotionScheme.expressive()` by default. Settings › Appearance › Motion: *Expressive* | *Standard*
 (`MotionScheme.standard()`) | *Reduced*. Reduced also auto-activates when
 `Settings.Global.ANIMATOR_DURATION_SCALE == 0f` (observe via `ContentObserver`).
-`LocalOcMotion.current.reduced == true` ⇒ replace slides/scales/morphs with fades using
-`fastEffectsSpec()`, drop shape morphs, stop decorative loops (working orb shows static shape).
+`LocalReduceMotion.current == true` ⇒ `MotionScheme.standard()` and replace slides/scales/morphs
+with fades using `fastEffectsSpec()`, drop shape morphs, stop decorative loops (working orb shows
+static shape).
 
 ### 5.2 Tokens (copy from skill; do not invent springs)
 | Token | Expressive (damping/stiffness) | Use in app |
@@ -177,7 +179,8 @@ Agent/tool icon mapping (in `ToolIcons.kt`): `bash`/shell → terminal; `read` �
   seam 2 (gap between rows of one group), row 56 (min row height), icon 24, iconSmall 18 (dp).
 - Density (Mihon / Android 16 settings): setting rows have a plain 24dp `onSurfaceVariant` icon (no tonal
   badge), title `bodyLarge`, subtitle `bodyMedium` `onSurfaceVariant`; group titles `labelLarge` `primary`;
-  single-choice settings are a row showing the current value that opens an `AlertDialog` of radios.
+  single-choice settings are a row showing the current value that expands into tinted choice cards
+  inline (`OcChoiceDropdown` + `OcChoiceCards`), not a separate dialog.
 - Screen horizontal margin: compact 16, medium 24, expanded 24 (pane padding 24, pane gap 24).
 - Transcript max line length: content width capped at 720dp, centered on wide panes.
 - One density for every list. `OcSizes` (`OcDimens.sizes`, from `LocalOcSizes`) is chosen by the user in
@@ -188,6 +191,8 @@ Agent/tool icon mapping (in `ToolIcons.kt`): `bash`/shell → terminal; `read` �
   | Compact | 48 | 6 | 16 | 16 | 16 |
   | Comfortable (default) | 56 | 10 | 16 | 16 | 20 |
   | Spacious | 64 | 14 | 20 | 20 | 24 |
+
+  Drawer items use the same scale: `OcSizes.drawerItem` = Compact 40 / Comfortable 48 / Spacious 56 dp.
 
 - Every list row is `OcRow` (`:core:ui`): min height `rowMin`, side padding `rowPadH`, vertical padding
   `rowPadV` around the text only (a 48dp trailing switch or button does not make the row taller).
@@ -206,24 +211,27 @@ Each lives in `components/`, has a `@Preview` (light, dark, font 2.0, RTL) and a
 | Component | Built on | Spec |
 | --- | --- | --- |
 | `OcTopBar` | `TopAppBar` / `MediumFlexibleTopAppBar` / `LargeFlexibleTopAppBar` | params: title, subtitle?, navigation (Back/Menu/None), actions (max 2 icons + overflow), scrollBehavior. Subtitle uses `titleSmall`/`onSurfaceVariant`. |
-| `OcListItem` | `ListItem` / segmented `ListItem` in `Card` groups | leading (icon/avatar/checkbox), headline, supporting, trailing (text/switch/chevron); `segment: Single/First/Middle/Last` → shape (16 outer/4 inner) |
+| `OcRow` / `OcSettingRow` | Row + optional leading/trailing | the row used by every list: title, supporting, leading icon/badge/avatar, trailing control, `titleColor`/`titleFont` for status rows; density tokens (01 §8). `ListItem` is banned outside core/ui. |
+| `OcButton` | `Button` (tonal/filled/outlined) | every action button; no `TextButton` ghost buttons (banned by `scripts/audit.sh`). Icon actions use tonal `IconButton` containers. |
+| `OcChoiceCards` / `OcChoiceCardsMultiple` / `OcChoiceDropdown` | `Surface` + `selectable`/`toggleable` | one tinted card per option, primary outline + check on the selected one; radio/checkbox semantics; `OcChoiceDropdown` folds the cards open below the current-value row. |
 | `OcSectionHeader` | `Text` | labelLargeEmphasized, primary, 16dp start, 8dp bottom, semantics heading |
 | `OcEmptyState` | Column | 96dp `MaterialShapes.Cookie9Sided` container (primaryContainer) with 40dp icon, title, body, optional primary `Button` + text button |
 | `OcErrorState` | Column | same layout with `errorContainer` shape `SoftBurst`; actions Retry + Details (opens `OcErrorDetailsSheet`) |
 | `OcSkeleton` | Box | §5.3 M15; variants: ListRow, Message, Paragraph(lines) |
 | `OcStatusChip` | `AssistChip`-like `Surface` | states: Connected (success), Connecting (LoadingIndicator 16dp), Offline (error), Reconnecting; M13 |
 | `OcAvatar` | Box + shape | kinds: Project(icon url/letter), Agent(color), Provider(icon), Model(provider icon); sizes 24/32/40/56 |
-| `OcCodeBlock` | `SelectionContainer` + horizontal scroll | language label, copy `IconButton`, wrap toggle, syntax highlight (10 §8), line numbers optional, max collapsed height 320dp with "Show all" |
-| `OcDiffView` | LazyColumn | unified diff; gutter old/new numbers; hunks collapsible; word-level highlights; wrap toggle (08 Review setting); split view on width ≥ 840dp |
-| `OcMarkdown` | custom renderer (10 §8) | CommonMark + GFM tables, task lists, strikethrough, autolinks; code → OcCodeBlock; links open via `UriHandler` with confirm for non-https; images via Coil; math (KaTeX-subset via `jlatexmath`), mermaid shown as code with "Render" action (WebView, offline bundle) |
+| `OcCodeBlock` | `SelectionContainer` + horizontal scroll | single mono style, syntax highlight (10 §8), optional line-number gutter, header with language label and copy action. Used by markdown code blocks, file viewer, tool cards. |
+| `OcDiffView` | unified diff view | single mono style, old/new gutter, added/removed tints, header with file label, scrolls both ways; used by ChangesSheet and tool diffs. |
+| `OcMarkdown` | custom renderer (10 §8) | CommonMark + GFM tables (full width, weighted columns, side scroll only below 96dp per column), task lists, strikethrough, autolinks; headings expose `heading()` semantics; code → OcCodeBlock; https links open directly, other schemes confirm via OcConfirmDialog; images via Coil; math (KaTeX-subset via `jlatexmath`), mermaid shown as code with "Render" action (WebView, offline bundle) |
 | `OcToolRow` | `Surface` + `AnimatedContent` | 06 §3.5 |
 | `OcRequestDock` | `Surface` | 06 §5 |
 | `OcComposer` | custom | 06 §4 |
 | `OcModelChip` / `OcAgentChip` | `FilterChip`/`InputChip`-like `Button` (tonal, small) | 06 §4.4 |
 | `OcSearchBar` | `SearchBar` + `ExpandedFullScreenSearchBar` (compact) / `ExpandedDockedSearchBar` (medium+) | contained style, history suggestions |
-| `OcConfirmDialog` | `AlertDialog` | icon, title, body, confirm (destructive → `error` colors), dismiss |
+| `OcConfirmDialog` | `AlertDialog` | title (nullable), body text or custom `content` slot, `confirmEnabled`, `dismissLabel`, destructive confirm (`error` colors), dismiss; confirm/dismiss labels nullable to show one button. The only AlertDialog allowed outside core/ui (banned by `scripts/audit.sh`). |
 | `OcSheet` | `ModalBottomSheet` | drag handle, title row, `skipPartiallyExpanded` param, predictive back |
-| `OcSnackbars` | `SnackbarHost` | single global host in app scaffold; `OcSnackbarController.show(message, action?, duration)`; Undo pattern |
+| `OcSnackbarHost` | `SnackbarHost` | app-scaffold snackbar host with optional action label; Undo pattern (unarchive shows "Session unarchived" + Undo → re-archive). |
+| `OcDrawerHeader` / `OcDrawerSection` / `OcDrawerItem` | `ModalDrawerSheet` / `PermanentDrawerSheet` | navigation drawer content: header, section label, destination row with pill selection, drawer height from `OcSizes.drawerItem`; `LocalDrawerController` opens it from top-bar Menu. |
 | `OcSplitButton` | `SplitButtonLayout` | used for Send (send / queue / steer) 06 §4.8 |
 | `OcButtonGroup` | `ButtonGroup` (connected) | single-select toggles (diff mode, files view mode) |
 | `OcFloatingToolbar` | `HorizontalFloatingToolbar` | session actions on compact when composer collapsed (06 §2.4) |

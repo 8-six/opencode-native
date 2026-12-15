@@ -78,7 +78,8 @@ Row long-press → "Mention in prompt" (adds `@path` chip to the session compose
   syntax highlighting, soft-wrap toggle, find-in-file (top search, highlights, ↑↓), go-to-line,
   scroll to `line` with highlight. > 2 MB: Range-request first 256 KB (`Range: bytes=0-262143`) + "Load more".
 - Images: zoomable (`Modifier.zoomable` pinch/double-tap; Coil); SVG via coil-svg.
-- Markdown files: toggle Rendered/Source (`OcButtonGroup`).
+- Markdown files: rendered by the chat `OcMarkdown` engine with a Rendered/Source toggle in the
+  top bar (Source shows `OcCodeBlock` mono text with line numbers).
 - PDF: render with `PdfRenderer` after download to cache. Audio/video: Media3 player.
 - Other binary: file card (size, mime) + "Save to device" (SAF CreateDocument) + "Share".
 - Top bar actions: Copy path, Share, Open in Review (if changed), Edit (Exp, §3.6).

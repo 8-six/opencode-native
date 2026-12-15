@@ -35,10 +35,14 @@ Window size classes from `currentWindowAdaptiveInfo()` (`material-expressive-ski
 
 | Class (width) | Top-level nav | Home + Session | Panels |
 | --- | --- | --- | --- |
-| Compact (< 600dp) | none (single stack; Home is root; Settings via top bar) | separate destinations | `ModalBottomSheet` (peek 50%, expand full) or `SessionPanel` route for Terminal/File/Diff |
-| Medium (600–839) | `NavigationRail` collapsed (Home, Search, Settings) | `ListDetailPaneScaffold`: sessions list (360dp) + session | sheet (Terminal/Files full route) |
-| Expanded (840–1199) | rail | list-detail (list 360dp) | `SupportingPaneScaffold` inside detail: session + panel (360–480dp, user-resizable drag handle) |
-| Large/XL (≥ 1200) | `WideNavigationRail` expanded (labels) | list (400dp) + session | supporting pane 480dp default |
+| Compact (< 600dp) | `ModalNavigationDrawer` opened from the top-bar Menu; destinations: Sessions/Home, Files, Terminal, Server settings, MCP, Integrations (when a server is active), Servers, Settings | Home is root; separate destinations | `ModalBottomSheet` (peek 50%, expand full) or `SessionPanel` route for Terminal/File/Diff |
+| Medium (600–839) | same modal drawer | list-detail: sessions list (360dp) + session | sheet (Terminal/Files full route) |
+| Expanded (≥ 840dp) | `PermanentNavigationDrawer` with the same destinations and drawer density (`OcSizes.drawerItem`) | list-detail (list 360dp) | panel (360–480dp, user-resizable drag handle) |
+| Large/XL (≥ 1200) | permanent drawer | list (400dp) + session | panel 480dp default |
+
+The drawer header shows the app name/version; sections are destination groups with empty sections
+hidden. Root screens (Home, Servers, Settings) open the drawer from the top-bar Menu icon;
+sub-screens (session Files/Terminal) include their contextual destinations.
 
 - Use Nav3 `ListDetailSceneStrategy` / `SupportingPaneSceneStrategy` from
   `compose-material3-adaptive-navigation3`; entries annotate `metadata = ListDetailSceneStrategy.listPane()` /

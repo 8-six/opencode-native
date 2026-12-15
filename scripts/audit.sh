@@ -9,4 +9,5 @@ ban() { # ban PATTERN MESSAGE
 ban '\bTextButton\(' 'use OcButton (no ghost buttons)'
 ban '\bListItem\(' 'use OcRow/OcSettingRow'
 ban '\bTopAppBar\(' 'use OcTopBar'
+ban '\bAlertDialog\(' 'use OcConfirmDialog'
 exit "$fail"

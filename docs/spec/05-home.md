@@ -38,8 +38,9 @@ New session here, Archive/Unarchive project, Copy path, Project settings (08 §1
 - Headline: `title` or "Untitled session" (italic `onSurfaceVariant`), 1 line.
 - Supporting: "*agent* · *model short name* · *relative time*" + child count "· 3 subagents" if `parentID` children exist.
 - Trailing: cost (`$0.42`, tnum, `labelMedium`) when > 0.
-- Swipe actions (`SwipeToDismissBox`): end→start = Archive (`secondaryContainer`, `archive`
-  icon), start→end = Pin (`primaryContainer`, `push_pin`); Undo snackbar for archive.
+- Swipe actions (`SwipeToDismissBox`): end→start = Archive (confirm via `OcConfirmDialog`),
+  start→end = Pin (`primaryContainer`, `push_pin`). Archiving leaves the list after confirmation;
+  unarchiving from the archived list shows a snackbar with Undo that re-archives.
 - Long-press: context menu (Rename, Pin/Unpin, Archive, Fork, Move to…, Copy ID, Delete (confirm)).
 - Shared element for M1: row `Surface` has `sharedBounds(key = "session-${id}")`.
 
@@ -83,5 +84,9 @@ Sections:
 Empty project state: "Open a folder on the server to start" + Browse.
 
 ## 6. Archived & import
-- Archived: `ProjectSessions`-like screen with `archived=true`; row action Unarchive (`PATCH session {archived:false}` per schema of session.update) and Delete.
+- Archived: top-bar Archive action on Home opens an archived-sessions dialog (`GET /api/session?archived=true`),
+  listing each session with Unarchive (`PATCH session {archived:false}` per schema of session.update).
+  Unarchiving closes the dialog so the "Session unarchived" snackbar with Undo is visible; Undo
+  re-archives (`PATCH session {archived:true}`). The dialog has a single Dismiss button and scrolls
+  for long lists.
 - Import (Exp): system file picker (`application/json`) → `POST /api/experimental/session/import` → open result.
