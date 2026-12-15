@@ -291,15 +291,20 @@ fun OpenCodeApp(
             modifier = modifier.background(MaterialTheme.colorScheme.background),
         )
     }
-    androidx.compose.runtime.CompositionLocalProvider(
-        dev.eightsix.opencode.core.ui.LocalDrawerController provides { scope.launch { drawer.open() } },
-    ) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            if (maxWidth >= 840.dp) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth >= 840.dp) {
+            // The permanent drawer is always visible, so root screens have no menu button to open it.
+            androidx.compose.runtime.CompositionLocalProvider(
+                dev.eightsix.opencode.core.ui.LocalDrawerController provides null,
+            ) {
                 androidx.compose.material3.PermanentNavigationDrawer(
                     drawerContent = { androidx.compose.material3.PermanentDrawerSheet { drawerBody() } },
                 ) { appContent() }
-            } else {
+            }
+        } else {
+            androidx.compose.runtime.CompositionLocalProvider(
+                dev.eightsix.opencode.core.ui.LocalDrawerController provides { scope.launch { drawer.open() } },
+            ) {
                 androidx.compose.material3.ModalNavigationDrawer(
                     drawerState = drawer,
                     drawerContent = { androidx.compose.material3.ModalDrawerSheet { drawerBody() } },
