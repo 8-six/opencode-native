@@ -189,9 +189,10 @@ fun HomeScreen(
             dev.eightsix.opencode.core.ui.OcConfirmDialog(
                 title = stringResource(R.string.home_archived_title),
                 body = "",
-                confirmLabel = stringResource(dev.eightsix.opencode.core.ui.R.string.action_dismiss),
-                onConfirm = { showArchived = false },
+                confirmLabel = null,
+                onConfirm = {},
                 onDismiss = { showArchived = false },
+                dismissLabel = stringResource(dev.eightsix.opencode.core.ui.R.string.action_dismiss),
             ) {
                 Column(
                     Modifier.verticalScroll(rememberScrollState()),
@@ -212,6 +213,7 @@ fun HomeScreen(
                                     onClick = {
                                         val id = row.session.id
                                         viewModel.unarchive(id)
+                                        showArchived = false
                                         scope.launch {
                                             val result =
                                                 snackbars.showSnackbar(
