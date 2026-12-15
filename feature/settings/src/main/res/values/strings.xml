@@ -88,4 +88,7 @@
     <string name="settings_notify_summary">Alerts and background sync</string>
     <string name="settings_privacy_summary">App lock, recent apps, screen on</string>
     <string name="settings_about_summary">Updates and logs</string>
+    <string name="settings_tool_detail">Tool details</string>
+    <string name="settings_tool_detail_inline">Under the row</string>
+    <string name="settings_tool_detail_sheet">In a bottom sheet</string>
 </resources>

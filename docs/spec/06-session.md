@@ -146,6 +146,20 @@ Permission-linked tool (`Permission.Source.id == tool id`) shows "Waiting for pe
 Scrollable tool bodies (output, diff) keep the scroll inside the card: reaching the top or bottom never scrolls the chat;
 a soft fade on the edge that has more content shows there is more to scroll.
 
+Current build (`ToolCards.kt`, `ToolViews.kt`):
+- Trailing count `labelMedium`: glob "N files" (`metadata.count`), grep "N matches" (`metadata.matches`), read "lines a–b"
+  (first output line), opencode.models "N models", opencode.session.search "N sessions".
+- Read body: code with a line-number gutter. Glob/grep body: file rows (file-type icon, name, folder; tap opens the file)
+  with grep's matching lines under each file. websearch/codesearch/webfetch: Markdown in a bounded box.
+- `opencode.*` tools (`opencode.models` or `opencode_models`) get a verb title and icon ("Searched models", "Created session",
+  "Created worktree", …) and a subtitle from their arguments. Body: models grouped by provider (mark, name, id, price per
+  million or "Free"); session search results (title, folder, snippets); else arguments as label/value rows plus output.
+- Code Mode `execute` reports only each inner call's `tool`/`input`/`status`, not its output: rows without output show
+  their arguments, never an empty body.
+- Setting "Tool details" (08 §2.1): Under the row (default) | In a bottom sheet (header icon, title, subtitle, count; same body).
+- Instructions updates render as a quiet divider like the model switch ("Instructions updated · source"; tap shows the text);
+  a `core/date`-only update reads "Date is now …" and does not expand.
+
 ### 3.6 Run error (`RunErrorRow`)
 For assistant `error` / idle failed: `errorContainer` card: title from type
 (`ProviderRequestError` reasons → "Rate limited", "Provider sign-in failed", …), message,

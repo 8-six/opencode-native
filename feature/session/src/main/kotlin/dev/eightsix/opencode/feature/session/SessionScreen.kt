@@ -477,7 +477,12 @@ fun SessionScreen(
                                 .orEmpty()
                         CompositionLocalProvider(
                             LocalToolDisplay provides
-                                ToolDisplay(appPrefs.toolRows == ToolRowMode.Compact, appPrefs.groupTools, appPrefs.thinking),
+                                ToolDisplay(
+                                    appPrefs.toolRows == ToolRowMode.Compact,
+                                    appPrefs.groupTools,
+                                    appPrefs.thinking,
+                                    sheet = appPrefs.toolDetail == dev.eightsix.opencode.core.model.ToolDetail.Sheet,
+                                ),
                             LocalTranscriptList provides listState,
                             LocalModelNames provides modelNames,
                             LocalReduceMotion provides reduceMotion,

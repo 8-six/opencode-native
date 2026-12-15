@@ -79,6 +79,7 @@ private const val MAX_LINES = 200
 private const val MAX_DIFF_LINES = 120
 private const val MAX_IMAGE_DIM = 1600
 private val MAX_BODY_HEIGHT = 280.dp
+private const val MAX_MARKDOWN = 20_000
 
 private enum class ToolKind { Bash, Read, Write, Edit, Search, Fetch, Task, Todo, Code, Question, Other }
 
@@ -89,7 +90,7 @@ private fun kindOf(name: String): ToolKind =
         "read", "list", "ls" -> ToolKind.Read
         "write" -> ToolKind.Write
         "edit", "patch", "apply_patch", "multiedit" -> ToolKind.Edit
-        "grep", "glob", "codesearch", "websearch" -> ToolKind.Search
+        "grep", "glob", "codesearch", "websearch", "search" -> ToolKind.Search
         "webfetch" -> ToolKind.Fetch
         "task", "agent", "subagent" -> ToolKind.Task
         "todowrite", "todoread", "todo" -> ToolKind.Todo
@@ -164,6 +165,12 @@ private fun subtitleOf(
         }
     }
 
+private fun subtitleOf(
+    name: String,
+    kind: ToolKind,
+    input: JsonObject,
+): String? = if (opencodeTool(name) != null) opencodeSubtitle(name, input) else subtitleOf(kind, input)
+
 /** The tool's own name, one word: "bash", "webfetch" and "mcp_server_tool" show as "Bash", "Webfetch", "Tool". */
 internal fun titleOf(name: String): String =
     name
@@ -177,6 +184,8 @@ data class ToolDisplay(
     val slim: Boolean = true,
     val group: Boolean = true,
     val thinking: dev.eightsix.opencode.core.model.ThinkingMode = dev.eightsix.opencode.core.model.ThinkingMode.Expanded,
+    /** Open a call's details in a bottom sheet instead of expanding the row. */
+    val sheet: Boolean = false,
 )
 
 val LocalToolDisplay = androidx.compose.runtime.compositionLocalOf { ToolDisplay() }
@@ -285,6 +294,18 @@ fun ToolCard(
     val parts = remember(content) { splitToolContent(content) }
     val output = parts.text
     val media = parts.media
+    val metadata =
+        when (state) {
+            is ToolState.Completed -> state.metadata
+            is ToolState.Error -> state.metadata
+            else -> null
+        }
+    val label = toolLabel(tool.name)
+    val title = label?.let { stringResource(it.title) } ?: titleOf(tool.name)
+    val icon = label?.icon ?: toolIcon(kind)
+    val subtitle = subtitleOf(tool.name, kind, input)
+    val badge = toolBadge(tool.name, input, metadata, output)
+    val sheet = LocalToolDisplay.current.sheet
     val hasBody = kind == ToolKind.Todo || output.isNotBlank() || media.isNotEmpty() || input.isNotEmpty() || failed
     val slim = LocalToolDisplay.current.slim
     // Slim rows sit inside the run's container; only failures and detailed cards paint their own background.
@@ -322,7 +343,7 @@ fun ToolCard(
                         Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) { DotMatrixSpinner(Modifier.size(16.dp)) }
                     } else {
                         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides tint) {
-                            OcIcon(toolIcon(kind), null, Modifier.size(20.dp))
+                            OcIcon(icon, null, Modifier.size(20.dp))
                         }
                     }
                     Row(
@@ -331,12 +352,12 @@ fun ToolCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            titleOf(tool.name),
+                            title,
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        subtitleOf(kind, input)?.let {
+                        subtitle?.let {
                             Text(
                                 it,
                                 Modifier.weight(1f, fill = false),
@@ -355,17 +376,17 @@ fun ToolCard(
                         modifier = Modifier.size(40.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            if (live) LoadingIndicator(Modifier.size(32.dp)) else OcIcon(toolIcon(kind), null, Modifier.size(24.dp))
+                            if (live) LoadingIndicator(Modifier.size(32.dp)) else OcIcon(icon, null, Modifier.size(24.dp))
                         }
                     }
                     Column(Modifier.weight(1f)) {
                         Text(
-                            titleOf(tool.name),
+                            title,
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        subtitleOf(kind, input)?.let {
+                        subtitle?.let {
                             Text(
                                 it,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -377,15 +398,56 @@ fun ToolCard(
                         }
                     }
                 }
+                badge?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
             }
-            Expandable(open, onExpand = { scope.launch { revealExpanded(bringIntoView, list, height) } }) {
+            Expandable(open && !sheet, onExpand = { scope.launch { revealExpanded(bringIntoView, list, height) } }) {
                 SelectionContainer {
                     Column(
                         Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        ToolBody(kind, input, output, state, media)
+                        ToolBody(tool.name, kind, input, output, state, media)
                     }
+                }
+            }
+        }
+    }
+    if (sheet && open) {
+        dev.eightsix.opencode.core.ui.OcModalSheet(onDismissRequest = { open = false }) {
+            Row(
+                Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OcIcon(icon, null, Modifier.size(24.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    subtitle?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.MiddleEllipsis,
+                        )
+                    }
+                }
+                badge?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            SelectionContainer {
+                Column(
+                    Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ToolBody(tool.name, kind, input, output, state, media)
                 }
             }
         }
@@ -394,6 +456,7 @@ fun ToolCard(
 
 @Composable
 private fun ToolBody(
+    name: String,
     kind: ToolKind,
     input: JsonObject,
     output: String,
@@ -409,7 +472,8 @@ private fun ToolBody(
         }
 
         ToolKind.Write -> {
-            input.str("content")?.let { DiffLines(it.lines().map { l -> "+$l" }, fileLang) }
+            val written = input.str("content")
+            if (written != null) DiffLines(written.lines().map { l -> "+$l" }, fileLang) else InputLines(input, output)
         }
 
         ToolKind.Edit -> {
@@ -417,8 +481,10 @@ private fun ToolBody(
             val new = input.str("newString", "new_string")
             if (old != null && new != null) {
                 DiffLines(old.lines().map { "-$it" } + new.lines().map { "+$it" }, fileLang)
-            } else {
+            } else if (output.isNotBlank()) {
                 Mono(output, lang = fileLang)
+            } else {
+                InputLines(input, output)
             }
         }
 
@@ -427,7 +493,26 @@ private fun ToolBody(
         }
 
         ToolKind.Read -> {
-            Mono(output, lang = fileLang)
+            // Code Mode reports only the input of each inner call, so a Read inside "execute" has no text to show.
+            val numbered = remember(output) { numberedLines(output) }
+            when {
+                output.isBlank() -> InputLines(input, output)
+                numbered != null -> NumberedCode(numbered.first, numbered.second, fileLang)
+                else -> Mono(output, lang = fileLang)
+            }
+        }
+
+        ToolKind.Search -> {
+            val hits = remember(output) { parseHits(output) }
+            when {
+                hits.isNotEmpty() -> FileHits(hits)
+                name.substringAfterLast('.').lowercase() in setOf("websearch", "codesearch") && output.isNotBlank() -> MarkdownBox(output)
+                else -> InputLines(input, output)
+            }
+        }
+
+        ToolKind.Fetch -> {
+            if (output.isNotBlank()) MarkdownBox(output) else InputLines(input, output)
         }
 
         ToolKind.Code -> {
@@ -440,17 +525,43 @@ private fun ToolBody(
         }
 
         else -> {
-            if (input.isNotEmpty()) {
-                Mono(
-                    input.entries.joinToString("\n") { (k, v) -> "$k: " + ((v as? JsonPrimitive)?.contentOrNull ?: v.toString()) },
-                )
-            }
-            Mono(output)
+            if (opencodeTool(name) != null) OpencodeBody(name, input, output) { Mono(it) } else InputLines(input, output)
         }
     }
     (state as? ToolState.Error)?.error?.message?.takeIf { it.isNotBlank() }?.let {
         Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     }
+}
+
+/** Markdown output (web search, fetched pages) in a bounded, scrollable box. */
+@Composable
+private fun MarkdownBox(text: String) {
+    val scroll = rememberScrollState()
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = MaterialTheme.shapes.small) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = MAX_BODY_HEIGHT)
+                .containedScroll(scroll)
+                .verticalScroll(scroll)
+                .padding(12.dp),
+        ) {
+            dev.eightsix.opencode.core.ui
+                .OcMarkdown(text.take(MAX_MARKDOWN))
+        }
+    }
+}
+
+/** The call's arguments as "key: value" lines, then its output. Used when a tool has no richer view. */
+@Composable
+private fun InputLines(
+    input: JsonObject,
+    output: String,
+) {
+    if (input.isNotEmpty()) {
+        Mono(input.entries.joinToString("\n") { (k, v) -> "$k: " + ((v as? JsonPrimitive)?.contentOrNull ?: v.toString()) })
+    }
+    Mono(output)
 }
 
 @Composable

@@ -77,6 +77,7 @@ import dev.eightsix.opencode.core.model.MotionPreference
 import dev.eightsix.opencode.core.model.ThemeMode
 import dev.eightsix.opencode.core.model.ThemePalette
 import dev.eightsix.opencode.core.model.ThinkingMode
+import dev.eightsix.opencode.core.model.ToolDetail
 import dev.eightsix.opencode.core.model.ToolRowMode
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcIconBadge
@@ -226,6 +227,17 @@ fun SettingsScreen(
                                 ),
                                 prefs.toolRows,
                             ) { v -> viewModel.update { it.copy(toolRows = v) } }
+                        }
+                        item {
+                            ChoiceRow(
+                                OcIcons.OpenInNew,
+                                R.string.settings_tool_detail,
+                                listOf(
+                                    ToolDetail.Inline to R.string.settings_tool_detail_inline,
+                                    ToolDetail.Sheet to R.string.settings_tool_detail_sheet,
+                                ),
+                                prefs.toolDetail,
+                            ) { v -> viewModel.update { it.copy(toolDetail = v) } }
                         }
                         item {
                             ChoiceRow(

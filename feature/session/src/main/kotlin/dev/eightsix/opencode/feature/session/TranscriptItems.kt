@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -451,7 +452,10 @@ private fun CompactionDivider(
 
 private fun compact(n: Double): String = if (n >= 1000) String.format(java.util.Locale.US, "%.1fk", n / 1000) else n.toLong().toString()
 
-/** "Instructions updated" with the source names; tap to read what changed. */
+/**
+ * "Instructions updated" as a quiet divider like the model switch: icon, what changed, a chevron. Tap to read the new text.
+ * A date-only update reads "Date is now …".
+ */
 @Composable
 private fun InstructionsNote(
     message: SystemMessage,
@@ -462,39 +466,53 @@ private fun InstructionsNote(
         (message.metadata?.get("instructionSources") as? kotlinx.serialization.json.JsonArray)
             .orEmpty()
             .mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-    Surface(
-        onClick = { open = !open },
-        modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = MaterialTheme.shapes.large,
-    ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OcIcon(OcIcons.Description, null, Modifier.size(18.dp))
+    val text = message.text.trim()
+    val date = sources == listOf("core/date")
+    val label =
+        if (date) {
+            stringResource(R.string.session_date_changed, text.substringAfter(": ").ifBlank { text })
+        } else {
+            (listOf(stringResource(R.string.session_instructions_updated)) + sources).joinToString(" · ")
+        }
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 40.dp)
+                .clickable(enabled = !date && text.isNotEmpty(), role = androidx.compose.ui.semantics.Role.Button) { open = !open },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            HorizontalDivider(Modifier.weight(1f).widthIn(min = 16.dp))
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
+            ) {
+                OcIcon(if (date) OcIcons.Schedule else OcIcons.Description, null, Modifier.size(16.dp))
                 Text(
-                    stringResource(R.string.session_instructions_updated),
-                    Modifier.weight(1f),
+                    label,
                     style = MaterialTheme.typography.labelLarge,
-                )
-            }
-            if (sources.isNotEmpty()) {
-                Text(
-                    sources.joinToString("  ·  "),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (!date && text.isNotEmpty()) {
+                    OcIcon(if (open) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(16.dp))
+                }
             }
-            if (open) {
-                val scroll = rememberScrollState()
-                Text(
-                    message.text.trim(),
-                    Modifier.heightIn(max = 240.dp).containedScroll(scroll).verticalScroll(scroll),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            HorizontalDivider(Modifier.weight(1f).widthIn(min = 16.dp))
+        }
+        if (open) {
+            val scroll = rememberScrollState()
+            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 240.dp)
+                        .containedScroll(scroll)
+                        .verticalScroll(scroll)
+                        .padding(12.dp),
+                ) {
+                    OcMarkdown(text)
+                }
             }
         }
     }

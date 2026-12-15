@@ -63,6 +63,30 @@ class ToolCardTest {
     }
 
     @Test
+    fun `read without output shows its arguments when expanded`() {
+        // Code Mode reports only the input of the calls inside "execute".
+        val tool =
+            ToolPart(
+                id = "read",
+                name = "read",
+                state = ToolState.Completed(input = buildJsonObject { put("path", "src/hello.txt") }),
+            )
+        compose.setContent {
+            OpenCodeTheme {
+                val list = rememberLazyListState()
+                CompositionLocalProvider(LocalTranscriptList provides list) {
+                    LazyColumn(Modifier.height(240.dp), state = list, reverseLayout = true) {
+                        item { ToolCard(tool) }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Read", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("path: src/hello.txt", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
     fun `interrupted tool renders the quiet session interrupted divider`() {
         val tool =
             ToolPart(

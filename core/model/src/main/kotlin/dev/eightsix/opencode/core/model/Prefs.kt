@@ -24,6 +24,10 @@ enum class ReasoningMode { Collapsed, Expanded, Hidden }
 @Serializable
 enum class ToolRowMode { Compact, Detailed }
 
+/** Where a tool call's details open: under its row, or in a bottom sheet. */
+@Serializable
+enum class ToolDetail { Inline, Sheet }
+
 /** How reasoning shows: open and standalone (default), collapsed and standalone, or folded into the tool group. */
 @Serializable
 enum class ThinkingMode { Expanded, Collapsed, Grouped }
@@ -60,6 +64,7 @@ data class AppPrefs(
     val codeFontSp: Int = 13,
     val showReasoning: ReasoningMode = ReasoningMode.Collapsed,
     val toolRows: ToolRowMode = ToolRowMode.Compact,
+    val toolDetail: ToolDetail = ToolDetail.Inline,
     /** Fold a run of consecutive tool calls into one expandable row. */
     val groupTools: Boolean = true,
     val thinking: ThinkingMode = ThinkingMode.Expanded,

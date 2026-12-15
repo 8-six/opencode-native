@@ -243,4 +243,38 @@
     <string name="sheet_expanded">Expanded</string>
     <string name="sheet_collapsed">Collapsed</string>
     <string name="sheet_favorite_mark">Favorite</string>
+    <string name="session_tool_models">Searched models</string>
+    <string name="session_tool_session_create">Created session</string>
+    <string name="session_tool_session_prompt">Messaged session</string>
+    <string name="session_tool_session_read">Read session</string>
+    <string name="session_tool_session_search">Searched sessions</string>
+    <string name="session_tool_session_rename">Renamed session</string>
+    <string name="session_tool_session_move">Moved session</string>
+    <string name="session_tool_session_interrupt">Interrupted session</string>
+    <string name="session_tool_worktree_create">Created worktree</string>
+    <string name="session_tool_worktree_list">Listed worktrees</string>
+    <string name="session_tool_worktree_remove">Removed worktree</string>
+    <string name="session_tool_artifact_publish">Published artifact</string>
+    <string name="session_tool_artifact_read">Read artifact</string>
+    <string name="session_tool_artifact_delete">Deleted artifact</string>
+    <string name="session_tool_mcp">MCP resources</string>
+    <string name="session_tool_lines">lines %1$s–%2$s</string>
+    <string name="session_tool_model_free">Free</string>
+    <plurals name="session_tool_files">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
+    <plurals name="session_tool_matches">
+        <item quantity="one">%d match</item>
+        <item quantity="other">%d matches</item>
+    </plurals>
+    <plurals name="session_tool_models_count">
+        <item quantity="one">%d model</item>
+        <item quantity="other">%d models</item>
+    </plurals>
+    <plurals name="session_tool_sessions_count">
+        <item quantity="one">%d session</item>
+        <item quantity="other">%d sessions</item>
+    </plurals>
+    <string name="session_date_changed">Date is now %1$s</string>
 </resources>
