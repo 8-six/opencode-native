@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -145,5 +146,47 @@ class QuestionCardTest {
             parseQuestionPairs(input, metadata),
         )
         assertNull(parseQuestionPairs(input, null))
+    }
+
+    @Test
+    fun `custom single answer exposes selected radio semantics`() {
+        val form =
+            FormInfo(
+                id = "custom-single",
+                fields =
+                    listOf(
+                        FormField(
+                            key = "answer",
+                            type = "string",
+                            title = "Choose",
+                            options = listOf(FormOption("a", "Alpha")),
+                            custom = true,
+                        ),
+                    ),
+            )
+        compose.setContent { OpenCodeTheme { QuestionCard(form, onSubmit = {}, onDismiss = {}) } }
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("my answer")
+        compose.onNodeWithTag("question-custom-single").assertIsSelected()
+    }
+
+    @Test
+    fun `custom multi answer exposes checked checkbox semantics`() {
+        val form =
+            FormInfo(
+                id = "custom-multi",
+                fields =
+                    listOf(
+                        FormField(
+                            key = "answer",
+                            type = "multiselect",
+                            title = "Choose many",
+                            options = listOf(FormOption("a", "Alpha")),
+                            custom = true,
+                        ),
+                    ),
+            )
+        compose.setContent { OpenCodeTheme { QuestionCard(form, onSubmit = {}, onDismiss = {}) } }
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("my answer")
+        compose.onNodeWithTag("question-custom-multi").assertIsOn()
     }
 }

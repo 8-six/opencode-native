@@ -129,8 +129,10 @@ import dev.eightsix.opencode.core.model.FormInfo
 import dev.eightsix.opencode.core.model.MotionPreference
 import dev.eightsix.opencode.core.model.PermissionRequest
 import dev.eightsix.opencode.core.model.ToolRowMode
+import dev.eightsix.opencode.core.ui.LocalDrawerController
 import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcConfirmDialog
+import dev.eightsix.opencode.core.ui.OcDrawerMenu
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcTopBar
@@ -150,6 +152,7 @@ fun SessionScreen(
     onOpenFile: (directory: String, path: String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenIntegrations: () -> Unit = {},
+    onDirectory: (String) -> Unit = {},
     key: String? = null,
     viewModel: SessionViewModel =
         hiltViewModel<SessionViewModel, SessionViewModel.Factory>(key = key, creationCallback = { it.create(serverId, sessionId) }),
@@ -182,10 +185,18 @@ fun SessionScreen(
     val modelNames by viewModel.modelNames.collectAsState()
     val modelLimits by viewModel.modelLimits.collectAsState()
     val followUi = remember { FollowUi() }
-    val reduceMotion = appPrefs.motion == MotionPreference.Reduced
+    val reduceMotion = LocalReduceMotion.current
     val agentNames by viewModel.agentNames.collectAsState()
     val defaultAgent by viewModel.defaultAgent.collectAsState()
     LaunchedEffect(state.session?.id) { viewModel.loadLabels() }
+    val currentOnDirectory by rememberUpdatedState(onDirectory)
+    LaunchedEffect(state.session?.location?.directory) {
+        state.session
+            ?.location
+            ?.directory
+            ?.takeIf { it.isNotBlank() }
+            ?.let { currentOnDirectory(it) }
+    }
     val commands by viewModel.commands.collectAsState()
     val files by viewModel.files.collectAsState()
     val questionForm = state.forms.firstOrNull { isQuestionForm(it) }
@@ -245,7 +256,7 @@ fun SessionScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Box(Modifier.weight(1f)) { WorkChips(jobs, todos, goal, onOpen = { work = it }) }
-                    AnimatedVisibility(
+                    dev.eightsix.opencode.core.ui.OcAnimatedVisibility(
                         visible = followUi.jumpVisible,
                         enter = if (reduceMotion) fadeIn(tween(120)) else fadeIn(tween(160)) + scaleIn(tween(200), initialScale = 0.8f),
                         exit = if (reduceMotion) fadeOut(tween(100)) else fadeOut(tween(120)) + scaleOut(tween(160), targetScale = 0.8f),
@@ -323,6 +334,7 @@ fun SessionScreen(
                     }
                 },
                 actions = {
+                    LocalDrawerController.current?.let { OcDrawerMenu(it) }
                     var menu by remember { mutableStateOf(false) }
                     val menuButton: @Composable () -> Unit = {
                         androidx.compose.material3.FilledTonalIconButton(onClick = {
@@ -525,12 +537,34 @@ fun SessionScreen(
                                         onOpenProviders = onOpenIntegrations,
                                     )
                                 },
-                            LocalToolMediaLoader provides { media ->
-                                runCatching { viewModel.readToolMedia(media) }.getOrNull()
-                            },
-                            LocalToolFileReader provides { path ->
-                                runCatching { viewModel.readToolFile(path) }.getOrNull()
-                            },
+                            LocalToolMediaLoader provides
+                                remember(viewModel) {
+                                    { media ->
+                                        try {
+                                            viewModel.readToolMedia(media)
+                                        } catch (c: kotlinx.coroutines.CancellationException) {
+                                            throw c
+                                        } catch (_: Exception) {
+                                            null
+                                        }
+                                    }
+                                },
+                            LocalToolFileReader provides
+                                remember(viewModel) {
+                                    { path ->
+                                        try {
+                                            viewModel.readToolFile(path)
+                                        } catch (c: kotlinx.coroutines.CancellationException) {
+                                            throw c
+                                        } catch (_: Exception) {
+                                            null
+                                        }
+                                    }
+                                },
+                            LocalShellOutputFetcher provides
+                                remember(viewModel) {
+                                    { shellId: String, cursor: Long -> viewModel.readShellOutput(shellId, cursor) }
+                                },
                             androidx.compose.ui.platform.LocalDensity provides
                                 androidx.compose.ui.unit.Density(
                                     androidx.compose.ui.platform.LocalDensity.current.density,
@@ -721,7 +755,7 @@ internal fun Transcript(
                 followUi.jump = jump
             }
         }
-        AnimatedVisibility(
+        dev.eightsix.opencode.core.ui.OcAnimatedVisibility(
             visible = followUi == null && !atEnd && !autoScrolling,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottomInset + 12.dp),
             enter =
@@ -829,8 +863,14 @@ private fun PermissionDock(
                 Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.MiddleEllipsis)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onReply(request.id, "once") }) { Text(stringResource(R.string.session_permission_once)) }
-                OutlinedButton(onClick = { onReply(request.id, "always") }) { Text(stringResource(R.string.session_permission_always)) }
+                OcButton(
+                    onClick = { onReply(request.id, "once") },
+                    variant = dev.eightsix.opencode.core.ui.OcButtonVariant.Filled,
+                ) { Text(stringResource(R.string.session_permission_once)) }
+                OcButton(
+                    onClick = { onReply(request.id, "always") },
+                    variant = dev.eightsix.opencode.core.ui.OcButtonVariant.Outlined,
+                ) { Text(stringResource(R.string.session_permission_always)) }
                 OcButton(onClick = { onReply(request.id, "reject") }) { Text(stringResource(R.string.session_permission_reject)) }
             }
         }
@@ -1089,13 +1129,14 @@ private fun Composer(
 
 @Composable
 private fun PopupScrim(visible: Boolean) {
-    AnimatedVisibility(visible = visible, enter = fadeIn(tween(120)), exit = fadeOut(tween(100))) {
+    dev.eightsix.opencode.core.ui.OcAnimatedVisibility(visible = visible, enter = fadeIn(tween(120)), exit = fadeOut(tween(100))) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = SCRIM_ALPHA)))
     }
 }
 
 @Composable
 private fun SuggestionPopup(content: @Composable () -> Unit) {
+    val reduce = LocalReduceMotion.current
     val density = LocalDensity.current
     val gap = with(density) { 8.dp.roundToPx() }
     val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
@@ -1104,11 +1145,14 @@ private fun SuggestionPopup(content: @Composable () -> Unit) {
         offset = IntOffset(0, -gap),
         properties = PopupProperties(focusable = false),
     ) {
-        AnimatedVisibility(
+        dev.eightsix.opencode.core.ui.OcAnimatedVisibility(
             visibleState = visibleState,
             enter =
-                fadeIn(tween(120)) +
-                    slideInVertically(tween(180)) { it / 4 },
+                if (reduce) {
+                    fadeIn(tween(120))
+                } else {
+                    fadeIn(tween(120)) + slideInVertically(tween(180)) { it / 4 }
+                },
             exit = fadeOut(tween(100)),
         ) {
             content()

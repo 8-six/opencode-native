@@ -303,4 +303,7 @@
     <string name="session_error_switch_model">Switch model</string>
     <string name="session_error_providers">Providers</string>
     <string name="session_error_copy">Copy error</string>
+    <string name="tool_open_file">Open file</string>
+    <string name="shell_exit">Exit %1$d</string>
+    <string name="shell_output_truncated">Output truncated — open in Shells</string>
 </resources>

@@ -41,10 +41,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
 import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.model.IntegrationInfo
 import dev.eightsix.opencode.core.model.IntegrationMethod
+import dev.eightsix.opencode.core.ui.LocalDrawerController
 import dev.eightsix.opencode.core.ui.OcButton
+import dev.eightsix.opencode.core.ui.OcDrawerMenu
 import dev.eightsix.opencode.core.ui.OcGroupTitle
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcSettingRow
@@ -77,15 +80,16 @@ fun ServerSettingsScreen(
                         OcIcon(OcIcons.ArrowBack, stringResource(dev.eightsix.opencode.core.ui.R.string.action_back))
                     }
                 },
+                actions = {
+                    LocalDrawerController.current?.let { OcDrawerMenu(it) }
+                },
             )
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             LazyColumn(contentPadding = PaddingValues(start = OcDimens.sizes.rowPadH, end = OcDimens.sizes.rowPadH, bottom = 32.dp)) {
                 if (state.failed) {
-                    item(key = "failed") {
-                        OcButton(onClick = viewModel::refresh) { Text(stringResource(R.string.server_settings_partial)) }
-                    }
+                    item(key = "failed") { ServerSettingsFailure(viewModel::refresh) }
                 }
                 if (state.loading) {
                     item(key = "loading") {
@@ -178,14 +182,16 @@ private fun OfficialPlugins(
             ) {
                 OcIcon(if (open) OcIcons.ExpandLess else OcIcons.ExpandMore, null)
             }
-            if (open) {
+            dev.eightsix.opencode.core.ui.OcCollapsible(open) {
                 Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(vertical = 4.dp)) {
                     plugins.forEach {
                         Text(
                             it.id.removePrefix("opencode."),
                             Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                             style = MaterialTheme.typography.bodyMedium,
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            fontFamily =
+                                dev.eightsix.opencode.core.ui
+                                    .ocMonoFamily(),
                         )
                     }
                 }
@@ -194,4 +200,15 @@ private fun OfficialPlugins(
     }
 }
 
-private fun Modifier.animateSize(): Modifier = this.animateContentSize()
+@Composable
+private fun Modifier.animateSize(): Modifier = if (LocalReduceMotion.current) this else this.animateContentSize()
+
+/** Full error state shown when the settings could not be loaded from the server. */
+@Composable
+internal fun ServerSettingsFailure(onRetry: () -> Unit) {
+    dev.eightsix.opencode.core.ui.OcErrorState(
+        title = stringResource(dev.eightsix.opencode.core.ui.R.string.error_generic),
+        body = stringResource(R.string.server_settings_partial),
+        onRetry = onRetry,
+    )
+}

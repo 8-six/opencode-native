@@ -9,11 +9,16 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.eightsix.opencode.core.common.AppError
 import dev.eightsix.opencode.core.data.connection.ConnectionManager
 import dev.eightsix.opencode.core.model.FsEntry
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -118,6 +123,15 @@ class FilesViewModel
         init {
             load(ROOT)
             loadStatus()
+            observeChanges()
+        }
+
+        /** Refresh git status and diffs after filesystem, step or branch changes, debounced (07 §2.2). */
+        private fun observeChanges() {
+            viewModelScope.launch {
+                val conn = manager.connection(serverId) ?: return@launch
+                filesRefreshEvents(conn.events, directory).collect { loadStatus() }
+            }
         }
 
         private fun loadStatus() {
@@ -241,3 +255,20 @@ class FilesViewModel
             const val SEARCH_LIMIT = 50
         }
     }
+
+/** Events that change the file list or git status for [directory], flattened into one debounced refresh. */
+@OptIn(FlowPreview::class)
+internal fun filesRefreshEvents(
+    events: Flow<dev.eightsix.opencode.core.model.ServerEvent>,
+    directory: String,
+): Flow<Unit> =
+    events
+        .filter {
+            it.type == "filesystem.changed" ||
+                it.type == "session.step.ended" ||
+                it.type == "vcs.branch.updated"
+        }.filter { it.directory == null || it.directory == directory }
+        .debounce(REFRESH_DEBOUNCE_MS)
+        .map { Unit }
+
+internal const val REFRESH_DEBOUNCE_MS = 800L

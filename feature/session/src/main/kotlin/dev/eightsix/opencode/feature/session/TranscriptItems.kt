@@ -32,9 +32,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,6 +62,7 @@ import dev.eightsix.opencode.core.model.IdleMessage
 import dev.eightsix.opencode.core.model.Message
 import dev.eightsix.opencode.core.model.ReasoningPart
 import dev.eightsix.opencode.core.model.ShellMessage
+import dev.eightsix.opencode.core.model.ShellOutput
 import dev.eightsix.opencode.core.model.SkillMessage
 import dev.eightsix.opencode.core.model.SyntheticMessage
 import dev.eightsix.opencode.core.model.SystemMessage
@@ -69,13 +72,19 @@ import dev.eightsix.opencode.core.model.ToolContent
 import dev.eightsix.opencode.core.model.ToolPart
 import dev.eightsix.opencode.core.model.ToolState
 import dev.eightsix.opencode.core.model.UserMessage
+import dev.eightsix.opencode.core.ui.OcCodeBlock
 import dev.eightsix.opencode.core.ui.OcCollapsible
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcMarkdown
 import dev.eightsix.opencode.core.ui.groupedShape
+import dev.eightsix.opencode.core.ui.ocCodeStyle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+
+/** Reads a shell output page from [cursor]; null when no fetcher is provided. */
+val LocalShellOutputFetcher = androidx.compose.runtime.compositionLocalOf<(suspend (String, Long) -> ShellOutput?)?> { null }
 
 @Composable
 internal fun MessageItem(
@@ -110,20 +119,7 @@ internal fun MessageItem(
         }
 
         is ShellMessage -> {
-            Column(modifier) {
-                Note("$ " + message.command + if (message.status == "running") " …" else "", mono = true)
-                message.output?.output?.takeIf { it.isNotBlank() }?.let {
-                    Text(
-                        it.trimEnd(),
-                        Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontFamily = FontFamily.Monospace,
-                        maxLines = 12,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            ShellRow(message, modifier)
         }
 
         is CompactionMessage -> {
@@ -160,6 +156,84 @@ internal fun MessageItem(
         }
     }
 }
+
+@Composable
+private fun ShellRow(
+    message: ShellMessage,
+    modifier: Modifier = Modifier,
+) {
+    var output by remember(message.id) { mutableStateOf(message.output ?: ShellOutput()) }
+    val fetcher = LocalShellOutputFetcher.current
+    val currentFetcher by rememberUpdatedState(fetcher)
+    LaunchedEffect(message.id, message.status, message.shellID) {
+        if (message.status == "running" && message.shellID.isNotBlank() && currentFetcher != null) {
+            val fetch = currentFetcher ?: return@LaunchedEffect
+            followShellOutput(
+                shellId = message.shellID,
+                initial = output,
+                pollMs = SHELL_POLL_MS,
+                fetch = { id, cursor -> fetch(id, cursor) },
+                onUpdate = { output = it },
+            )
+        }
+    }
+    val exitCode = (message.exit as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
+    val statusLabel =
+        when {
+            message.status == "running" -> stringResource(R.string.session_tool_running)
+            exitCode != null -> stringResource(R.string.shell_exit, exitCode)
+            message.status == "failed" -> stringResource(R.string.session_tool_failed)
+            else -> stringResource(R.string.session_tool_done)
+        }
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                "$ " + message.command + if (message.status == "running") " …" else "",
+                Modifier.weight(1f),
+                style = ocCodeStyle(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Surface(
+                color =
+                    if (message.status == "running") {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else if (exitCode != null && exitCode != 0) {
+                        MaterialTheme.colorScheme.errorContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                shape = MaterialTheme.shapes.small,
+            ) {
+                Text(
+                    statusLabel,
+                    Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+        val shown = output.output.trimEnd()
+        if (shown.isNotEmpty()) {
+            OcCodeBlock(shown, maxHeight = 220.dp, collapseAfter = SHELL_COLLAPSED_LINES, wrapToggle = true)
+        }
+        if (output.truncated) {
+            Text(
+                stringResource(R.string.shell_output_truncated),
+                Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private const val SHELL_POLL_MS = 800L
+private const val SHELL_COLLAPSED_LINES = 12
 
 @Composable
 private fun UserBubble(
@@ -207,7 +281,13 @@ private fun Note(
         modifier.fillMaxWidth().padding(vertical = 4.dp),
         style = MaterialTheme.typography.labelLarge,
         color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        fontFamily = if (mono) FontFamily.Monospace else null,
+        fontFamily =
+            if (mono) {
+                dev.eightsix.opencode.core.ui
+                    .ocMonoFamily()
+            } else {
+                null
+            },
         maxLines = 3,
         overflow = TextOverflow.Ellipsis,
     )

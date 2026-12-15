@@ -52,11 +52,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
 import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.model.IntegrationInfo
 import dev.eightsix.opencode.core.model.IntegrationMethod
+import dev.eightsix.opencode.core.ui.LocalDrawerController
 import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcConfirmDialog
+import dev.eightsix.opencode.core.ui.OcDrawerMenu
 import dev.eightsix.opencode.core.ui.OcGroupTitle
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcRow
@@ -99,6 +102,7 @@ fun IntegrationsScreen(
                     }
                 },
                 actions = {
+                    LocalDrawerController.current?.let { OcDrawerMenu(it) }
                     dev.eightsix.opencode.core.ui.RefreshButton(
                         onClick = viewModel::refresh,
                         description = stringResource(R.string.mcp_refresh),
@@ -156,14 +160,13 @@ fun IntegrationsScreen(
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         shape = groupedShape(n, items.size),
                     ) {
-                        Column {
+                        Column(if (LocalReduceMotion.current) Modifier else Modifier.animateContentSize()) {
                             val state = stringResource(if (expanded) R.string.section_expanded else R.string.section_collapsed)
                             OcSettingRow(
                                 if (canExpand) OcIcons.Key else OcIcons.LockOpen,
                                 i.name,
                                 pluralStringResource(R.plurals.server_settings_connections, i.connections.size, i.connections.size),
                                 Modifier
-                                    .animateContentSize()
                                     .semantics { if (canExpand) stateDescription = state }
                                     .clickable(role = Role.Button) {
                                         if (canExpand) open = if (expanded) open - i.id else open + i.id else connecting = i
@@ -172,10 +175,11 @@ fun IntegrationsScreen(
                                 if (canExpand) {
                                     OcIcon(if (expanded) OcIcons.ExpandLess else OcIcons.ExpandMore, null)
                                 } else if (i.methods.any { it.type != "env" }) {
-                                    FilledTonalButton(onClick = { connecting = i }) { Text(stringResource(R.string.integration_connect)) }
+                                    dev.eightsix.opencode.core.ui
+                                        .OcButton(onClick = { connecting = i }) { Text(stringResource(R.string.integration_connect)) }
                                 }
                             }
-                            if (expanded) {
+                            dev.eightsix.opencode.core.ui.OcCollapsible(expanded) {
                                 Column(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
                                     i.connections.forEach { conn ->
                                         ConnectionRow(
@@ -393,7 +397,7 @@ internal fun ConnectDialogs(
                     }
                 }
                 connecting.methods.filter { it.type != "key" && it.type != "env" && it.id != null }.forEach { method ->
-                    FilledTonalButton(
+                    dev.eightsix.opencode.core.ui.OcButton(
                         onClick = {
                             actions.onMethod(connecting.id, method)
                             onClose()

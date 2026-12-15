@@ -57,6 +57,7 @@ class SessionInfoSheetTest {
                 )
             }
         }
+        compose.onNodeWithText("20 / 100", substring = true).assertIsDisplayed()
         compose.onNodeWithText("read").assertDoesNotExist()
         compose.onNodeWithText("test-server").assertDoesNotExist()
         compose.onNodeWithText("Tools").performClick()

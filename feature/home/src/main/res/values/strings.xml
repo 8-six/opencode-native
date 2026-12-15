@@ -6,6 +6,8 @@
     <string name="home_archived_empty">No archived sessions.</string>
     <string name="home_unarchive">Unarchive</string>
     <string name="home_unarchived">Session unarchived</string>
+    <string name="home_archive_failed">Couldn\'t update the session.</string>
+    <string name="home_archived_error">Couldn\'t load archived sessions.</string>
     <string name="home_undo">Undo</string>
     <string name="home_browse_files">Browse files</string>
     <string name="home_choose_project">Choose a project</string>

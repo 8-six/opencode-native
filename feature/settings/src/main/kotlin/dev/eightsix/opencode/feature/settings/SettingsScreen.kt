@@ -2,6 +2,8 @@ package dev.eightsix.opencode.feature.settings
 
 import android.content.Intent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -68,6 +70,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.common.OcLog
 import dev.eightsix.opencode.core.data.update.UpdateState
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
 import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.designsystem.theme.palettePreview
 import dev.eightsix.opencode.core.model.BackgroundSync
@@ -96,6 +99,7 @@ fun SettingsScreen(
     versionName: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    canGoBack: Boolean = true,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val prefs by viewModel.prefs.collectAsState()
@@ -125,7 +129,7 @@ fun SettingsScreen(
                         IconButton(onClick = drawer) {
                             OcIcon(OcIcons.Menu, stringResource(dev.eightsix.opencode.core.ui.R.string.action_open_navigation))
                         }
-                    } else {
+                    } else if (page != null || canGoBack) {
                         IconButton(onClick = { if (page != null) page = null else onBack() }) {
                             OcIcon(OcIcons.ArrowBack, stringResource(dev.eightsix.opencode.core.ui.R.string.action_back))
                         }
@@ -533,6 +537,7 @@ private fun ThemeTiles(
             val on = mode == selected
             val tileBorder by animateColorAsState(
                 if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                animationSpec = if (LocalReduceMotion.current) snap() else spring(),
                 label = "tile",
             )
             Column(
@@ -608,6 +613,7 @@ private fun PaletteRow(
                 val name = if (p == ThemePalette.Material) stringResource(R.string.settings_palette_material) else paletteName(p)
                 val border by animateColorAsState(
                     if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    animationSpec = if (LocalReduceMotion.current) snap() else spring(),
                     label = "border",
                 )
                 Column(
@@ -679,7 +685,9 @@ private fun TextSizeRow(
             Text(
                 "${drag.roundToInt()}%",
                 style = MaterialTheme.typography.labelLarge,
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                fontFamily =
+                    dev.eightsix.opencode.core.ui
+                        .ocMonoFamily(),
                 color = MaterialTheme.colorScheme.primary,
             )
         }

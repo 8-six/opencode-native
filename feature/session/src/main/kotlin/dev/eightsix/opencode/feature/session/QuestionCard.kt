@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -231,7 +232,13 @@ private fun QuestionField(
             RowDivider()
             if (field.custom) {
                 LastRow(next) {
-                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { RadioButton(customText.isNotBlank(), null) }
+                    Box(
+                        Modifier
+                            .size(48.dp)
+                            .testTag("question-custom-single")
+                            .selectable(selected = customText.isNotBlank(), role = Role.RadioButton, onClick = {}),
+                        contentAlignment = Alignment.Center,
+                    ) { RadioButton(customText.isNotBlank(), null) }
                     InlineField(
                         customText,
                         onValueChange = { text ->
@@ -282,7 +289,13 @@ private fun QuestionField(
             RowDivider()
             LastRow(next) {
                 if (field.custom) {
-                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Checkbox(customText.isNotBlank(), null) }
+                    Box(
+                        Modifier
+                            .size(48.dp)
+                            .testTag("question-custom-multi")
+                            .toggleable(value = customText.isNotBlank(), role = Role.Checkbox, onValueChange = {}),
+                        contentAlignment = Alignment.Center,
+                    ) { Checkbox(customText.isNotBlank(), null) }
                     InlineField(
                         customText,
                         onValueChange = { text -> update(selected, text) },
@@ -316,7 +329,11 @@ private fun QuestionField(
             val uri = LocalUriHandler.current
             LastRow(next) {
                 field.url?.let { url ->
-                    androidx.compose.material3.OutlinedButton(onClick = { uri.openUri(url) }, Modifier.padding(start = 12.dp)) {
+                    dev.eightsix.opencode.core.ui.OcButton(
+                        onClick = { uri.openUri(url) },
+                        modifier = Modifier.padding(start = 12.dp),
+                        variant = dev.eightsix.opencode.core.ui.OcButtonVariant.Outlined,
+                    ) {
                         Text(stringResource(R.string.form_open_link))
                     }
                 }

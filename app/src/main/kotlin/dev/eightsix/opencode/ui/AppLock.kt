@@ -91,7 +91,10 @@ fun AppLockScreen(
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(24.dp))
-            Button(onClick = onUnlock) { Text(stringResource(R.string.lock_unlock)) }
+            dev.eightsix.opencode.core.ui.OcButton(
+                onClick = onUnlock,
+                variant = dev.eightsix.opencode.core.ui.OcButtonVariant.Filled,
+            ) { Text(stringResource(R.string.lock_unlock)) }
         }
     }
 }

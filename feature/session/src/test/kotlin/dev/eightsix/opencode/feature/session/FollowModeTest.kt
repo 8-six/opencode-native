@@ -21,10 +21,12 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.data.session.TranscriptState
 import dev.eightsix.opencode.core.designsystem.theme.OpenCodeTheme
+import dev.eightsix.opencode.core.model.AssistantMessage
 import dev.eightsix.opencode.core.model.FormField
 import dev.eightsix.opencode.core.model.FormInfo
 import dev.eightsix.opencode.core.model.FormOption
 import dev.eightsix.opencode.core.model.Message
+import dev.eightsix.opencode.core.model.TextPart
 import dev.eightsix.opencode.core.model.UserMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -210,6 +212,37 @@ class FollowModeTest {
         compose.waitForIdle()
         assertEquals(0, list.firstVisibleItemIndex)
         compose.onNodeWithText("Needs your answer", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun growingLastAssistantTextStaysPinnedWhileFollowing() {
+        val state =
+            mutableStateOf(
+                transcript(
+                    messages(19) +
+                        AssistantMessage(id = "a_1", content = listOf(TextPart(text = "First line"))),
+                ),
+            )
+        val question = mutableStateOf<FormInfo?>(null)
+        lateinit var list: LazyListState
+        compose.setContent {
+            list = rememberLazyListState()
+            TestTranscript(state.value, list, question.value)
+        }
+        compose.waitForIdle()
+        compose.runOnIdle {
+            state.value =
+                transcript(
+                    messages(19) +
+                        AssistantMessage(
+                            id = "a_1",
+                            content = listOf(TextPart(text = (1..40).joinToString("\n") { "Streamed line $it" })),
+                        ),
+                )
+        }
+        compose.waitForIdle()
+        assertEquals(0, list.firstVisibleItemIndex)
+        compose.onNodeWithContentDescription(label).assertDoesNotExist()
     }
 }
 

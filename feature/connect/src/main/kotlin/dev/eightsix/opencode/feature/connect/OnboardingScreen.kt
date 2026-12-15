@@ -75,7 +75,16 @@ fun OnboardingScreen(
                                 append(steps)
                                 val start = steps.indexOf(command)
                                 if (start >= 0) {
-                                    addStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = mono), start, start + command.length)
+                                    addStyle(
+                                        SpanStyle(
+                                            fontFamily =
+                                                dev.eightsix.opencode.core.ui
+                                                    .ocMonoFamily(),
+                                            color = mono,
+                                        ),
+                                        start,
+                                        start + command.length,
+                                    )
                                 }
                             }
                         },
@@ -84,10 +93,11 @@ fun OnboardingScreen(
                     )
                 }
                 Column(Modifier.padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
+                    OcButton(
                         onClick = onScan,
                         modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
                         contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
+                        variant = dev.eightsix.opencode.core.ui.OcButtonVariant.Filled,
                     ) {
                         OcIcon(OcIcons.QrCodeScanner, null, Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MediumContainerHeight)))
                         Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(ButtonDefaults.MediumContainerHeight)))

@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
 import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.groupedShape
 import kotlinx.serialization.json.JsonArray
@@ -172,30 +173,35 @@ private fun bucketColor(index: Int): Color {
     return list[index % list.size]
 }
 
-/** The context section of the session drawer: total, cache hit, one stacked bar and per-bucket rows. */
-internal fun androidx.compose.foundation.lazy.LazyListScope.contextItems(state: ContextState) {
+/** The context usage summary (numbers plus stacked bar), always visible outside the collapsed Context section. */
+internal fun androidx.compose.foundation.lazy.LazyListScope.contextSummary(state: ContextState) {
+    val usage = state.usage ?: return
+    item(key = "ctx-head") {
+        Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                compactTokens(usage.measured) + (if (usage.limit > 0) " / " + compactTokens(usage.limit) else "") +
+                    " · " + stringResource(R.string.ctx_cached, usage.cachePercent),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Row(Modifier.fillMaxWidth().height(10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                usage.buckets.forEachIndexed { i, b ->
+                    Box(
+                        Modifier
+                            .weight(b.tokens.toFloat().coerceAtLeast(1f))
+                            .height(10.dp)
+                            .background(bucketColor(i), RoundedCornerShape(2.dp)),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The collapsible Context details: per-bucket breakdown, or the loading/failure state. */
+internal fun androidx.compose.foundation.lazy.LazyListScope.contextDetailItems(state: ContextState) {
     val usage = state.usage
     when {
         usage != null -> {
-            item(key = "ctx-head") {
-                Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        compactTokens(usage.measured) + (if (usage.limit > 0) " / " + compactTokens(usage.limit) else "") +
-                            " · " + stringResource(R.string.ctx_cached, usage.cachePercent),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    Row(Modifier.fillMaxWidth().height(10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        usage.buckets.forEachIndexed { i, b ->
-                            Box(
-                                Modifier
-                                    .weight(b.tokens.toFloat().coerceAtLeast(1f))
-                                    .height(10.dp)
-                                    .background(bucketColor(i), RoundedCornerShape(2.dp)),
-                            )
-                        }
-                    }
-                }
-            }
             bucketRows(R.string.ctx_breakdown, usage.buckets, usage)
         }
 
@@ -230,7 +236,7 @@ private fun BucketGrid(
     var all by androidx.compose.runtime.saveable
         .rememberSaveable(title) { androidx.compose.runtime.mutableStateOf(false) }
     val shown = if (all) rows else rows.take(COLLAPSED_BUCKETS)
-    Column(Modifier.fillMaxWidth().animateContentSize()) {
+    Column(Modifier.fillMaxWidth().then(if (LocalReduceMotion.current) Modifier else Modifier.animateContentSize())) {
         SectionTitle(title, compactTokens(rows.sumOf { it.tokens }))
         androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
             Column(Modifier.fillMaxWidth().padding(8.dp)) {
@@ -268,7 +274,9 @@ private fun BucketCell(
         Text(
             compactTokens(b.tokens),
             style = MaterialTheme.typography.labelLarge,
-            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            fontFamily =
+                dev.eightsix.opencode.core.ui
+                    .ocMonoFamily(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

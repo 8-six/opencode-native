@@ -57,6 +57,8 @@ import dev.eightsix.opencode.core.model.ToolState
 import dev.eightsix.opencode.core.ui.DarkSyntax
 import dev.eightsix.opencode.core.ui.Lang
 import dev.eightsix.opencode.core.ui.LightSyntax
+import dev.eightsix.opencode.core.ui.OcButton
+import dev.eightsix.opencode.core.ui.OcCodeBlock
 import dev.eightsix.opencode.core.ui.OcCollapsible
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.Syntax
@@ -75,6 +77,7 @@ import kotlinx.serialization.json.jsonObject
 
 private const val MAX_LINES = 200
 private const val MAX_DIFF_LINES = 120
+private const val READ_PREVIEW_LINES = 40
 private const val MAX_IMAGE_DIM = 1600
 private val MAX_BODY_HEIGHT = 280.dp
 private const val MAX_MARKDOWN = 20_000
@@ -322,14 +325,20 @@ fun ToolCard(
             else -> null
         }
     // While a command runs, the server streams what it printed so far in metadata.output.
-    val output = parts.text.ifEmpty { if (state is ToolState.Running) metadata?.str("output").orEmpty() else "" }
+    val output = parts.text.ifEmpty { metadata?.str("output").orEmpty() }
     val media = parts.media
     val label = toolLabel(tool.name)
     val title = label?.let { stringResource(it.title) } ?: titleOf(tool.name)
     val icon = label?.icon ?: toolIcon(kind)
     val sessionDir = LocalSessionDirectory.current
     val subtitle = subtitleOf(tool.name, kind, input)?.let { if (kind in FILE_KINDS) displayPath(it, sessionDir) else it }
-    val subtitleFont = if (subtitleIsCode(tool.name, kind, input)) FontFamily.Monospace else null
+    val subtitleFont =
+        if (subtitleIsCode(tool.name, kind, input)) {
+            dev.eightsix.opencode.core.ui
+                .ocMonoFamily()
+        } else {
+            null
+        }
     val badge = toolBadge(tool.name, input, metadata, output)
     val sheet = LocalToolDisplay.current.sheet
     val hasBody = kind == ToolKind.Todo || output.isNotBlank() || media.isNotEmpty() || input.isNotEmpty() || failed
@@ -498,95 +507,162 @@ private fun ToolBody(
     media: List<ToolMedia> = emptyList(),
 ) {
     val fileLang = Syntax.language(input.str("filePath", "path", "file"))
-    media.forEach { ToolMediaPreview(it) }
-    when (kind) {
-        ToolKind.Bash -> {
-            input.str("command")?.let { Mono("$ $it", MaterialTheme.colorScheme.primary, Syntax.language("sh")) }
-            Mono(output)
-        }
-
-        ToolKind.Write -> {
-            val written = input.str("content")
-            if (written != null) DiffLines(written.lines().map { l -> "+$l" }, fileLang) else InputLines(input, output)
-        }
-
-        ToolKind.Edit -> {
-            val old = input.str("oldString", "old_string")
-            val new = input.str("newString", "new_string")
-            if (old != null && new != null) {
-                DiffLines(old.lines().map { "-$it" } + new.lines().map { "+$it" }, fileLang)
-            } else if (output.isNotBlank()) {
-                Mono(output, lang = fileLang)
-            } else {
-                InputLines(input, output)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        media.forEach { ToolMediaPreview(it) }
+        when (kind) {
+            ToolKind.Bash -> {
+                input.str("command")?.let { OcCodeBlock("$ $it", language = Syntax.language("sh"), languageLabel = "sh") }
+                OcCodeBlock(output, maxHeight = MAX_BODY_HEIGHT)
             }
-        }
 
-        ToolKind.Todo -> {
-            Todos(input["todos"])
-        }
-
-        ToolKind.Read -> {
-            // Code Mode reports only the input of each inner call, so Read previews the file lazily when expanded.
-            val path = input.str("filePath", "path", "file")
-            val reader = LocalToolFileReader.current
-            var loaded by remember(path) { mutableStateOf<String?>(null) }
-            var attempted by remember(path) { mutableStateOf(false) }
-            LaunchedEffect(path, output, reader) {
-                if (output.isBlank() && path != null && reader != null && !attempted) {
-                    attempted = true
-                    loaded = reader(path)
-                }
-            }
-            val text = output.ifBlank { loaded.orEmpty() }
-            val numbered = remember(text) { numberedLines(text) }
-            when {
-                text.isBlank() && output.isBlank() && path != null && reader != null && !attempted -> {
-                    Mono(stringResource(R.string.info_loading))
-                }
-
-                text.isBlank() -> {
+            ToolKind.Write -> {
+                val written = input.str("content")
+                if (written != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OcCodeBlock(written, language = fileLang, lineNumbers = true, maxHeight = MAX_BODY_HEIGHT, wrapToggle = true)
+                        val path = input.str("filePath", "path", "file")
+                        val opener = dev.eightsix.opencode.core.ui.LocalPathOpener.current
+                        if (path != null && opener != null) {
+                            OcButton(onClick = { opener(path) }, variant = dev.eightsix.opencode.core.ui.OcButtonVariant.Outlined) {
+                                Text(stringResource(R.string.tool_open_file))
+                            }
+                        }
+                    }
+                } else {
                     InputLines(input, output)
                 }
+            }
 
-                numbered != null -> {
-                    NumberedCode(numbered.first, numbered.second, fileLang)
+            ToolKind.Edit -> {
+                val old = input.str("oldString", "old_string")
+                val new = input.str("newString", "new_string")
+                if (old != null && new != null) {
+                    DiffLines(old.lines().map { "-$it" } + new.lines().map { "+$it" }, fileLang)
+                } else if (output.isNotBlank()) {
+                    OcCodeBlock(output, language = fileLang, maxHeight = MAX_BODY_HEIGHT)
+                } else {
+                    InputLines(input, output)
                 }
+            }
 
-                else -> {
-                    Mono(text, lang = fileLang)
+            ToolKind.Todo -> {
+                Todos(input["todos"])
+            }
+
+            ToolKind.Read -> {
+                // Code Mode reports only the input of each inner call, so Read previews the file lazily when expanded.
+                val path = input.str("filePath", "path", "file")
+                val reader = LocalToolFileReader.current
+                val currentReader by rememberUpdatedState(reader)
+                val opener = dev.eightsix.opencode.core.ui.LocalPathOpener.current
+                var loaded by remember(path) { mutableStateOf<String?>(null) }
+                var attempted by remember(path) { mutableStateOf(false) }
+                var loading by remember(path) { mutableStateOf(false) }
+                LaunchedEffect(path, output) {
+                    if (output.isBlank() && state is ToolState.Completed && path != null && currentReader != null && !attempted) {
+                        loading = true
+                        try {
+                            val result =
+                                try {
+                                    currentReader?.invoke(path)
+                                } catch (c: kotlinx.coroutines.CancellationException) {
+                                    throw c
+                                } catch (_: Throwable) {
+                                    null
+                                }
+                            if (result != null) {
+                                loaded = result
+                                attempted = true
+                            }
+                        } finally {
+                            loading = false
+                        }
+                    }
+                }
+                val text = output.ifBlank { loaded.orEmpty() }
+                val numbered = remember(text) { numberedLines(text) }
+                when {
+                    loading -> {
+                        Text(stringResource(R.string.info_loading), style = MaterialTheme.typography.bodySmall)
+                    }
+
+                    text.isBlank() -> {
+                        InputLines(input, output)
+                    }
+
+                    numbered != null -> {
+                        OcCodeBlock(
+                            numbered.second,
+                            language = fileLang,
+                            lineNumbers = true,
+                            maxHeight = MAX_BODY_HEIGHT,
+                            wrapToggle = true,
+                        )
+                    }
+
+                    else -> {
+                        OcCodeBlock(
+                            text,
+                            language = fileLang,
+                            lineNumbers = true,
+                            collapseAfter = READ_PREVIEW_LINES,
+                            maxHeight = MAX_BODY_HEIGHT,
+                            wrapToggle = true,
+                        )
+                    }
+                }
+                if (path != null && opener != null && text.isNotBlank()) {
+                    OcButton(onClick = { opener(path) }, variant = dev.eightsix.opencode.core.ui.OcButtonVariant.Outlined) {
+                        Text(stringResource(R.string.tool_open_file))
+                    }
+                }
+            }
+
+            ToolKind.Search -> {
+                val hits = remember(output) { parseHits(output) }
+                when {
+                    hits.isNotEmpty() -> {
+                        FileHits(hits)
+                    }
+
+                    name.substringAfterLast('.').lowercase() in setOf("websearch", "codesearch") && output.isNotBlank() -> {
+                        MarkdownBox(
+                            output,
+                        )
+                    }
+
+                    else -> {
+                        InputLines(input, output)
+                    }
+                }
+            }
+
+            ToolKind.Fetch -> {
+                if (output.isNotBlank()) MarkdownBox(output) else InputLines(input, output)
+            }
+
+            ToolKind.Code -> {
+                input.str("code")?.let { OcCodeBlock(it, language = Syntax.language("ts"), maxHeight = MAX_BODY_HEIGHT) }
+                OcCodeBlock(readable(output), maxHeight = MAX_BODY_HEIGHT)
+            }
+
+            ToolKind.Question -> {
+                QuestionBody(input, state, output)
+            }
+
+            else -> {
+                if (opencodeTool(name) !=
+                    null
+                ) {
+                    OpencodeBody(name, input, output) { OcCodeBlock(it, maxHeight = MAX_BODY_HEIGHT) }
+                } else {
+                    InputLines(input, output)
                 }
             }
         }
-
-        ToolKind.Search -> {
-            val hits = remember(output) { parseHits(output) }
-            when {
-                hits.isNotEmpty() -> FileHits(hits)
-                name.substringAfterLast('.').lowercase() in setOf("websearch", "codesearch") && output.isNotBlank() -> MarkdownBox(output)
-                else -> InputLines(input, output)
-            }
+        (state as? ToolState.Error)?.error?.message?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         }
-
-        ToolKind.Fetch -> {
-            if (output.isNotBlank()) MarkdownBox(output) else InputLines(input, output)
-        }
-
-        ToolKind.Code -> {
-            input.str("code")?.let { Mono(it, lang = Syntax.language("ts")) }
-            Mono(readable(output))
-        }
-
-        ToolKind.Question -> {
-            QuestionBody(input, state, output)
-        }
-
-        else -> {
-            if (opencodeTool(name) != null) OpencodeBody(name, input, output) { Mono(it) } else InputLines(input, output)
-        }
-    }
-    (state as? ToolState.Error)?.error?.message?.takeIf { it.isNotBlank() }?.let {
-        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     }
 }
 
@@ -616,9 +692,12 @@ private fun InputLines(
     output: String,
 ) {
     if (input.isNotEmpty()) {
-        Mono(input.entries.joinToString("\n") { (k, v) -> "$k: " + ((v as? JsonPrimitive)?.contentOrNull ?: v.toString()) })
+        OcCodeBlock(
+            input.entries.joinToString("\n") { (k, v) -> "$k: " + ((v as? JsonPrimitive)?.contentOrNull ?: v.toString()) },
+            maxHeight = MAX_BODY_HEIGHT,
+        )
     }
-    Mono(output)
+    OcCodeBlock(output, maxHeight = MAX_BODY_HEIGHT)
 }
 
 @Composable
@@ -659,7 +738,7 @@ private fun QuestionBody(
             }
 
             else -> {
-                Mono(output)
+                OcCodeBlock(output, maxHeight = MAX_BODY_HEIGHT)
             }
         }
     }
@@ -762,41 +841,6 @@ private fun decodeImage(bytes: ByteArray): ImageBitmap? {
     while (maxDim / sample > MAX_IMAGE_DIM) sample *= 2
     val options = BitmapFactory.Options().apply { inSampleSize = sample }
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
-}
-
-@Composable
-private fun Mono(
-    text: String,
-    color: Color = Color.Unspecified,
-    lang: Lang? = null,
-) {
-    if (text.isBlank()) return
-    val lines = text.lines()
-    val shown =
-        if (lines.size >
-            MAX_LINES
-        ) {
-            lines.take(MAX_LINES).joinToString("\n") + "\n… +" + (lines.size - MAX_LINES) + " lines"
-        } else {
-            text
-        }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = MaterialTheme.shapes.small) {
-        val scroll = rememberScrollState()
-        Text(
-            rememberHighlighted(shown, lang),
-            Modifier
-                .fillMaxWidth()
-                .heightIn(max = MAX_BODY_HEIGHT)
-                .containedScroll(scroll)
-                .verticalScroll(scroll)
-                .horizontalScroll(rememberScrollState())
-                .padding(12.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            fontFamily = FontFamily.Monospace,
-            color = color,
-            softWrap = false,
-        )
-    }
 }
 
 @Composable

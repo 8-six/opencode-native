@@ -210,19 +210,19 @@ Each lives in `components/`, has a `@Preview` (light, dark, font 2.0, RTL) and a
 
 | Component | Built on | Spec |
 | --- | --- | --- |
-| `OcTopBar` | `TopAppBar` / `MediumFlexibleTopAppBar` / `LargeFlexibleTopAppBar` | params: title, subtitle?, navigation (Back/Menu/None), actions (max 2 icons + overflow), scrollBehavior. Subtitle uses `titleSmall`/`onSurfaceVariant`. |
+| `OcTopBar` | `TopAppBar` / `MediumFlexibleTopAppBar` / `LargeFlexibleTopAppBar` | variants Standard/MediumFlexible/LargeFlexible; params: title slot, subtitle?, navigationIcon slot, actions slot, scrollBehavior. Subtitle uses `titleSmall`/`onSurfaceVariant`. |
 | `OcRow` / `OcSettingRow` | Row + optional leading/trailing | the row used by every list: title, supporting, leading icon/badge/avatar, trailing control, `titleColor`/`titleFont` for status rows; density tokens (01 §8). `ListItem` is banned outside core/ui. |
 | `OcButton` | `Button` (tonal/filled/outlined) | every action button; no `TextButton` ghost buttons (banned by `scripts/audit.sh`). Icon actions use tonal `IconButton` containers. |
 | `OcChoiceCards` / `OcChoiceCardsMultiple` / `OcChoiceDropdown` | `Surface` + `selectable`/`toggleable` | one tinted card per option, primary outline + check on the selected one; radio/checkbox semantics; `OcChoiceDropdown` folds the cards open below the current-value row. |
 | `OcSectionHeader` | `Text` | labelLargeEmphasized, primary, 16dp start, 8dp bottom, semantics heading |
-| `OcEmptyState` | Column | 96dp `MaterialShapes.Cookie9Sided` container (primaryContainer) with 40dp icon, title, body, optional primary `Button` + text button |
-| `OcErrorState` | Column | same layout with `errorContainer` shape `SoftBurst`; actions Retry + Details (opens `OcErrorDetailsSheet`) |
+| `OcEmptyState` | Column | 96dp `MaterialShapes.Cookie9Sided` container (primaryContainer) with 40dp icon, title, body, optional filled `OcButton` + `TextButton` actions |
+| `OcErrorState` | Column | same layout with `errorContainer` shape `SoftBurst`; optional filled `OcButton` retry and text Details action |
 | `OcSkeleton` | Box | §5.3 M15; variants: ListRow, Message, Paragraph(lines) |
 | `OcStatusChip` | `AssistChip`-like `Surface` | states: Connected (success), Connecting (LoadingIndicator 16dp), Offline (error), Reconnecting; M13 |
 | `OcAvatar` | Box + shape | kinds: Project(icon url/letter), Agent(color), Provider(icon), Model(provider icon); sizes 24/32/40/56 |
-| `OcCodeBlock` | `SelectionContainer` + horizontal scroll | single mono style, syntax highlight (10 §8), optional line-number gutter, header with language label and copy action. Used by markdown code blocks, file viewer, tool cards. |
+| `OcCodeBlock` | `SelectionContainer` + horizontal scroll | single mono style (`ocCodeStyle()`/`ocMonoFamily()`), syntax highlight (10 §8), optional line-number gutter, header with language label and copy action, optional `collapseAfter` with "Show all", `maxHeight` and `wrapToggle`. Used by markdown code blocks, file viewer, tool cards. |
 | `OcDiffView` | unified diff view | single mono style, old/new gutter, added/removed tints, header with file label, scrolls both ways; used by ChangesSheet and tool diffs. |
-| `OcMarkdown` | custom renderer (10 §8) | CommonMark + GFM tables (full width, weighted columns, side scroll only below 96dp per column), task lists, strikethrough, autolinks; headings expose `heading()` semantics; code → OcCodeBlock; https links open directly, other schemes confirm via OcConfirmDialog; images via Coil; math (KaTeX-subset via `jlatexmath`), mermaid shown as code with "Render" action (WebView, offline bundle) |
+| `OcMarkdown` | custom renderer (10 §8) | CommonMark + GFM tables (full width, weighted columns, side scroll only below 80dp per column), task lists, strikethrough, autolinks; headings expose `heading()` semantics; code → OcCodeBlock; https links open directly, other schemes confirm via OcConfirmDialog; images via Coil; math (KaTeX-subset via `jlatexmath`), mermaid shown as code with "Render" action (WebView, offline bundle) |
 | `OcToolRow` | `Surface` + `AnimatedContent` | 06 §3.5 |
 | `OcRequestDock` | `Surface` | 06 §5 |
 | `OcComposer` | custom | 06 §4 |

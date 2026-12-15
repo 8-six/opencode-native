@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
@@ -52,8 +53,43 @@ data class Overview(
     val latency: List<Int?> = emptyList(),
     val stats: UsageStats? = null,
     val config: kotlinx.serialization.json.JsonObject? = null,
-    val shells: List<String> = emptyList(),
+    val shells: List<ShellOption> = emptyList(),
 )
+
+/** One registered shell from `GET /api/config/shell`: executable path, display name and acceptability. */
+data class ShellOption(
+    val path: String,
+    val name: String? = null,
+    val acceptable: Boolean? = null,
+)
+
+/** Parses the shell list; plain strings are paths, objects keep path, optional name and acceptable. */
+internal fun parseShells(response: JsonElement): List<ShellOption> {
+    val list =
+        (response as? kotlinx.serialization.json.JsonArray)
+            ?: ((response as? kotlinx.serialization.json.JsonObject)?.get("data") as? kotlinx.serialization.json.JsonArray)
+            ?: return emptyList()
+    return list.mapNotNull {
+        when (it) {
+            is kotlinx.serialization.json.JsonPrimitive -> {
+                it.contentOrNull?.takeIf { s -> s.isNotBlank() }?.let { path -> ShellOption(path = path) }
+            }
+
+            is kotlinx.serialization.json.JsonObject -> {
+                val path = it["path"]?.jsonPrimitive?.contentOrNull?.takeIf { s -> s.isNotBlank() } ?: return@mapNotNull null
+                ShellOption(
+                    path = path,
+                    name = it["name"]?.jsonPrimitive?.contentOrNull?.takeIf { s -> s.isNotBlank() },
+                    acceptable = it["acceptable"]?.jsonPrimitive?.booleanOrNull,
+                )
+            }
+
+            else -> {
+                null
+            }
+        }
+    }
+}
 
 data class UsageStats(
     val sessions: Int,
@@ -352,20 +388,6 @@ class ServerSettingsViewModel
                 }
             }
             return kotlinx.serialization.json.JsonObject(merged)
-        }
-
-        private fun parseShells(response: JsonElement): List<String> {
-            val list =
-                (response as? kotlinx.serialization.json.JsonArray)
-                    ?: ((response as? kotlinx.serialization.json.JsonObject)?.get("data") as? kotlinx.serialization.json.JsonArray)
-                    ?: return emptyList()
-            return list.mapNotNull {
-                when (it) {
-                    is kotlinx.serialization.json.JsonPrimitive -> it.contentOrNull
-                    is kotlinx.serialization.json.JsonObject -> (it["path"] ?: it["name"])?.jsonPrimitive?.contentOrNull
-                    else -> null
-                }
-            }
         }
 
         private companion object {

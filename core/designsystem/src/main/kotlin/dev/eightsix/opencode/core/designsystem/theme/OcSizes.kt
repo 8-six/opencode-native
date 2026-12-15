@@ -35,7 +35,7 @@ fun sizesFor(density: UiDensity): OcSizes =
                 rowPadH = 16.dp,
                 iconGap = 16.dp,
                 sectionTop = 16.dp,
-                drawerItem = 40.dp,
+                drawerItem = 48.dp,
             )
         }
 

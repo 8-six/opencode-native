@@ -35,14 +35,17 @@ Window size classes from `currentWindowAdaptiveInfo()` (`material-expressive-ski
 
 | Class (width) | Top-level nav | Home + Session | Panels |
 | --- | --- | --- | --- |
-| Compact (< 600dp) | `ModalNavigationDrawer` opened from the top-bar Menu; destinations: Sessions/Home, Files, Terminal, Server settings, MCP, Integrations (when a server is active), Servers, Settings | Home is root; separate destinations | `ModalBottomSheet` (peek 50%, expand full) or `SessionPanel` route for Terminal/File/Diff |
+| Compact (< 600dp) | `ModalNavigationDrawer` opened from the top-bar Menu; destinations: Sessions/Home, Server settings, MCP, Integrations (when a server is active), Files (when a project directory is known), Terminal (inside a session), Servers, Settings | Home is root; separate destinations | `ModalBottomSheet` (peek 50%, expand full) or `SessionPanel` route for Terminal/File/Diff |
 | Medium (600–839) | same modal drawer | list-detail: sessions list (360dp) + session | sheet (Terminal/Files full route) |
 | Expanded (≥ 840dp) | `PermanentNavigationDrawer` with the same destinations and drawer density (`OcSizes.drawerItem`) | list-detail (list 360dp) | panel (360–480dp, user-resizable drag handle) |
 | Large/XL (≥ 1200) | permanent drawer | list (400dp) + session | panel 480dp default |
 
 The drawer header shows the app name/version; sections are destination groups with empty sections
-hidden. Root screens (Home, Servers, Settings) open the drawer from the top-bar Menu icon;
-sub-screens (session Files/Terminal) include their contextual destinations.
+hidden. Root and sub-screens where the drawer applies show a Menu icon in the top bar (never on
+Onboarding, Add server or Edit server). Files and Terminal are contextual rows: Terminal appears in
+session/terminal routes and Files appears once a project directory is known or the Files route is open.
+Drawer choices leave a root under the destination (Home of the active server, else Servers), so Back
+never empties the stack.
 
 - Use Nav3 `ListDetailSceneStrategy` / `SupportingPaneSceneStrategy` from
   `compose-material3-adaptive-navigation3`; entries annotate `metadata = ListDetailSceneStrategy.listPane()` /

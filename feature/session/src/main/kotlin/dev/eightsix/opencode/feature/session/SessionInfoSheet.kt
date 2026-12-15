@@ -39,6 +39,7 @@ import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.model.SessionInfo
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcStatCard
 
 /** The one drawer for a session: name (editable), facts, context usage and the timeline. Opens from the app bar title. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,13 +69,13 @@ fun SessionInfoSheet(
             item(key = "facts") {
                 Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Stat(stringResource(R.string.info_messages), messageCount.toString(), Modifier.weight(1f))
-                        Stat(
+                        OcStatCard(stringResource(R.string.info_messages), messageCount.toString(), Modifier.weight(1f))
+                        OcStatCard(
                             stringResource(R.string.info_tokens),
                             compactTokens(session?.tokens?.total?.toLong() ?: 0L),
                             Modifier.weight(1f),
                         )
-                        Stat(
+                        OcStatCard(
                             stringResource(R.string.info_cost),
                             String.format(java.util.Locale.US, "$%.2f", session?.cost ?: 0.0),
                             Modifier.weight(1f),
@@ -84,21 +85,24 @@ fun SessionInfoSheet(
                     Fact(OcIcons.FolderOpen, session?.location?.directory.orEmpty())
                 }
             }
+            contextSummary(context)
             item(key = "ctx-title") {
                 SectionHeader(stringResource(R.string.info_context_setup), contextOpen) { contextOpen = !contextOpen }
             }
-            if (contextOpen) contextItems(context)
+            if (contextOpen) contextDetailItems(context)
             item(key = "tools-title") {
                 SectionHeader(stringResource(R.string.info_tools), toolsOpen) { toolsOpen = !toolsOpen }
             }
-            if (toolsOpen) {
-                item(key = "tools") { SessionTools(context) }
+            item(key = "tools") {
+                dev.eightsix.opencode.core.ui
+                    .OcCollapsible(toolsOpen) { SessionTools(context) }
             }
             item(key = "mcp-title") {
                 SectionHeader(stringResource(R.string.info_mcp), mcpOpen) { mcpOpen = !mcpOpen }
             }
-            if (mcpOpen) {
-                item(key = "mcp") { LocationMcpServers(context) }
+            item(key = "mcp") {
+                dev.eightsix.opencode.core.ui
+                    .OcCollapsible(mcpOpen) { LocationMcpServers(context) }
             }
             item(key = "tl-title") {
                 SectionHeader(stringResource(R.string.timeline_title), timelineOpen) { timelineOpen = !timelineOpen }
@@ -206,20 +210,6 @@ private fun LocationMcpServers(context: ContextState) {
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun Stat(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-) {
-    Surface(modifier, color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 1)
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -89,7 +89,9 @@ import dev.eightsix.opencode.core.data.terminal.TermSnapshot
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.model.PtyInfo
 import dev.eightsix.opencode.core.model.ShellInfo
+import dev.eightsix.opencode.core.ui.LocalDrawerController
 import dev.eightsix.opencode.core.ui.OcButton
+import dev.eightsix.opencode.core.ui.OcDrawerMenu
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcTopBar
@@ -121,6 +123,9 @@ fun TerminalScreen(
                     IconButton(onClick = { if (open) viewModel.closeOpen() else onBack() }) {
                         OcIcon(OcIcons.ArrowBack, stringResource(dev.eightsix.opencode.core.ui.R.string.action_back))
                     }
+                },
+                actions = {
+                    LocalDrawerController.current?.let { OcDrawerMenu(it) }
                 },
             )
         },
@@ -287,7 +292,9 @@ private fun ShellList(
                         }
                     },
                     titleMaxLines = 1,
-                    titleFont = FontFamily.Monospace,
+                    titleFont =
+                        dev.eightsix.opencode.core.ui
+                            .ocMonoFamily(),
                 )
             }
         }
@@ -328,7 +335,9 @@ private fun OutputView(raw: String) {
     Text(
         output,
         Modifier.fillMaxSize().verticalScroll(scroll).padding(12.dp),
-        fontFamily = FontFamily.Monospace,
+        fontFamily =
+            dev.eightsix.opencode.core.ui
+                .ocMonoFamily(),
         style = MaterialTheme.typography.bodySmall,
     )
 }
@@ -407,7 +416,14 @@ private fun TerminalView(
     val currentInput by rememberUpdatedState(onInput)
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    val style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = FONT, lineHeight = LINE)
+    val style =
+        TextStyle(
+            fontFamily =
+                dev.eightsix.opencode.core.ui
+                    .ocMonoFamily(),
+            fontSize = FONT,
+            lineHeight = LINE,
+        )
     val cell = remember(style) { measurer.measure("W".repeat(20), style).size.width / 20f }
     val lineDp = with(density) { LINE.toDp() }
     val listState = rememberLazyListState()
@@ -530,7 +546,7 @@ private fun TerminalView(
         ) {
             FilterChip(ctrl, { ctrl = !ctrl }, label = { Text(stringResource(R.string.terminal_ctrl)) })
             ExtraKeys.forEach { (label, seq, app) ->
-                FilledTonalButton(
+                OcButton(
                     onClick = { currentInput(if (term.appCursor && app != null) app else seq) },
                     contentPadding = PaddingValues(horizontal = 12.dp),
                 ) { Text(label) }

@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.userMessage
@@ -122,22 +123,27 @@ fun EditServerScreen(
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             )
-            Button(
+            OcButton(
                 onClick = { viewModel.saveEdit(name, urls, username, password) },
                 enabled = !state.busy && urls.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
+                variant = dev.eightsix.opencode.core.ui.OcButtonVariant.Filled,
             ) {
                 Text(stringResource(R.string.edit_save))
             }
-            OutlinedButton(
+            OcButton(
                 onClick = { viewModel.testEdit(urls, username, password) },
                 enabled = !state.busy,
                 modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
+                variant = dev.eightsix.opencode.core.ui.OcButtonVariant.Outlined,
             ) {
                 Text(stringResource(R.string.edit_test))
             }
             state.testVersion?.let { Text(stringResource(R.string.edit_test_ok, it), color = MaterialTheme.colorScheme.primary) }
-            state.error?.let { Text(it.userMessage(), color = MaterialTheme.colorScheme.error) }
+            state.error?.let {
+                dev.eightsix.opencode.core.ui
+                    .OcErrorCard(it.userMessage())
+            }
         }
     }
 }

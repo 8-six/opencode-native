@@ -38,8 +38,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.model.McpServer
+import dev.eightsix.opencode.core.ui.LocalDrawerController
 import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcConfirmDialog
+import dev.eightsix.opencode.core.ui.OcDrawerMenu
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcRow
@@ -89,6 +91,7 @@ internal fun McpContent(
                     IconButton(onClick = onBack) { OcIcon(OcIcons.ArrowBack, stringResource(UiR.string.action_back)) }
                 },
                 actions = {
+                    LocalDrawerController.current?.let { OcDrawerMenu(it) }
                     dev.eightsix.opencode.core.ui
                         .RefreshButton(onClick = onRefresh, description = stringResource(R.string.mcp_refresh), loading = state.loading)
                 },

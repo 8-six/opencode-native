@@ -5,4 +5,5 @@ plugins {
 dependencies {
     implementation(libs.androidx.browser)
     implementation(libs.androidx.activity.compose)
+    testImplementation(libs.okhttp.mockwebserver)
 }

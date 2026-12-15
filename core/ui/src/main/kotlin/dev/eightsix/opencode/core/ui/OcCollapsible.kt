@@ -1,6 +1,8 @@
 package dev.eightsix.opencode.core.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -61,3 +63,27 @@ fun OcCollapsible(
 
 private const val EXPAND_MS = 240
 private const val FADE_MS = 120
+
+/** Explicit visibility animation kept in core/ui so feature modules never call AnimatedVisibility directly. */
+@Composable
+fun OcAnimatedVisibility(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    enter: EnterTransition = fadeIn(),
+    exit: ExitTransition = fadeOut(),
+    content: @Composable () -> Unit,
+) {
+    AnimatedVisibility(visible, modifier, enter, exit) { content() }
+}
+
+/** State-driven visibility animation for popups and transitions that start in a remembered state. */
+@Composable
+fun OcAnimatedVisibility(
+    visibleState: MutableTransitionState<Boolean>,
+    modifier: Modifier = Modifier,
+    enter: EnterTransition = fadeIn(),
+    exit: ExitTransition = fadeOut(),
+    content: @Composable () -> Unit,
+) {
+    AnimatedVisibility(visibleState = visibleState, modifier = modifier, enter = enter, exit = exit) { content() }
+}

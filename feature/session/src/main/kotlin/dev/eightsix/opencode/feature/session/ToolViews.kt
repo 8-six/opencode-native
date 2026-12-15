@@ -228,14 +228,18 @@ internal fun FileHits(hits: List<FileHit>) {
                         Text(
                             number.padStart(4),
                             style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily =
+                                dev.eightsix.opencode.core.ui
+                                    .ocMonoFamily(),
                             color = MaterialTheme.colorScheme.outline,
                         )
                         Text(
                             text.trim(),
                             Modifier.padding(start = 8.dp),
                             style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily =
+                                dev.eightsix.opencode.core.ui
+                                    .ocMonoFamily(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -266,42 +270,6 @@ internal fun numberedLines(output: String): Pair<String, String>? {
             .map { NUMBERED.find(it) ?: return null }
     if (rows.isEmpty()) return null
     return rows.joinToString("\n") { it.groupValues[1] } to rows.joinToString("\n") { it.groupValues[2] }
-}
-
-/** Code with a line-number gutter that scrolls with it. */
-@Composable
-internal fun NumberedCode(
-    numbers: String,
-    code: String,
-    lang: Lang?,
-) {
-    val scroll = rememberScrollState()
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = MaterialTheme.shapes.small) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(max = BODY_MAX)
-                .containedScroll(scroll)
-                .verticalScroll(scroll)
-                .padding(vertical = 12.dp),
-        ) {
-            Text(
-                numbers,
-                Modifier.padding(start = 12.dp, end = 12.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.outline,
-                softWrap = false,
-            )
-            Text(
-                rememberHighlighted(code, lang),
-                Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(end = 12.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                fontFamily = FontFamily.Monospace,
-                softWrap = false,
-            )
-        }
-    }
 }
 
 /** Arguments as label / value rows, for calls without a richer view. */
@@ -406,7 +374,9 @@ private fun ModelRow(model: JsonObject) {
             Text(
                 listOfNotNull(model.text("id")?.substringAfter('/'), status).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
+                fontFamily =
+                    dev.eightsix.opencode.core.ui
+                        .ocMonoFamily(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.MiddleEllipsis,

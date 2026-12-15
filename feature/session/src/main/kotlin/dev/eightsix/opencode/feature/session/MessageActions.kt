@@ -214,9 +214,9 @@ internal fun AssistantFooter(
     val names = LocalModelNames.current
     val meta =
         buildList {
-            message.model?.let { add(names[it.id] ?: modelLabel(it.id)) }
-            message.time.completed?.let { done -> if (done > message.time.created) add(messageDuration(done - message.time.created)) }
             message.cost?.takeIf { it > 0 }?.let { add(String.format(java.util.Locale.US, "$%.4f", it).trimEnd('0').trimEnd('.')) }
+            message.time.completed?.let { done -> if (done > message.time.created) add(messageDuration(done - message.time.created)) }
+            message.model?.let { add(names[it.id] ?: modelLabel(it.id)) }
         }.joinToString(" · ")
     Row(modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.runtime.CompositionLocalProvider(
@@ -235,7 +235,7 @@ internal fun AssistantFooter(
             Modifier.weight(1f).padding(start = 4.dp, end = 4.dp),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = androidx.compose.ui.text.style.TextAlign.End,
         )

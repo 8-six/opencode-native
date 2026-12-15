@@ -146,23 +146,43 @@ class SessionViewModel
             )
         }
 
-        /** Reads up to 64 KiB of a text file for a tool preview; null for binary or unreadable files. */
+        /** Reads up to 64 KiB of a text file for a tool preview; null for binary, outside-base or unreadable files. */
         suspend fun readToolFile(path: String): String? {
             val api = manager.connections.value[serverId]?.api ?: manager.connection(serverId)?.api ?: return null
             val directory =
                 state.value.session
                     ?.location
                     ?.directory ?: return null
-            val base = directory.trimEnd('/')
-            val relative =
-                when {
-                    path.startsWith("$base/") -> path.removePrefix("$base/")
-                    path.startsWith("/") -> path.trimStart('/')
-                    else -> path
+            val relative = toolFileRelativePath(directory, path) ?: return null
+            val bytes =
+                try {
+                    api.fsRead(directory, relative, range = "bytes=0-65535")
+                } catch (c: kotlinx.coroutines.CancellationException) {
+                    throw c
+                } catch (_: Exception) {
+                    return null
                 }
-            val bytes = runCatching { api.fsRead(directory, relative, range = "bytes=0-65535") }.getOrNull() ?: return null
             if (bytes.any { it == 0.toByte() }) return null
             return bytes.decodeToString()
+        }
+
+        /** Reads one page of shell output from [cursor] for a running ShellMessage. */
+        suspend fun readShellOutput(
+            shellId: String,
+            cursor: Long,
+        ): dev.eightsix.opencode.core.model.ShellOutput? {
+            val api = manager.connections.value[serverId]?.api ?: manager.connection(serverId)?.api ?: return null
+            val directory =
+                state.value.session
+                    ?.location
+                    ?.directory ?: return null
+            return try {
+                api.shellOutput(directory, shellId, cursor)
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (_: Exception) {
+                null
+            }
         }
 
         fun send(
@@ -438,3 +458,16 @@ class SessionViewModel
             }
         }
     }
+
+/** Maps a tool file path to the session-base relative path; absolute paths outside the base return null. */
+internal fun toolFileRelativePath(
+    directory: String,
+    path: String,
+): String? {
+    val base = directory.trimEnd('/')
+    return when {
+        path.startsWith("$base/") -> path.removePrefix("$base/")
+        path.startsWith("/") -> null
+        else -> path.removePrefix("./")
+    }
+}

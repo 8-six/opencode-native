@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -78,8 +79,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
 import dev.eightsix.opencode.core.model.FsEntry
+import dev.eightsix.opencode.core.ui.LocalDrawerController
 import dev.eightsix.opencode.core.ui.OcButton
+import dev.eightsix.opencode.core.ui.OcDrawerMenu
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.Syntax
@@ -173,6 +177,7 @@ private fun TreePane(
                     }
                 },
                 actions = {
+                    LocalDrawerController.current?.let { OcDrawerMenu(it) }
                     dev.eightsix.opencode.core.ui
                         .RefreshButton(onClick = actions.refresh, description = stringResource(R.string.files_refresh))
                 },
@@ -202,7 +207,9 @@ private fun TreePane(
                                 Text(
                                     pickedPath,
                                     style = MaterialTheme.typography.labelMedium,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily =
+                                        dev.eightsix.opencode.core.ui
+                                            .ocMonoFamily(),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.MiddleEllipsis,
@@ -210,12 +217,14 @@ private fun TreePane(
                             }
                         }
                         state.createError?.let {
-                            Text(it.userMessage(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            dev.eightsix.opencode.core.ui
+                                .OcErrorCard(it.userMessage())
                         }
-                        Button(
+                        OcButton(
                             onClick = { picked?.let { onCreate(resolveProjectDirectory(state.directory, it)) } },
                             enabled = pickedPath != null && !state.creating,
                             modifier = Modifier.fillMaxWidth(),
+                            variant = dev.eightsix.opencode.core.ui.OcButtonVariant.Filled,
                         ) {
                             if (state.creating) {
                                 LoadingIndicator(Modifier.size(18.dp))
@@ -406,7 +415,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.changedItems(state: F
 }
 
 @Composable
-private fun TreeRow(
+internal fun TreeRow(
     entry: FsEntry,
     depth: Int,
     expanded: Boolean,
@@ -464,19 +473,21 @@ private fun TreeRow(
         )
         if (selected) OcIcon(OcIcons.Check, null, Modifier.size(18.dp))
         // A folder with changed files inside: a dot in the change colour, so it shows even when the name is ignored or selected.
-        if (directoryChange != null && change == null) Box(Modifier.size(8.dp).background(directoryChange.color, CircleShape))
+        if (directoryChange != null && change == null) {
+            Box(Modifier.size(8.dp).background(directoryChange.color, CircleShape).testTag("tree-row-dot"))
+        }
         if (change != null) {
             if (status.additions + status.deletions > 0) {
                 Text(
                     "+${status.additions} -${status.deletions}",
                     style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily =
+                        dev.eightsix.opencode.core.ui
+                            .ocMonoFamily(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Text(change.letter, style = MaterialTheme.typography.labelLarge, color = change.color)
-        } else if (directoryChange != null) {
-            Box(Modifier.size(6.dp).background(directoryChange.color, CircleShape))
         }
     }
 }
@@ -488,7 +499,7 @@ private fun GitSummary(state: FilesState) {
     val adds = state.status.values.sumOf { it.additions }
     val dels = state.status.values.sumOf { it.deletions }
     Row(
-        Modifier.fillMaxWidth().animateContentSize(),
+        Modifier.fillMaxWidth().then(if (LocalReduceMotion.current) Modifier else Modifier.animateContentSize()),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -497,7 +508,9 @@ private fun GitSummary(state: FilesState) {
             branch,
             Modifier.weight(1f, fill = false),
             style = MaterialTheme.typography.labelLarge,
-            fontFamily = FontFamily.Monospace,
+            fontFamily =
+                dev.eightsix.opencode.core.ui
+                    .ocMonoFamily(),
             maxLines = 1,
             overflow = TextOverflow.MiddleEllipsis,
         )
@@ -515,19 +528,25 @@ private fun GitSummary(state: FilesState) {
             Text(
                 "${state.status.size}",
                 style = MaterialTheme.typography.labelMedium,
-                fontFamily = FontFamily.Monospace,
+                fontFamily =
+                    dev.eightsix.opencode.core.ui
+                        .ocMonoFamily(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 "+$adds",
                 style = MaterialTheme.typography.labelMedium,
-                fontFamily = FontFamily.Monospace,
+                fontFamily =
+                    dev.eightsix.opencode.core.ui
+                        .ocMonoFamily(),
                 color = changeStyle("added").color,
             )
             Text(
                 "-$dels",
                 style = MaterialTheme.typography.labelMedium,
-                fontFamily = FontFamily.Monospace,
+                fontFamily =
+                    dev.eightsix.opencode.core.ui
+                        .ocMonoFamily(),
                 color = changeStyle("deleted").color,
             )
         }
@@ -624,7 +643,7 @@ internal fun fileIcon(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PreviewPane(
+internal fun PreviewPane(
     preview: FilePreview,
     onBack: () -> Unit,
     onRetry: () -> Unit,
@@ -699,11 +718,17 @@ private fun PreviewPane(
                 }
 
                 preview.binary -> {
-                    Notice(stringResource(R.string.files_binary))
+                    dev.eightsix.opencode.core.ui.OcEmptyState(
+                        icon = OcIcons.Description,
+                        text = stringResource(R.string.files_binary),
+                    )
                 }
 
                 text.isNullOrEmpty() -> {
-                    Notice(stringResource(R.string.files_empty_file))
+                    dev.eightsix.opencode.core.ui.OcEmptyState(
+                        icon = OcIcons.Description,
+                        text = stringResource(R.string.files_empty_file),
+                    )
                 }
 
                 else -> {

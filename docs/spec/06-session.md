@@ -90,7 +90,7 @@ bottom, Panels, Stop (if busy), Compose (expands composer & focuses). Expand/col
 | `synthetic` | `SystemNoteRow` (muted, `info` icon, description as title, text collapsible) |
 | `system` | `SystemNoteRow` |
 | `skill` | `SkillRow`: `auto_awesome` icon + "Skill · *name*" + expandable text (markdown) |
-| `shell` | `ShellRow`: terminal glyph `$ command`, status chip (running spinner / exit code success|error / timeout / killed), output in `OcCodeBlock` (mono, max 12 lines collapsed, "Show all"), truncated notice "Output truncated — open in Shells"; the row reads status and output from the ShellMessage payload |
+| `shell` | `ShellRow`: terminal glyph `$ command`, status chip (Running / Exit N with error container on non-zero / Failed / Done), output in `OcCodeBlock` (mono, max 12 lines collapsed, "Show all"), truncated notice "Output truncated — open in Shells"; while running it polls `shellOutput(cursor)` incrementally and appends pages |
 | `compaction` (running/completed/failed) | `CompactionRow`: divider-like row with `compress` icon "Compacting history…" (LoadingIndicator) / "History compacted" (expand shows summary markdown) / failed (error) |
 | `idle` | `TurnEndRow`: only when outcome ≠ succeeded: compact "Session interrupted" divider when interrupted (deduplicated with the preceding assistant interruption) or error card; succeeded idle renders nothing (but drives unread & notifications). An assistant turn with an aborted/interrupted error or interrupted tool shows one compact "Session interrupted" divider in the compacted-context style instead of red error cards; "Continuing after restart" messages remain quiet notes. |
 | `agent-switched` | `MarkerRow` "Switched to *agent*" with agent avatar |
@@ -126,10 +126,10 @@ completed → duration `labelSmall`, error → `error` icon. Tap expands (M7) to
 
 | Tool (name) | Collapsed title | Expanded body |
 | --- | --- | --- |
-| `bash` | `$ <input.command>` (mono, 1 line) | command + output (`metadata.output`, shown live while Running as well as when finished, else text content) in OcCodeBlock; exit code chip; description |
-| `read` | "Read `path`" (+ line range) | first 40 lines of file content (Tool.FileContent/text) with line numbers; "Open file" |
-| `write` | "Write `path`" | content preview as code with language from extension; "Open file" |
-| `edit` / `patch` / `multiedit` | "Edit `path`  +a −r" (counts from metadata diff) | `OcDiffView` of `metadata.diff` (unified) or before/after; "Open in Review" |
+| `bash` | `$ <input.command>` (mono, 1 line; description replaces it when present) | command + output (`metadata.output` when content text is empty, in Running, Completed and Error states) in `OcCodeBlock` |
+| `read` | "Read `path`" (+ line range) | first 40 lines of file content (Tool.FileContent/text), or lazily read from the session base for Completed calls, with line numbers and "Show all"; "Open file" |
+| `write` | "Write `path`" | content preview as numbered code with language from extension and wrap toggle; "Open file" |
+| `edit` / `patch` / `multiedit` | "Edit `path`" | `OcDiffView` of before/after strings or output text in `OcCodeBlock` |
 | `glob` / `grep` / `list` | "Search `pattern`" · N results | result list (paths tappable → FileViewer at line) |
 | `webfetch` | "Fetch `host`" | URL, format, size, first 30 lines |
 | `websearch` | "Search web: `query`" | result cards (title, url, snippet) |

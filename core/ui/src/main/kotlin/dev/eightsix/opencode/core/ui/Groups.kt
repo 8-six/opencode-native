@@ -142,37 +142,3 @@ fun <T> LazyListScope.groupSection(
         ) { content(items[i]) }
     }
 }
-
-/** Centered empty state: icon badge, one line of text and an optional action. */
-@Composable
-fun OcEmptyState(
-    icon: Int,
-    text: String,
-    modifier: Modifier = Modifier,
-    actionLabel: String? = null,
-    onAction: (() -> Unit)? = null,
-) {
-    Column(
-        modifier.fillMaxWidth().padding(horizontal = OcDimens.xxl, vertical = OcDimens.xxl),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(OcDimens.l),
-    ) {
-        Box(
-            Modifier.size(EMPTY_BADGE).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSecondaryContainer) { OcIcon(icon, null) }
-        }
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-        if (actionLabel != null && onAction != null) {
-            androidx.compose.material3.FilledTonalButton(onClick = onAction) { Text(actionLabel) }
-        }
-    }
-}
-
-private val EMPTY_BADGE = 56.dp

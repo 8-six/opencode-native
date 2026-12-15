@@ -26,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -144,7 +143,9 @@ private fun DiffRow(diff: FileDiff) {
                 Text(
                     name,
                     style = MaterialTheme.typography.bodyLarge,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily =
+                        dev.eightsix.opencode.core.ui
+                            .ocMonoFamily(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = style.color,
@@ -153,7 +154,9 @@ private fun DiffRow(diff: FileDiff) {
                     Text(
                         dir,
                         style = MaterialTheme.typography.labelSmall,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily =
+                            dev.eightsix.opencode.core.ui
+                                .ocMonoFamily(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.MiddleEllipsis,
@@ -176,14 +179,14 @@ private fun DiffRow(diff: FileDiff) {
     }
 }
 
-private data class PatchLine(
+internal data class PatchLine(
     val old: Int?,
     val new: Int?,
     val text: String,
     val kind: Char,
 )
 
-private fun parsePatch(patch: String): List<PatchLine> {
+internal fun parsePatch(patch: String): List<PatchLine> {
     var o = 0
     var n = 0
     val out = mutableListOf<PatchLine>()
@@ -196,11 +199,7 @@ private fun parsePatch(patch: String): List<PatchLine> {
                 out += PatchLine(null, null, line, '@')
             }
 
-            line.startsWith("+++") || line.startsWith("---") || line.startsWith("diff ") || line.startsWith("index ") -> {
-                Unit
-            }
-
-            line.startsWith("\\ No newline at end of file") || line.isEmpty() -> {
+            line.startsWith("+++") || line.startsWith("---") || line.startsWith("\\ No newline at end of file") || line.isEmpty() -> {
                 Unit
             }
 
@@ -212,8 +211,12 @@ private fun parsePatch(patch: String): List<PatchLine> {
                 out += PatchLine(o++, null, line.drop(1), '-')
             }
 
+            line.startsWith(" ") -> {
+                out += PatchLine(o++, n++, line.drop(1), ' ')
+            }
+
             else -> {
-                out += PatchLine(o++, n++, line.drop(1.coerceAtMost(line.length)), ' ')
+                out += PatchLine(null, null, line, 'm')
             }
         }
     }
@@ -228,27 +231,20 @@ private fun Patch(
     val lines = androidx.compose.runtime.remember(patch) { parsePatch(patch) }
     val rendered =
         androidx.compose.runtime.remember(lines) {
-            lines.map { if (it.kind == '@') it.text else it.kind.toString() + it.text }
+            lines.map {
+                when (it.kind) {
+                    '@', 'm' -> it.text
+                    else -> it.kind.toString() + it.text
+                }
+            }
         }
+    val numbers = androidx.compose.runtime.remember(lines) { lines.map { it.old to it.new } }
     dev.eightsix.opencode.core.ui.OcDiffView(
         rendered,
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
         language = Syntax.language(file),
         maxHeight = 420.dp,
+        lineNumbers = numbers,
+        header = file,
     )
 }
-
-@Composable
-private fun Gutter(n: Int?) {
-    Text(
-        n?.toString().orEmpty(),
-        Modifier.width(36.dp).padding(end = 6.dp),
-        style = MaterialTheme.typography.bodySmall,
-        fontFamily = FontFamily.Monospace,
-        color = MaterialTheme.colorScheme.outline,
-        textAlign = androidx.compose.ui.text.style.TextAlign.End,
-    )
-}
-
-@Suppress("unused")
-private val keepShape = RoundedCornerShape(0.dp)

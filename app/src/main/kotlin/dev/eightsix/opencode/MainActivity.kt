@@ -33,6 +33,7 @@ import dev.eightsix.opencode.core.data.notify.NotificationWatcher
 import dev.eightsix.opencode.core.data.notify.Notifier
 import dev.eightsix.opencode.core.data.pairing.PairingLinkParser
 import dev.eightsix.opencode.core.datastore.AppPrefsStore
+import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
 import dev.eightsix.opencode.core.designsystem.theme.OpenCodeTheme
 import dev.eightsix.opencode.core.model.AppPrefs
 import dev.eightsix.opencode.core.model.BackgroundSync
@@ -99,7 +100,7 @@ class MainActivity : ComponentActivity() {
                     if (live == null) {
                         value = 0
                     } else {
-                        live.sessions.collect { sessions -> value = sessions.values.count { it.time.archived == null } }
+                        live.sessions.collect { sessions -> value = activeSessionCount(sessions) }
                     }
                 }
             val dark =
@@ -135,6 +136,7 @@ class MainActivity : ComponentActivity() {
             }
             OpenCodeTheme(prefs) {
                 val background = MaterialTheme.colorScheme.background
+                val reduceMotion = LocalReduceMotion.current
                 SideEffect { window.setBackgroundDrawable(ColorDrawable(background.toArgb())) }
                 SideEffect(prefs.appLock) {
                     if (prefs.appLock) {
@@ -156,8 +158,9 @@ class MainActivity : ComponentActivity() {
                                 onConsumeDeepLink = { deepLink.value = null },
                                 pairLink = pairLink.value,
                                 onConsumePairLink = { pairLink.value = null },
-                                reduceMotion = prefs.motion == MotionPreference.Reduced,
+                                reduceMotion = reduceMotion,
                                 serverCount = servers.profiles.size,
+                                activeServerId = activeId,
                                 sessionCount = sessionCount,
                             )
                             UpdatePrompt(autoCheck = prefs.autoUpdateCheck)
@@ -239,5 +242,8 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 }
+
+internal fun activeSessionCount(sessions: Map<String, dev.eightsix.opencode.core.model.SessionInfo>): Int =
+    sessions.values.count { it.parentID == null && it.time.archived == null }
 
 private const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"

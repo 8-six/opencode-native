@@ -60,6 +60,7 @@ fun FormDock(
 ) {
     val answers = remember(form.id) { mutableStateMapOf<String, JsonElement>() }
     var showErrors by remember(form.id) { mutableStateOf(false) }
+    var singleChoice by remember(form.id) { mutableStateOf<String?>(null) }
     val single = form.fields.singleOrNull()?.takeIf { it.type == "string" && !it.options.isNullOrEmpty() && !it.custom }
     Surface(
         modifier.fillMaxWidth().padding(12.dp),
@@ -73,14 +74,17 @@ fun FormDock(
             if (form.title.isNotBlank()) Text(form.title, style = MaterialTheme.typography.titleMedium)
             if (single != null) {
                 single.title?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-                single.options.orEmpty().forEach { o ->
-                    OutlinedButton(
-                        onClick = { onSubmit(JsonObject(mapOf(single.key to JsonPrimitive(o.value)))) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(o.label)
-                    }
-                }
+                dev.eightsix.opencode.core.ui.OcChoiceCards(
+                    single.options.orEmpty().map { o ->
+                        dev.eightsix.opencode.core.ui
+                            .OcChoice(o.value, o.label, o.description)
+                    },
+                    singleChoice,
+                    { value ->
+                        singleChoice = value
+                        onSubmit(JsonObject(mapOf(single.key to JsonPrimitive(value))))
+                    },
+                )
             } else {
                 form.fields.filter { FormLogic.isVisible(it, answers) }.forEach { field ->
                     FieldInput(field, answers[field.key], if (showErrors) FormLogic.validate(field, answers[field.key]) else null) {
@@ -90,14 +94,17 @@ fun FormDock(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (single == null) {
-                    Button(onClick = {
-                        if (FormLogic.errors(form.fields, answers).isEmpty()) {
-                            onSubmit(FormLogic.toAnswer(form.fields, answers))
-                        } else {
-                            showErrors =
-                                true
-                        }
-                    }) { Text(stringResource(R.string.form_submit)) }
+                    OcButton(
+                        onClick = {
+                            if (FormLogic.errors(form.fields, answers).isEmpty()) {
+                                onSubmit(FormLogic.toAnswer(form.fields, answers))
+                            } else {
+                                showErrors =
+                                    true
+                            }
+                        },
+                        variant = dev.eightsix.opencode.core.ui.OcButtonVariant.Filled,
+                    ) { Text(stringResource(R.string.form_submit)) }
                 }
                 OcButton(onClick = onDismiss) { Text(stringResource(R.string.form_dismiss)) }
             }
@@ -126,7 +133,12 @@ private fun FieldInput(
             field.type == "external" -> {
                 val uri = LocalUriHandler.current
                 Text(label, style = MaterialTheme.typography.labelLarge)
-                field.url?.let { url -> OutlinedButton(onClick = { uri.openUri(url) }) { Text(stringResource(R.string.form_open_link)) } }
+                field.url?.let { url ->
+                    OcButton(
+                        onClick = { uri.openUri(url) },
+                        variant = dev.eightsix.opencode.core.ui.OcButtonVariant.Outlined,
+                    ) { Text(stringResource(R.string.form_open_link)) }
+                }
             }
 
             field.type == "multiselect" -> {

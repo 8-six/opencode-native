@@ -3,13 +3,20 @@ package dev.eightsix.opencode.feature.session
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -20,6 +27,9 @@ import dev.eightsix.opencode.core.model.StructuredError
 import dev.eightsix.opencode.core.model.ToolContent
 import dev.eightsix.opencode.core.model.ToolPart
 import dev.eightsix.opencode.core.model.ToolState
+import dev.eightsix.opencode.core.ui.LocalPathOpener
+import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -57,10 +67,10 @@ class ToolCardTest {
         compose.onNodeWithText("Write", useUnmergedTree = true).performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Write", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("+ example body", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("example body", substring = true, useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("Write", useUnmergedTree = true).performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("+ example body", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("example body", substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -236,5 +246,178 @@ class ToolCardTest {
         }
         compose.onNodeWithContentDescription("syntax-diff.png").assertIsDisplayed()
         compose.onNodeWithText("\"type\":\"media\"", substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `completed bash card shows metadata output when content is empty`() {
+        val tool =
+            ToolPart(
+                id = "bash-done",
+                name = "bash",
+                state =
+                    ToolState.Completed(
+                        metadata = buildJsonObject { put("output", "finished output line") },
+                    ),
+            )
+        compose.setContent {
+            OpenCodeTheme {
+                val list = rememberLazyListState()
+                CompositionLocalProvider(LocalTranscriptList provides list) {
+                    LazyColumn(Modifier.height(400.dp), state = list, reverseLayout = true) {
+                        item { ToolCard(tool) }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Bash", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("finished output line", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `error bash card shows metadata output when content is empty`() {
+        val tool =
+            ToolPart(
+                id = "bash-error",
+                name = "bash",
+                state =
+                    ToolState.Error(
+                        error = StructuredError(type = "tool.execution", message = "Command failed"),
+                        metadata = buildJsonObject { put("output", "failed output line") },
+                    ),
+            )
+        compose.setContent {
+            OpenCodeTheme {
+                val list = rememberLazyListState()
+                CompositionLocalProvider(LocalTranscriptList provides list) {
+                    LazyColumn(Modifier.height(400.dp), state = list, reverseLayout = true) {
+                        item { ToolCard(tool) }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Bash", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("failed output line", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `error read card does not call the file reader`() {
+        val tool =
+            ToolPart(
+                id = "read-error",
+                name = "read",
+                state =
+                    ToolState.Error(
+                        error = StructuredError(type = "tool.execution", message = "Denied"),
+                        input = buildJsonObject { put("path", "secret.txt") },
+                    ),
+            )
+        var calls = 0
+        compose.setContent {
+            OpenCodeTheme {
+                val list = rememberLazyListState()
+                CompositionLocalProvider(
+                    LocalTranscriptList provides list,
+                    LocalToolFileReader provides {
+                        calls++
+                        "should not be read"
+                    },
+                ) {
+                    LazyColumn(Modifier.height(400.dp), state = list, reverseLayout = true) {
+                        item { ToolCard(tool) }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Read", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        assertEquals(0, calls)
+        compose.onNodeWithText("Denied", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `read preview shows first 40 numbered lines and open file, keeping the reader stable across recomposition`() {
+        val lines = (1..100).joinToString("\n") { "line $it" }
+        val tool =
+            ToolPart(
+                id = "read-long",
+                name = "read",
+                state = ToolState.Completed(input = buildJsonObject { put("path", "src/long.txt") }),
+            )
+        var calls = 0
+        var opened: String? = null
+        val tick = mutableIntStateOf(0)
+        compose.setContent {
+            OpenCodeTheme {
+                val list = rememberLazyListState()
+                CompositionLocalProvider(
+                    LocalTranscriptList provides list,
+                    LocalToolFileReader provides {
+                        calls++
+                        delay(30)
+                        lines
+                    },
+                    LocalPathOpener provides { opened = it },
+                ) {
+                    LazyColumn(Modifier.height(1800.dp), state = list, reverseLayout = true) {
+                        item {
+                            Text("tick " + tick.value)
+                            ToolCard(tool)
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Read", useUnmergedTree = true).performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("line 40", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(1, calls)
+        compose.onNodeWithText((1..40).joinToString("\n"), useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText((1..41).joinToString("\n"), useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Open file").assertIsDisplayed()
+        compose.runOnIdle { tick.value = 1 }
+        compose.waitForIdle()
+        assertEquals(1, calls)
+        compose.onNodeWithText("Open file").performClick()
+        assertEquals("src/long.txt", opened)
+    }
+
+    @Test
+    fun `write preview renders code without diff markers`() {
+        val tool =
+            ToolPart(
+                id = "write-code",
+                name = "write",
+                state =
+                    ToolState.Completed(
+                        input =
+                            buildJsonObject {
+                                put("path", "src/Main.kt")
+                                put("content", "fun main() = Unit")
+                            },
+                    ),
+            )
+        var opened: String? = null
+        compose.setContent {
+            OpenCodeTheme {
+                val list = rememberLazyListState()
+                CompositionLocalProvider(
+                    LocalTranscriptList provides list,
+                    LocalPathOpener provides { opened = it },
+                ) {
+                    LazyColumn(Modifier.height(400.dp), state = list, reverseLayout = true) {
+                        item { ToolCard(tool) }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Write", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("fun main() = Unit", substring = true, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("+fun main() = Unit", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Open file").performClick()
+        assertEquals("src/Main.kt", opened)
     }
 }

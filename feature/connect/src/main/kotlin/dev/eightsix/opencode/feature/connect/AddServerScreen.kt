@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.model.ServerProfile
+import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.userMessage
@@ -135,7 +136,11 @@ fun AddServerScreen(
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.add_scan_title), style = MaterialTheme.typography.titleLarge)
                     Text(stringResource(R.string.add_scan_body), style = MaterialTheme.typography.bodyMedium)
-                    Button(onClick = { scanning = true }, modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight)) {
+                    OcButton(
+                        onClick = { scanning = true },
+                        modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
+                        variant = dev.eightsix.opencode.core.ui.OcButtonVariant.Filled,
+                    ) {
                         OcIcon(OcIcons.QrCodeScanner, null, Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MediumContainerHeight)))
                         Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(ButtonDefaults.MediumContainerHeight)))
                         Text(stringResource(R.string.add_scan_open))
@@ -231,10 +236,11 @@ fun AddServerScreen(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (url.isNotBlank()) connect() }),
             )
-            Button(
+            OcButton(
                 onClick = { connect() },
                 enabled = url.isNotBlank() && !urlInvalid && !state.busy,
                 modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
+                variant = dev.eightsix.opencode.core.ui.OcButtonVariant.Filled,
             ) {
                 if (state.busy) {
                     LoadingIndicator(Modifier.size(24.dp))

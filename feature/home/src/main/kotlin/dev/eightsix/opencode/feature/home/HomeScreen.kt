@@ -51,11 +51,13 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -79,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.data.connection.ConnectionState
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
 import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcIcon
@@ -86,6 +89,7 @@ import dev.eightsix.opencode.core.ui.OcRow
 import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.groupedShape
 import dev.eightsix.opencode.core.ui.relativeTime
+import dev.eightsix.opencode.core.ui.userMessage
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -98,9 +102,19 @@ fun HomeScreen(
     onOpenFiles: (String) -> Unit,
     onNewProject: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onDirectory: (String) -> Unit = {},
+    canGoBack: Boolean = true,
     viewModel: HomeViewModel = hiltViewModel<HomeViewModel, HomeViewModel.Factory>(creationCallback = { it.create(serverId) }),
 ) {
     val state by viewModel.state.collectAsState()
+    val reduceMotion = LocalReduceMotion.current
+    val currentOnDirectory by rememberUpdatedState(onDirectory)
+    LaunchedEffect(state.projects) {
+        state.projects
+            .firstOrNull()
+            ?.canonical
+            ?.let { currentOnDirectory(it) }
+    }
     var picking by remember { mutableStateOf<ProjectPick?>(null) }
     var showArchived by remember { mutableStateOf(false) }
     val snackbars = remember { androidx.compose.material3.SnackbarHostState() }
@@ -108,6 +122,33 @@ fun HomeScreen(
     val unarchivedText = stringResource(R.string.home_unarchived)
     val undoText = stringResource(R.string.home_undo)
     val archived by viewModel.archived.collectAsState()
+    val archivedError by viewModel.archivedError.collectAsState()
+    val archivedLoading by viewModel.archivedLoading.collectAsState()
+    val archiveFailedText = stringResource(R.string.home_archive_failed)
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is HomeEvent.Unarchived -> {
+                    showArchived = false
+                    scope.launch {
+                        val result =
+                            snackbars.showSnackbar(
+                                unarchivedText,
+                                actionLabel = undoText,
+                                duration = androidx.compose.material3.SnackbarDuration.Short,
+                            )
+                        if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                            viewModel.archiveAgain(event.sessionId)
+                        }
+                    }
+                }
+
+                is HomeEvent.Error -> {
+                    scope.launch { snackbars.showSnackbar(archiveFailedText) }
+                }
+            }
+        }
+    }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(HomeFilter.All) }
     val rows =
@@ -143,7 +184,7 @@ fun HomeScreen(
                         IconButton(onClick = drawer) {
                             OcIcon(OcIcons.Menu, stringResource(dev.eightsix.opencode.core.ui.R.string.action_open_navigation))
                         }
-                    } else {
+                    } else if (canGoBack) {
                         IconButton(onClick = onBack) {
                             OcIcon(OcIcons.ArrowBack, stringResource(dev.eightsix.opencode.core.ui.R.string.action_back))
                         }
@@ -191,38 +232,37 @@ fun HomeScreen(
                     Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (archived.isEmpty()) {
-                        Text(stringResource(R.string.home_archived_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        archived.forEach { row ->
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    row.session.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.home_untitled),
-                                    Modifier.weight(1f),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                OcButton(
-                                    onClick = {
-                                        val id = row.session.id
-                                        viewModel.unarchive(id)
-                                        showArchived = false
-                                        scope.launch {
-                                            val result =
-                                                snackbars.showSnackbar(
-                                                    unarchivedText,
-                                                    actionLabel = undoText,
-                                                    duration = androidx.compose.material3.SnackbarDuration.Short,
-                                                )
-                                            if (result ==
-                                                androidx.compose.material3.SnackbarResult.ActionPerformed
-                                            ) {
-                                                viewModel.archiveAgain(id)
-                                            }
-                                        }
-                                    },
-                                ) {
-                                    Text(stringResource(R.string.home_unarchive))
+                    when {
+                        archivedError != null -> {
+                            dev.eightsix.opencode.core.ui.OcErrorState(
+                                title = stringResource(R.string.home_archived_error),
+                                body = archivedError!!.userMessage(),
+                                onRetry = viewModel::loadArchived,
+                            )
+                        }
+
+                        archivedLoading && archived.isEmpty() -> {
+                            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                LoadingIndicator()
+                            }
+                        }
+
+                        archived.isEmpty() -> {
+                            Text(stringResource(R.string.home_archived_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+
+                        else -> {
+                            archived.forEach { row ->
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        row.session.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.home_untitled),
+                                        Modifier.weight(1f),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    OcButton(onClick = { viewModel.unarchive(row.session.id) }) {
+                                        Text(stringResource(R.string.home_unarchive))
+                                    }
                                 }
                             }
                         }
@@ -297,14 +337,16 @@ fun HomeScreen(
                     item(key = "h:$label") {
                         dev.eightsix.opencode.core.ui.OcGroupTitle(
                             label.res,
-                            Modifier.animateItem().padding(start = OcDimens.sizes.rowPadH, top = OcDimens.sizes.sectionTop),
+                            Modifier
+                                .then(if (reduceMotion) Modifier else Modifier.animateItem())
+                                .padding(start = OcDimens.sizes.rowPadH, top = OcDimens.sizes.sectionTop),
                         )
                     }
                     itemsIndexed(group, key = { _, r -> r.session.id }) { index, row ->
                         SessionListItem(
                             row,
                             position = groupedShape(index, group.size),
-                            modifier = Modifier.animateItem(),
+                            modifier = if (reduceMotion) Modifier else Modifier.animateItem(),
                             onClick = { onOpenSession(row.session.id) },
                             onLongClick = { viewModel.togglePin(row.session.id) },
                         )
@@ -467,7 +509,9 @@ internal fun SessionTime(
             relativeTime(epochMs),
             modifier,
             style = MaterialTheme.typography.labelMedium,
-            fontFamily = FontFamily.Monospace,
+            fontFamily =
+                dev.eightsix.opencode.core.ui
+                    .ocMonoFamily(),
             maxLines = 1,
             softWrap = false,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

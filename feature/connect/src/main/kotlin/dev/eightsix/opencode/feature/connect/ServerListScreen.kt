@@ -18,7 +18,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -53,6 +52,8 @@ import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcIconBadge
 import dev.eightsix.opencode.core.ui.OcRow
+import dev.eightsix.opencode.core.ui.OcTopBar
+import dev.eightsix.opencode.core.ui.OcTopBarVariant
 import dev.eightsix.opencode.core.ui.groupedShape
 import kotlinx.coroutines.launch
 
@@ -88,8 +89,9 @@ fun ServerListScreen(
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            LargeFlexibleTopAppBar(
+            OcTopBar(
                 title = { Text(stringResource(R.string.servers_title)) },
+                variant = OcTopBarVariant.LargeFlexible,
                 navigationIcon = {
                     val drawer = dev.eightsix.opencode.core.ui.LocalDrawerController.current
                     if (drawer != null) {

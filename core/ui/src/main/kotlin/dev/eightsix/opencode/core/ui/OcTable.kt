@@ -1,5 +1,6 @@
 package dev.eightsix.opencode.core.ui
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,17 +37,19 @@ fun OcTable(
     rows: List<OcTableRow>,
     modifier: Modifier = Modifier,
     scrollWide: Boolean = true,
-    minCellWidth: Dp = 96.dp,
+    minCellWidth: Dp = 80.dp,
+    scrollState: ScrollState? = null,
 ) {
     val columns = rows.maxOfOrNull { it.cells.size }?.coerceAtLeast(1) ?: 1
     val stripe = MaterialTheme.colorScheme.surfaceContainerHigh
+    val state = scrollState ?: rememberScrollState()
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val needed = minCellWidth * columns
         val scroll = scrollWide && needed > maxWidth
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             shape = RoundedCornerShape(12.dp),
-            modifier = if (scroll) Modifier.horizontalScroll(rememberScrollState()).width(needed) else Modifier.fillMaxWidth(),
+            modifier = if (scroll) Modifier.horizontalScroll(state).width(needed) else Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.fillMaxWidth()) {
                 var index = 0

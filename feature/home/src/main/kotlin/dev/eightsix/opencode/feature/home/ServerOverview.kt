@@ -36,12 +36,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
 import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcChoice
 import dev.eightsix.opencode.core.ui.OcChoiceDropdown
 import dev.eightsix.opencode.core.ui.OcGroupTitle
 import dev.eightsix.opencode.core.ui.OcSettingRow
+import dev.eightsix.opencode.core.ui.OcStatCard
 import dev.eightsix.opencode.core.ui.groupedShape
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -100,7 +102,9 @@ private fun PulseCard(
                             ov.info?.version?.let { "v$it" },
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily =
+                            dev.eightsix.opencode.core.ui
+                                .ocMonoFamily(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.MiddleEllipsis,
@@ -109,7 +113,9 @@ private fun PulseCard(
                 Text(
                     last?.let { "$it ms" } ?: stringResource(R.string.server_unreachable),
                     style = MaterialTheme.typography.titleMedium,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily =
+                        dev.eightsix.opencode.core.ui
+                            .ocMonoFamily(),
                     color = if (last == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                 )
             }
@@ -126,7 +132,9 @@ private fun PulseCard(
                             Text(
                                 value,
                                 style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily =
+                                    dev.eightsix.opencode.core.ui
+                                        .ocMonoFamily(),
                                 maxLines = 1,
                                 overflow = TextOverflow.MiddleEllipsis,
                             )
@@ -196,10 +204,14 @@ private fun StatsCard(s: UsageStats) {
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Metric(stringResource(R.string.server_stat_sessions), s.sessions.toString(), Modifier.weight(1f))
-                Metric(stringResource(R.string.server_stat_prompts), s.prompts.toString(), Modifier.weight(1f))
-                Metric(stringResource(R.string.server_stat_steps), s.steps.toString(), Modifier.weight(1f))
-                Metric(stringResource(R.string.server_stat_cost), String.format(java.util.Locale.US, "$%.2f", s.cost), Modifier.weight(1f))
+                OcStatCard(stringResource(R.string.server_stat_sessions), s.sessions.toString(), Modifier.weight(1f))
+                OcStatCard(stringResource(R.string.server_stat_prompts), s.prompts.toString(), Modifier.weight(1f))
+                OcStatCard(stringResource(R.string.server_stat_steps), s.steps.toString(), Modifier.weight(1f))
+                OcStatCard(
+                    stringResource(R.string.server_stat_cost),
+                    String.format(java.util.Locale.US, "$%.2f", s.cost),
+                    Modifier.weight(1f),
+                )
             }
             if (s.activity.isNotEmpty()) {
                 // Always 30 slots, newest on the right, so a few days of data do not stretch into wide bars.
@@ -207,18 +219,6 @@ private fun StatsCard(s: UsageStats) {
                 ActivityBars(List(ACTIVITY_DAYS - days.size) { 0 } + days, Modifier.fillMaxWidth().height(32.dp))
             }
         }
-    }
-}
-
-@Composable
-private fun Metric(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier) {
-        Text(value, style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Monospace, maxLines = 1)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
@@ -249,7 +249,7 @@ private const val BAR_MAX_DP = 10
 @Composable
 private fun ConfigCard(
     cfg: JsonObject,
-    shells: List<String>,
+    shells: List<ShellOption>,
     onShell: (String?) -> Unit,
     onExperimental: (String, Boolean) -> Unit,
 ) {
@@ -266,16 +266,27 @@ private fun ConfigCard(
                         shell ?: stringResource(R.string.server_cfg_default),
                     )
                 } else {
+                    val selected = shells.firstOrNull { it.path == shell } ?: shell?.let { ShellOption(it) }
                     OcChoiceDropdown(
                         OcIcons.Terminal,
                         stringResource(R.string.server_cfg_shell),
                         buildList {
-                            add(OcChoice<String?>(null, stringResource(R.string.server_cfg_default)))
-                            shells.forEach { add(OcChoice<String?>(it, it)) }
-                            if (shell != null && shell !in shells) add(OcChoice<String?>(shell, shell))
+                            add(OcChoice<ShellOption?>(null, stringResource(R.string.server_cfg_default)))
+                            shells.forEach { option ->
+                                add(
+                                    OcChoice<ShellOption?>(
+                                        option,
+                                        option.name ?: option.path,
+                                        option.path.takeIf { option.name != null && it != option.name },
+                                    ),
+                                )
+                            }
+                            if (selected != null && shells.none { it.path == selected.path }) {
+                                add(OcChoice<ShellOption?>(selected, selected.name ?: selected.path))
+                            }
                         },
-                        shell,
-                        onShell,
+                        selected,
+                        { onShell(it?.path) },
                     )
                 }
             }
@@ -295,7 +306,7 @@ private fun ConfigCard(
                 }
             }
         }
-    Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(if (LocalReduceMotion.current) Modifier else Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         rows.forEachIndexed { i, row ->
             Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = groupedShape(i, rows.size)) { row() }
         }

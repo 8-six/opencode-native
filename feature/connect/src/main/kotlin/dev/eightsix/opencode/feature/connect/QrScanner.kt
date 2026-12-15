@@ -50,6 +50,7 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcIcon
 import java.util.concurrent.Executors
 
@@ -99,7 +100,10 @@ fun QrScannerDialog(
                         style = MaterialTheme.typography.bodyLarge,
                         textAlign = TextAlign.Center,
                     )
-                    Button(onClick = { request.launch(Manifest.permission.CAMERA) }) { Text(stringResource(R.string.scan_grant)) }
+                    OcButton(
+                        onClick = { request.launch(Manifest.permission.CAMERA) },
+                        variant = dev.eightsix.opencode.core.ui.OcButtonVariant.Filled,
+                    ) { Text(stringResource(R.string.scan_grant)) }
                 }
             }
             IconButton(

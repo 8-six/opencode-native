@@ -67,7 +67,7 @@ class OcComponentsTest {
     }
 
     @Test
-    fun `table renders rows and scrolls when columns need more than the width`() {
+    fun `table renders rows`() {
         val rows =
             listOf(
                 OcTableRow(
