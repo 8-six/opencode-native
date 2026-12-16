@@ -26,8 +26,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -94,6 +92,9 @@ import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcDrawerMenu
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcMenu
+import dev.eightsix.opencode.core.ui.OcMenuGroup
+import dev.eightsix.opencode.core.ui.OcMenuItem
 import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.userMessage
 
@@ -229,21 +230,28 @@ private fun PtyList(
                     supporting = "${pty.command} · ${pty.status}${pty.exitCode?.let { " ($it)" }.orEmpty()}",
                     trailing = {
                         IconButton(onClick = { menu = true }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.session_menu)) }
-                        DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.session_rename)) },
-                                onClick = {
-                                    menu = false
-                                    renaming = pty
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.terminal_close)) },
-                                onClick = {
-                                    menu = false
-                                    onClose(pty)
-                                },
-                            )
+                        OcMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            OcMenuGroup {
+                                OcMenuItem(
+                                    stringResource(R.string.session_rename),
+                                    onClick = {
+                                        menu = false
+                                        renaming = pty
+                                    },
+                                    icon = OcIcons.Edit,
+                                )
+                            }
+                            OcMenuGroup {
+                                OcMenuItem(
+                                    stringResource(R.string.terminal_close),
+                                    onClick = {
+                                        menu = false
+                                        onClose(pty)
+                                    },
+                                    icon = OcIcons.Close,
+                                    destructive = true,
+                                )
+                            }
                         }
                     },
                 )

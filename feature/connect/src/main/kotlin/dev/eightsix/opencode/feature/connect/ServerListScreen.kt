@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
@@ -51,6 +49,9 @@ import dev.eightsix.opencode.core.model.ServerProfile
 import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcIconBadge
+import dev.eightsix.opencode.core.ui.OcMenu
+import dev.eightsix.opencode.core.ui.OcMenuGroup
+import dev.eightsix.opencode.core.ui.OcMenuItem
 import dev.eightsix.opencode.core.ui.OcRow
 import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.OcTopBarVariant
@@ -206,23 +207,28 @@ fun ServerListScreen(
                                     IconButton(onClick = { menu = true }) {
                                         OcIcon(OcIcons.MoreVert, stringResource(R.string.servers_more))
                                     }
-                                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.servers_edit)) },
-                                            onClick = {
-                                                menu = false
-                                                onEdit(profile)
-                                            },
-                                        )
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(stringResource(R.string.servers_remove), color = MaterialTheme.colorScheme.error)
-                                            },
-                                            onClick = {
-                                                menu = false
-                                                removing = profile
-                                            },
-                                        )
+                                    OcMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                        OcMenuGroup {
+                                            OcMenuItem(
+                                                stringResource(R.string.servers_edit),
+                                                onClick = {
+                                                    menu = false
+                                                    onEdit(profile)
+                                                },
+                                                icon = OcIcons.Edit,
+                                            )
+                                        }
+                                        OcMenuGroup {
+                                            OcMenuItem(
+                                                stringResource(R.string.servers_remove),
+                                                onClick = {
+                                                    menu = false
+                                                    removing = profile
+                                                },
+                                                icon = OcIcons.Delete,
+                                                destructive = true,
+                                            )
+                                        }
                                     }
                                 }
                             },

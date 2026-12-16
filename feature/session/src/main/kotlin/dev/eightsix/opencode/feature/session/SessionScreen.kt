@@ -54,17 +54,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -135,6 +131,9 @@ import dev.eightsix.opencode.core.ui.OcConfirmDialog
 import dev.eightsix.opencode.core.ui.OcDrawerMenu
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcMenu
+import dev.eightsix.opencode.core.ui.OcMenuGroup
+import dev.eightsix.opencode.core.ui.OcMenuItem
 import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.userMessage
 import kotlinx.coroutines.Job
@@ -343,35 +342,64 @@ fun SessionScreen(
                     }
                     val fill = contextFill
                     if (fill != null) ContextRing(fill) { menuButton() } else menuButton()
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        MenuRow(OcIcons.FolderOpen, R.string.session_files) {
-                            menu = false
-                            state.session
-                                ?.location
-                                ?.directory
-                                ?.let(onOpenFiles)
+                    OcMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        OcMenuGroup {
+                            OcMenuItem(
+                                stringResource(R.string.session_files),
+                                onClick = {
+                                    menu = false
+                                    state.session
+                                        ?.location
+                                        ?.directory
+                                        ?.let(onOpenFiles)
+                                },
+                                icon = OcIcons.FolderOpen,
+                            )
+                            OcMenuItem(
+                                stringResource(R.string.session_terminal),
+                                onClick = {
+                                    menu = false
+                                    onOpenTerminal()
+                                },
+                                icon = OcIcons.Terminal,
+                            )
                         }
-                        MenuRow(OcIcons.Terminal, R.string.session_terminal) {
-                            menu = false
-                            onOpenTerminal()
+                        OcMenuGroup {
+                            OcMenuItem(
+                                stringResource(R.string.session_archive),
+                                onClick = {
+                                    menu = false
+                                    confirmArchive = true
+                                },
+                                icon = OcIcons.Archive,
+                            )
+                            OcMenuItem(
+                                stringResource(R.string.session_compact),
+                                onClick = {
+                                    menu = false
+                                    viewModel.compact()
+                                },
+                                icon = OcIcons.Compress,
+                            )
+                            OcMenuItem(
+                                stringResource(R.string.session_fork),
+                                onClick = {
+                                    menu = false
+                                    viewModel.fork(null, onOpenSession)
+                                },
+                                icon = OcIcons.ForkRight,
+                            )
                         }
-                        HorizontalDivider()
-                        MenuRow(OcIcons.Archive, R.string.session_archive) {
-                            menu = false
-                            confirmArchive = true
-                        }
-                        MenuRow(OcIcons.Compress, R.string.session_compact) {
-                            menu = false
-                            viewModel.compact()
-                        }
-                        MenuRow(OcIcons.ForkRight, R.string.session_fork) {
-                            menu = false
-                            viewModel.fork(null, onOpenSession)
-                        }
-                        HorizontalDivider()
-                        MenuRow(OcIcons.Delete, R.string.session_delete, destructive = true) {
-                            menu = false
-                            confirmDelete = true
+                        OcMenuGroup {
+                            OcMenuItem(
+                                stringResource(R.string.session_delete),
+                                onClick = {
+                                    menu = false
+                                    confirmDelete = true
+                                },
+                                icon = OcIcons.Delete,
+                                destructive = true,
+                            )
                         }
                     }
                 },
@@ -1321,21 +1349,6 @@ private fun AgentChip(
             Text(label.replaceFirstChar { it.uppercase() }, maxLines = 1, style = MaterialTheme.typography.labelLarge)
         }
     }
-}
-
-@Composable
-private fun MenuRow(
-    icon: Int,
-    label: Int,
-    destructive: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-    DropdownMenuItem(
-        text = { Text(stringResource(label), color = color) },
-        leadingIcon = { CompositionLocalProvider(LocalContentColor provides color) { OcIcon(icon, null) } },
-        onClick = onClick,
-    )
 }
 
 private val COMPOSER_CHIP = 32.dp

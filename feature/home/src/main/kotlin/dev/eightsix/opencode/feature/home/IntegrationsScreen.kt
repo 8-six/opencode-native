@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -62,6 +60,9 @@ import dev.eightsix.opencode.core.ui.OcConfirmDialog
 import dev.eightsix.opencode.core.ui.OcDrawerMenu
 import dev.eightsix.opencode.core.ui.OcGroupTitle
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcMenu
+import dev.eightsix.opencode.core.ui.OcMenuGroup
+import dev.eightsix.opencode.core.ui.OcMenuItem
 import dev.eightsix.opencode.core.ui.OcRow
 import dev.eightsix.opencode.core.ui.OcSettingRow
 import dev.eightsix.opencode.core.ui.OcTopBar
@@ -232,33 +233,38 @@ private fun ConnectionRow(
             if (isCredential) {
                 Box {
                     IconButton(onClick = { menu = true }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.integration_manage)) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.integration_rename)) },
-                            leadingIcon = { OcIcon(OcIcons.Edit, null) },
-                            onClick = {
-                                menu = false
-                                renaming = true
-                            },
-                        )
-                        if (status != "active") {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.integration_use)) },
-                                leadingIcon = { OcIcon(OcIcons.Check, null) },
+                    OcMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        OcMenuGroup {
+                            OcMenuItem(
+                                stringResource(R.string.integration_rename),
                                 onClick = {
                                     menu = false
-                                    onActivate(id!!)
+                                    renaming = true
                                 },
+                                icon = OcIcons.Edit,
+                            )
+                            if (status != "active") {
+                                OcMenuItem(
+                                    stringResource(R.string.integration_use),
+                                    onClick = {
+                                        menu = false
+                                        onActivate(id!!)
+                                    },
+                                    icon = OcIcons.Check,
+                                )
+                            }
+                        }
+                        OcMenuGroup {
+                            OcMenuItem(
+                                stringResource(R.string.integration_remove),
+                                onClick = {
+                                    menu = false
+                                    removing = true
+                                },
+                                icon = OcIcons.Delete,
+                                destructive = true,
                             )
                         }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.integration_remove)) },
-                            leadingIcon = { OcIcon(OcIcons.Delete, null) },
-                            onClick = {
-                                menu = false
-                                removing = true
-                            },
-                        )
                     }
                 }
             }

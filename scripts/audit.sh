@@ -24,4 +24,5 @@ ban '\bAlertDialog\(' 'use OcConfirmDialog'
 ban '\b(Outlined|FilledTonal)?Button\(' 'use OcButton'
 ban '\bAnimatedVisibility\(' 'use OcCollapsible or OcAnimatedVisibility'
 ban 'FontFamily\.Monospace' 'use ocMonoFamily()'
+ban '\bDropdownMenu\(' 'use OcMenu/OcMenuItem'
 exit "$fail"
