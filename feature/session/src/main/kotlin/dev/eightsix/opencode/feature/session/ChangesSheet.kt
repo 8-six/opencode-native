@@ -71,12 +71,11 @@ internal data class ChangeStyle(
 @Composable
 internal fun changeStyle(status: String): ChangeStyle {
     val dark = isDarkSyntaxTheme()
-    return when (status.lowercase()) {
-        "added", "new", "untracked" -> ChangeStyle("A", if (dark) Color(0xFF7FD48B) else Color(0xFF1B7F3A))
-        "deleted", "removed" -> ChangeStyle("D", if (dark) Color(0xFFFF8A80) else Color(0xFFC62828))
-        "renamed" -> ChangeStyle("R", if (dark) Color(0xFF8AB4F8) else Color(0xFF1A5FB4))
-        else -> ChangeStyle("M", if (dark) Color(0xFFE5C07B) else Color(0xFF9A6700))
-    }
+    return ChangeStyle(
+        statusLetter(status),
+        dev.eightsix.opencode.core.designsystem.theme
+            .changeStatusColor(status, dark),
+    )
 }
 
 /** The git changes as list rows: a summary line, then the files grouped by status, each with its patch one tap away. */

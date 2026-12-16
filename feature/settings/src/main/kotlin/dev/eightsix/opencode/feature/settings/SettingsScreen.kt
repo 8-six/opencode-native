@@ -72,6 +72,8 @@ import dev.eightsix.opencode.core.data.update.UpdateState
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
 import dev.eightsix.opencode.core.designsystem.theme.OcDimens
+import dev.eightsix.opencode.core.designsystem.theme.ThemeTileDark
+import dev.eightsix.opencode.core.designsystem.theme.ThemeTileLight
 import dev.eightsix.opencode.core.designsystem.theme.palettePreview
 import dev.eightsix.opencode.core.model.BackgroundSync
 import dev.eightsix.opencode.core.model.ColorSourceKind
@@ -537,8 +539,8 @@ private fun ThemeTiles(
     val options =
         listOf(
             Triple(ThemeMode.System, R.string.settings_theme_system, null),
-            Triple(ThemeMode.Light, R.string.settings_theme_light, Color(0xFFF6F2FA)),
-            Triple(ThemeMode.Dark, R.string.settings_theme_dark, Color(0xFF141218)),
+            Triple(ThemeMode.Light, R.string.settings_theme_light, ThemeTileLight),
+            Triple(ThemeMode.Dark, R.string.settings_theme_dark, ThemeTileDark),
         )
     Row(
         Modifier.fillMaxWidth().padding(horizontal = OcDimens.sizes.rowPadH, vertical = OcDimens.sizes.rowPadV).selectableGroup(),
@@ -564,7 +566,7 @@ private fun ThemeTiles(
                         .fillMaxWidth()
                         .height(72.dp)
                         .clip(MaterialTheme.shapes.large)
-                        .background(tone ?: Color(0xFFF6F2FA))
+                        .background(tone ?: ThemeTileLight)
                         .border(if (on) 3.dp else 1.dp, tileBorder, MaterialTheme.shapes.large),
                 ) {
                     if (tone ==
@@ -575,7 +577,7 @@ private fun ThemeTiles(
                                 .fillMaxHeight()
                                 .fillMaxWidth(0.5f)
                                 .align(Alignment.CenterEnd)
-                                .background(Color(0xFF141218)),
+                                .background(ThemeTileDark),
                         )
                     }
                     Box(

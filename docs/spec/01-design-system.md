@@ -234,17 +234,86 @@ Each lives in `components/`, has a `@Preview` (light, dark, font 2.0, RTL) and a
 | `OcToolRow` | `Surface` + `AnimatedContent` | 06 §3.5 |
 | `OcRequestDock` | `Surface` | 06 §5 |
 | `OcComposer` | custom | 06 §4 |
-| `OcModelChip` / `OcAgentChip` | `FilterChip`/`InputChip`-like `Button` (tonal, small) | 06 §4.4 |
-| `OcSearchBar` | `SearchBar` + `ExpandedFullScreenSearchBar` (compact) / `ExpandedDockedSearchBar` (medium+) | contained style, history suggestions |
+| `OcModelChip` / `OcAgentChip` | `Button` (tonal, small) | 06 §4.4; connected 36dp pair in the composer with `ButtonGroupDefaults.connectedLeadingButtonShape` / `connectedTrailingButtonShape` |
+| `OcSearchField` | `TextField` (borderless tonal) | `surfaceContainerHigh` pill (`CircleShape`), leading search icon, placeholder, trailing clear with content description; used by Home, Files, Model sheet. `SearchBar` is banned by audit. |
 | `OcConfirmDialog` | `AlertDialog` | title (nullable), body text or custom `content` slot, `confirmEnabled`, `dismissLabel`, destructive confirm (`error` colors), dismiss; confirm/dismiss labels nullable to show one button. The only AlertDialog allowed outside core/ui (banned by `scripts/audit.sh`). |
-| `OcSheet` | `ModalBottomSheet` | drag handle, title row, `skipPartiallyExpanded` param, predictive back |
+| `OcModalSheet` | `ModalBottomSheet` | the one bottom sheet: max 78% screen height, max width 640dp, `skipPartiallyExpanded`, `contentWindowInsets` = top/horizontal safe drawing only so each body applies `navigationBarsPadding()`; sheets with fields add `imePadding()`. `ModalBottomSheet(` is banned outside core/ui. |
 | `OcSnackbarHost` | `SnackbarHost` | app-scaffold snackbar host with optional action label; Undo pattern (unarchive shows "Session unarchived" + Undo → re-archive). |
 | `OcDrawerHeader` / `OcDrawerSection` / `OcDrawerItem` | `ModalDrawerSheet` / `PermanentDrawerSheet` | navigation drawer content: header, section label, destination row with pill selection: unselected `surfaceContainer` over the drawer's `surfaceContainerLow`, selected `secondaryContainer`, icons 20dp `onSurfaceVariant`/`onSecondaryContainer`, labelLarge, uniform `OcSizes.drawerItem` height and 12dp row padding inside 12dp section insets; `LocalDrawerController` opens it from top-bar Menu. |
 | `OcSplitButton` | `SplitButtonLayout` | used for Send (send / queue / steer) 06 §4.8 |
-| `OcButtonGroup` | `ButtonGroup` (connected) | single-select toggles (diff mode, files view mode) |
+| `OcButtonGroup` / `OcToggleChip` | `ButtonGroup` / `FilterChip` (tonal) | single-select group (`OcButtonGroupOption`) with connected leading/middle/trailing shapes, 48dp minimum and radio role; `OcToggleChip` for one standalone toggle (terminal Ctrl). `ToggleButton(`, `SegmentedButton(`, `ButtonGroup(`, `FilterChip(` are banned outside core/ui. |
+| `OcMenu` / `OcMenuGroup` / `OcMenuItem` / `OcMenuDivider` | `DropdownMenuPopup` + `DropdownMenuGroup` | expressive menu: 28dp `extraLarge` container, 12dp item shapes, selected-item `large` shape, destructive `error` tone, split groups. `DropdownMenu(` / `DropdownMenuPopup(` / `DropdownMenuItem(` / `SelectableDropdownMenuItem(` are banned outside core/ui. |
+| `OcAnimatedVisibility` / `OcCollapsible` | `AnimatedVisibility` / custom | reduce-motion aware show/hide; `AnimatedVisibility(` is banned outside core/ui. |
+| `OcPageHost` / `OcPageTransition` | `AnimatedContent` | in-screen page swaps (Settings pages, Files preview) and `NavDisplay` push/pop/predictive spec; use `OcPageHost` instead of a local `AnimatedContent` for page swaps. |
 | `OcFloatingToolbar` | `HorizontalFloatingToolbar` | session actions on compact when composer collapsed (06 §2.4) |
 | `OcProgress` | `LinearWavyProgressIndicator` / `CircularWavyProgressIndicator` | known progress (uploads, context usage ring) |
 | `OcLoading` | `LoadingIndicator` / `ContainedLoadingIndicator` | < 5s indeterminate waits |
 | `OcKeyValueRow` | Row | label (bodyMedium, onSurfaceVariant) / value (bodyMedium tnum, end), copy on long-press |
 | `OcTokenRing` | `CircularWavyProgressIndicator` | context usage % with center label |
 | `OcTerminalView` | custom Canvas | 07 §5 |
+
+## 10. M3 Expressive rules (G-R1…G-R5, normative)
+
+These rules apply to every screen, sheet and shared component. `scripts/audit.sh` enforces the bannable ones.
+
+### G-R1 — Edge-to-edge insets
+- The app is always edge-to-edge (`enableEdgeToEdge()`). Every scrolling screen keeps its content above the
+  navigation bar: a `Scaffold`'s padding, or explicit `navigationBarsPadding()` with `contentWindowInsets =
+  WindowInsets(0)`, and scroll `contentPadding` adds the inset plus FAB/sheet clearance (96dp extra for FAB lists).
+- Text-entry screens and sheets with fields add `imePadding()` so the keyboard never covers the field or action.
+  `OcModalSheet` keeps only top/horizontal safe drawing; every sheet body applies `navigationBarsPadding()` once.
+- Scrolling sheet bodies keep the header fixed and scroll the content; pump-up docks (`FormDock`, `QuestionCard`)
+  stay inside the composer's `imePadding`/navigation-bar clearance.
+
+### G-R2 — Touch targets and expressive sizes
+- Every interactive target is at least 48dp in both axes, even when the visual control is smaller: composer
+  attach/send/agent/model 36dp, assistant footer icon buttons 32dp visual (48dp touch, 18dp icons), rows at
+  least `OcSizes.rowMin`, icon actions 48dp, goal Pause/Resume 56dp `MediumContainerHeight`.
+- No fixed text-container heights; text grows with font scale up to 200% without clipping. Shape morphs and
+  press scale use the `MotionScheme` tokens (`fastSpatial`, `defaultSpatial`, `fastEffects`, `defaultEffects`).
+
+### G-R3 — Tokens only, no M2 or hardcoded values in screens
+- Screens read `MaterialTheme.colorScheme`, `MaterialTheme.shapes`, `MaterialTheme.typography`, `OcDimens` and
+  `OcSizes`; mono text uses `ocMonoFamily()` / `ocCodeStyle()` / `ocTerminalStyle()`. No raw `Color(0x…)`,
+  `RoundedCornerShape(n.dp)` or numeric `.sp` in `app/` or `feature/`: tokens live only in `:core:designsystem`
+  and `:core:ui` (`ThemeTileLight/Dark`, `successColor`, `changeStatusColor`, `oc*` helpers).
+- Use Material3 1.5 Expressive APIs through the shared wrappers: `MaterialExpressiveTheme` with `MotionScheme`,
+  `ButtonGroup`, `ToggleButton`, `DropdownMenuPopup`/`DropdownMenuGroup`, `LoadingIndicator`, `MaterialShapes`.
+  Material2/stock M3 primitives covered by an `Oc*` component are banned (see audit table below).
+- Reduced motion (`LocalReduceMotion`) switches to fades/static shapes and the standard motion scheme; never
+  animate a decorative loop or slide when reduced motion is on.
+
+### G-R4 — Shared components and banned APIs
+- Lists and groups: every row is `OcRow`/`OcSettingRow`; grouped lists use `groupedShape` with the 2dp `seam`
+  and `surfaceContainer` cards (`surfaceContainerHigh` for picker/choice cards). Never `ListItem`, `Card` or fixed
+  row heights. Buttons: `OcButton` (Filled/Tonal/Outlined) or `OcIconAction`; never `TextButton`, `Button`,
+  `OutlinedButton`, `FilledTonalButton` directly. Menus: only `OcMenu`/`OcMenuGroup`/`OcMenuItem`/`OcMenuDivider`.
+  Dialogs: only `OcConfirmDialog`. Top bars: only `OcTopBar` (plus `OcDrawerMenu` and tonal `RefreshButton`).
+  Sheets: only `OcModalSheet`; drawers: `OcDrawerHeader`/`OcDrawerSection`/`OcDrawerItem`.
+- Button groups and filters: exclusive choices use `OcButtonGroup` (connected `ToggleButton`s with radio role);
+  a single on/off filter uses `OcToggleChip`; never `FilterChip`, `SegmentedButton`, `ToggleButton` or `ButtonGroup`
+  directly. Search fields use `OcSearchField` (borderless tonal pill, leading search, trailing clear).
+- Choice cards (`OcChoiceCards`, `OcChoiceCardsMultiple`, `OcChoiceRow`, `OcChoiceDropdown`): one connected
+  `groupedShape` stack (2dp seam), unselected `surfaceContainerHigh`, selected `secondaryContainer` for both
+  single and multi modes, leading radio/checkbox indicator, no outline; a `(Recommended)` suffix is parsed into a
+  `tertiaryContainer` pill badge; `OcChoiceRow` adds a row with the same surface/indicator and optional revealed
+  content (custom answer). Agent and model pickers use the same language (`ModelRow` uses `choiceCardBackground`).
+- Search: `OcSearchField` on `surfaceContainerHigh`; never `SearchBar`. Icons: `OcIcons` only; never `Icons.*`.
+  Text: every user-visible string is in `strings.xml` (module-prefixed names).
+- Audit bans outside `:core:ui`: `TextButton(`, `ListItem(`, `TopAppBar(`, `AlertDialog(`, `Button(`,
+  `OutlinedButton(`, `FilledTonalButton(`, `AnimatedVisibility(`, `FontFamily.Monospace`,
+  `DropdownMenu(`, `DropdownMenuPopup(`, `DropdownMenuGroup(`, `DropdownMenuItem(`, `SelectableDropdownMenuItem(`,
+  `FilterChip(`, `SegmentedButton(`, `ToggleButton(`, `ButtonGroup(`, `SearchBar(`, `ModalBottomSheet(`,
+  `RoundedCornerShape(`, `Icons.`; in `app/` and `feature/`: `Color(0x` and numeric `.sp`.
+
+### G-R5 — Typography, truncation and density
+- Use the `OcTypography` scale and `LocalOcSizes` density (Compact/Comfortable/Spacious); list rows, grouped cards
+  and section titles read the shared tokens. Headings expose `heading()` semantics; numbers use tabular figures.
+- Truncate instead of overflowing: dynamic paths use monospace `MiddleEllipsis` in one line (project picker, file
+  tree/preview title and directory, session info facts, tool rows, diff paths); names, titles and commands use
+  end `${'`'}Ellipsis` with `maxLines` (session title 1, row titles `titleMaxLines`, sheet titles 1–3); list
+  supporting lines that carry a path or command pass `supportingMaxLines = 1` (end ellipsis). Tool rows use
+  `labelLarge` titles and `bodySmall` `onSurfaceVariant` subtitles; transcript content is capped at 720dp.
+- Tool `bash` lines keep one-line mono commands with ellipsis; goal/status text wraps or reads through
+  `OcMarkdown`; metadata (`SessionInfo` facts) is mono/middle-ellipsized; accessibility labels and `stateDescription`
+  are present on collapsibles, toggles and swaps.

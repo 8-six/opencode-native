@@ -79,7 +79,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.data.terminal.AnsiText
 import dev.eightsix.opencode.core.data.terminal.TermAttr
@@ -359,9 +358,6 @@ private fun OutputView(raw: String) {
     )
 }
 
-private val FONT = 12.sp
-private val LINE = 16.sp
-
 private fun key(
     label: String,
     seq: String,
@@ -434,15 +430,10 @@ private fun TerminalView(
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     val style =
-        TextStyle(
-            fontFamily =
-                dev.eightsix.opencode.core.ui
-                    .ocMonoFamily(),
-            fontSize = FONT,
-            lineHeight = LINE,
-        )
+        dev.eightsix.opencode.core.ui
+            .ocTerminalStyle()
     val cell = remember(style) { measurer.measure("W".repeat(20), style).size.width / 20f }
-    val lineDp = with(density) { LINE.toDp() }
+    val lineDp = with(density) { style.lineHeight.toDp() }
     val listState = rememberLazyListState()
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -478,7 +469,7 @@ private fun TerminalView(
             val widthPx = with(density) { (maxWidth - 16.dp).toPx() }
             val heightPx = with(density) { maxHeight.toPx() }
             val cols = (widthPx / cell).toInt().coerceAtLeast(20)
-            val rows = (heightPx / with(density) { LINE.toPx() }).toInt().coerceAtLeast(5)
+            val rows = (heightPx / with(density) { style.lineHeight.toPx() }).toInt().coerceAtLeast(5)
             LaunchedEffect(cols, rows, connected) { if (connected) currentResize(cols, rows) }
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp), state = listState) {
                 items(term.lines.size) { n ->
