@@ -205,6 +205,16 @@ primary, tertiary from 70%, error from 90%).
 From latest `todowrite` tool metadata: activity strip `TodoPill` "3/7 · Writing tests" → tap
 opens `TodoSheet` with full checklist (status icons: pending/in_progress/completed/cancelled).
 
+### 3.8.1 Work sheets (Goal · Sub-agents · Background commands · Todos)
+Opened from the activity chips. The Goal sheet shows the objective through `OcMarkdown`, an optional
+reason, and a row of 56dp M3 Expressive medium buttons with 24dp icons and label-large text: Pause
+(active) / Resume filled primary, and Clear filled-tonal in `errorContainer`/`onErrorContainer`
+(omitted when complete). Sub-agent, background-command and todo rows are grouped
+`surfaceContainerHigh` cards (`groupedShape`, 2dp seam) using the shared `OcRow` (48dp minimum,
+16dp horizontal padding): leading 20dp icon, title `bodyLarge` up to 2 lines, and a 48dp tonal
+`OcIconAction` dismiss aligned to the row center; sub-agent rows tap to open the child session
+(`POST`-free forward navigation). The sheet applies `navigationBarsPadding` and a bottom spacer.
+
 ### 3.9 Read state
 When the transcript bottom is visible and the session is idle: `POST /api/session/{id}/view`
 {idle: <session.time.idle>} once per idle transition (debounced 1 s). Clears unread & notifications (09 §1.6).

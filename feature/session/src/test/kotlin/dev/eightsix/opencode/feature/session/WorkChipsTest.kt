@@ -1,7 +1,11 @@
 package dev.eightsix.opencode.feature.session
 
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.eightsix.opencode.core.data.session.SessionGoal
@@ -72,6 +76,76 @@ class WorkChipsTest {
         compose.onNodeWithText("Pause").performClick()
         compose.onNodeWithText("Clear").performClick()
         assertEquals(listOf("pause", "clear"), commands)
+    }
+
+    @Test
+    fun `goal sheet actions use expressive sizes and error tone`() {
+        val scheme = darkColorScheme()
+        var clearColors: ButtonColors? = null
+        var pauseColors: ButtonColors? = null
+        compose.setContent {
+            OpenCodeTheme {
+                clearColors = goalActionColors(true, scheme)
+                pauseColors = goalActionColors(false, scheme)
+                WorkSheet(
+                    kind = WorkKind.Goal,
+                    jobs = emptyList(),
+                    todos = emptyList(),
+                    goal = SessionGoal("Ship the release", "active", null),
+                    onCancel = {},
+                    onGoalCommand = {},
+                    onOpenSession = {},
+                    onDismiss = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        val clear = requireNotNull(clearColors)
+        val pause = requireNotNull(pauseColors)
+        assertEquals(scheme.errorContainer, clear.containerColor)
+        assertEquals(scheme.onErrorContainer, clear.contentColor)
+        assertEquals(scheme.primary, pause.containerColor)
+        assertEquals(scheme.onPrimary, pause.contentColor)
+        val density = compose.density.density
+        listOf("goal-pause", "goal-clear").forEach { tag ->
+            val height =
+                compose
+                    .onNodeWithTag(tag)
+                    .fetchSemanticsNode()
+                    .size.height / density
+            assertEquals("$tag height", 56f, height, 1f)
+        }
+    }
+
+    @Test
+    fun `subagent dismiss button is aligned with the row and cancels the job`() {
+        var cancelled: String? = null
+        compose.setContent {
+            OpenCodeTheme {
+                WorkSheet(
+                    kind = WorkKind.Agents,
+                    jobs = listOf(JobRow("job_1", "subagent", "running", "Explore", childSessionId = "ses_child")),
+                    todos = emptyList(),
+                    goal = null,
+                    onCancel = { cancelled = it.id },
+                    onGoalCommand = {},
+                    onOpenSession = {},
+                    onDismiss = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        val title = compose.onNodeWithText("Explore").fetchSemanticsNode().boundsInRoot
+        val dismiss =
+            compose
+                .onNodeWithContentDescription("Cancel Explore")
+                .assertIsDisplayed()
+                .fetchSemanticsNode()
+                .boundsInRoot
+        val density = compose.density.density
+        assertEquals("dismiss centered on row", title.center.y, dismiss.center.y, 2f * density)
+        compose.onNodeWithContentDescription("Cancel Explore").performClick()
+        assertEquals("job_1", cancelled)
     }
 
     @Test

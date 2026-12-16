@@ -11,22 +11,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingActionButtonMenu
-import androidx.compose.material3.FloatingActionButtonMenuItem
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -39,7 +38,11 @@ import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.model.AssistantMessage
 import dev.eightsix.opencode.core.model.Message
 import dev.eightsix.opencode.core.model.ToolPart
+import dev.eightsix.opencode.core.ui.OcButton
+import dev.eightsix.opencode.core.ui.OcButtonVariant
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcIconAction
+import dev.eightsix.opencode.core.ui.OcRow
 import dev.eightsix.opencode.core.ui.groupedShape
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -147,6 +150,44 @@ private fun WorkChip(
     }
 }
 
+/** Pause/Resume is the primary action; Clear is tonal in the error container colour. */
+@Composable
+internal fun goalActionColors(
+    clear: Boolean,
+    scheme: ColorScheme,
+): ButtonColors =
+    if (clear) {
+        ButtonDefaults.filledTonalButtonColors(
+            containerColor = scheme.errorContainer,
+            contentColor = scheme.onErrorContainer,
+        )
+    } else {
+        ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary)
+    }
+
+@Composable
+private fun GoalButton(
+    label: String,
+    icon: Int,
+    tag: String,
+    clear: Boolean,
+    onClick: () -> Unit,
+) {
+    val size = ButtonDefaults.MediumContainerHeight
+    OcButton(
+        onClick = onClick,
+        modifier = Modifier.height(size).testTag(tag),
+        shape = MaterialTheme.shapes.large,
+        colors = goalActionColors(clear, MaterialTheme.colorScheme),
+        contentPadding = ButtonDefaults.contentPaddingFor(size),
+        variant = if (clear) OcButtonVariant.Tonal else OcButtonVariant.Filled,
+    ) {
+        OcIcon(icon, null, Modifier.size(ButtonDefaults.iconSizeFor(size)))
+        Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
+        Text(label, style = ButtonDefaults.textStyleFor(size))
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkSheet(
@@ -198,22 +239,27 @@ fun WorkSheet(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                     )
                                 }
-                                Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(top = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
                                     if (current.status != "complete") {
                                         val pause = current.status == "active"
-                                        dev.eightsix.opencode.core.ui
-                                            .OcButton(onClick = { onGoalCommand(if (pause) "pause" else "resume") }) {
-                                                OcIcon(if (pause) OcIcons.Pause else OcIcons.PlayArrow, null, Modifier.size(18.dp))
-                                                Text(
-                                                    stringResource(if (pause) R.string.goal_pause else R.string.goal_resume),
-                                                    Modifier.padding(start = 8.dp),
-                                                )
-                                            }
+                                        GoalButton(
+                                            label = stringResource(if (pause) R.string.goal_pause else R.string.goal_resume),
+                                            icon = if (pause) OcIcons.Pause else OcIcons.PlayArrow,
+                                            tag = if (pause) "goal-pause" else "goal-resume",
+                                            clear = false,
+                                            onClick = { onGoalCommand(if (pause) "pause" else "resume") },
+                                        )
                                     }
-                                    dev.eightsix.opencode.core.ui.OcButton(onClick = { onGoalCommand("clear") }) {
-                                        OcIcon(OcIcons.Delete, null, Modifier.size(18.dp))
-                                        Text(stringResource(R.string.goal_clear), Modifier.padding(start = 8.dp))
-                                    }
+                                    GoalButton(
+                                        label = stringResource(R.string.goal_clear),
+                                        icon = OcIcons.Delete,
+                                        tag = "goal-clear",
+                                        clear = true,
+                                        onClick = { onGoalCommand("clear") },
+                                    )
                                 }
                             }
                         }
@@ -223,17 +269,13 @@ fun WorkSheet(
                         val t = todos[i]
                         Surface(
                             Modifier.fillMaxWidth(),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             shape = groupedShape(i, todos.size),
                         ) {
-                            Row(
-                                Modifier.padding(horizontal = OcDimens.sizes.rowPadH, vertical = OcDimens.sizes.rowPadV),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                OcIcon(if (t.open) OcIcons.Pending else OcIcons.TaskAlt, null, Modifier.size(20.dp))
-                                Text(t.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            }
+                            OcRow(
+                                title = t.text,
+                                leading = { OcIcon(if (t.open) OcIcons.Pending else OcIcons.TaskAlt, null, Modifier.size(20.dp)) },
+                            )
                         }
                     }
                 } else {
@@ -242,30 +284,31 @@ fun WorkSheet(
                         val childSession = if (kind == WorkKind.Agents) job.childSessionId else null
                         Surface(
                             Modifier.fillMaxWidth(),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             shape = groupedShape(i, shown.size),
                         ) {
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable(enabled = childSession != null, role = Role.Button) {
+                            OcRow(
+                                title = job.title.ifBlank { job.kind },
+                                modifier =
+                                    Modifier.clickable(enabled = childSession != null, role = Role.Button) {
                                         childSession?.let(onOpenSession)
-                                    }.padding(start = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                OcIcon(if (kind == WorkKind.Agents) OcIcons.AccountTree else OcIcons.Terminal, null, Modifier.size(20.dp))
-                                Text(
-                                    job.title.ifBlank { job.kind },
-                                    Modifier.weight(1f).padding(vertical = 12.dp),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                )
-                                androidx.compose.material3.FilledTonalIconButton(onClick = { onCancel(job) }) {
-                                    OcIcon(OcIcons.Close, stringResource(R.string.job_cancel_named, job.title.ifBlank { job.kind }))
-                                }
-                            }
+                                    },
+                                leading = {
+                                    OcIcon(
+                                        if (kind == WorkKind.Agents) OcIcons.AccountTree else OcIcons.Terminal,
+                                        null,
+                                        Modifier.size(20.dp),
+                                    )
+                                },
+                                trailing = {
+                                    OcIconAction(
+                                        OcIcons.Close,
+                                        stringResource(R.string.job_cancel_named, job.title.ifBlank { job.kind }),
+                                        onClick = { onCancel(job) },
+                                    )
+                                },
+                                titleMaxLines = 2,
+                            )
                         }
                     }
                 }
