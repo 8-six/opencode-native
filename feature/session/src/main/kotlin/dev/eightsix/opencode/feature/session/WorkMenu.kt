@@ -124,6 +124,17 @@ fun WorkChips(
     }
 }
 
+/** Tonal status-chip colours: active/busy chips use secondaryContainer, quiet statuses surfaceContainerHigh. */
+internal fun workChipContainer(
+    busy: Boolean,
+    scheme: ColorScheme,
+) = if (busy) scheme.secondaryContainer else scheme.surfaceContainerHigh
+
+internal fun workChipContent(
+    busy: Boolean,
+    scheme: ColorScheme,
+) = if (busy) scheme.onSecondaryContainer else scheme.onSurface
+
 @Composable
 private fun WorkChip(
     icon: Int,
@@ -131,21 +142,21 @@ private fun WorkChip(
     busy: Boolean = false,
     onClick: () -> Unit,
 ) {
-    // Surface(onClick) keeps a 48dp touch target around the 32dp chip.
+    val scheme = MaterialTheme.colorScheme
+    // Surface(onClick) keeps a 48dp touch target around the 32dp tonal chip.
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = workChipContainer(busy, scheme),
+        contentColor = workChipContent(busy, scheme),
     ) {
         Row(
-            Modifier.height(32.dp).padding(horizontal = 10.dp),
+            Modifier.height(32.dp).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (busy) DotMatrixSpinner(Modifier.size(14.dp)) else OcIcon(icon, null, Modifier.size(16.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
     }
 }

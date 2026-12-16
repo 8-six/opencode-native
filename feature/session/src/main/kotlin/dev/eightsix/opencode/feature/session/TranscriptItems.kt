@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -329,7 +330,6 @@ private fun AssistantBlock(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val display = LocalToolDisplay.current
-        val folded = display.thinking == ThinkingMode.Grouped
         val visible =
             message.content.filter {
                 when (it) {
@@ -349,14 +349,9 @@ private fun AssistantBlock(
                     index++
                 }
 
-                part is ReasoningPart && !folded -> {
-                    Thinking(part, open = display.thinking == ThinkingMode.Expanded, key = message.id + ":" + index)
-                    index++
-                }
-
                 else -> {
-                    // Tool calls, plus reasoning when it is grouped with them, form one run.
-                    val run = visible.drop(index).takeWhile { it is ToolPart || (folded && it is ReasoningPart) }
+                    // Consecutive tool calls and reasoning form one scannable activity run.
+                    val run = visible.drop(index).takeWhile { it is ToolPart || it is ReasoningPart }
                     ToolRun(run, message.id + ":" + index)
                     index += run.size
                 }
@@ -407,15 +402,30 @@ internal fun withoutDuplicateInterruptedMarkers(messages: List<Message>): List<M
     }
 }
 
-/** Reasoning by itself: a dim title and the text in a quote block (left bar), like a Markdown ">". Open by default (Settings). */
+/** "Thinking" while streaming, "Thought for 12s" when done. */
+@Composable
+private fun thoughtLabel(part: ReasoningPart): String {
+    val done = part.time?.completed
+    val created = part.time?.created ?: done
+    return if (done == null || created == null) {
+        stringResource(R.string.session_thinking)
+    } else {
+        stringResource(R.string.session_thought_for, messageDuration((done - created).coerceAtLeast(0)))
+    }
+}
+
+/**
+ * Reasoning as a dim header row in a quote block (left bar), like a Markdown ">". Open by default (Settings); inside a
+ * slim activity card it is padded to line up with the tool rows.
+ */
 @Composable
 private fun Thinking(
     part: ReasoningPart,
     open: Boolean,
     key: String,
+    inCard: Boolean = false,
 ) {
     var shown by rememberSaveable(key) { mutableStateOf(open) }
-    val done = part.time?.completed
     val stateText = stringResource(if (shown) R.string.session_tool_expanded else R.string.session_tool_collapsed)
     val actionLabel = stringResource(if (shown) R.string.session_collapse else R.string.session_expand)
     val dim = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = DIM)
@@ -425,21 +435,30 @@ private fun Thinking(
                 .fillMaxWidth()
                 .clickable(role = Role.Button, onClickLabel = actionLabel) { shown = !shown }
                 .semantics(mergeDescendants = true) { stateDescription = stateText }
-                .padding(vertical = 6.dp),
+                .padding(horizontal = if (inCard) 16.dp else 0.dp, vertical = if (inCard) 8.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides dim) {
+                OcIcon(OcIcons.Psychology, null, Modifier.size(18.dp))
+            }
             Text(
-                if (done == null) {
-                    stringResource(R.string.session_thinking)
-                } else {
-                    stringResource(R.string.session_thought_for, messageDuration((done - (part.time?.created ?: done)).coerceAtLeast(0)))
-                },
+                thoughtLabel(part),
+                Modifier.weight(1f),
                 style = MaterialTheme.typography.labelLarge,
                 color = dim,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            OcIcon(if (shown) OcIcons.ExpandLess else OcIcons.ExpandMore, null, Modifier.size(18.dp))
+        }
+        OcCollapsible(shown) {
+            QuoteBlock(
+                part.text,
+                dim,
+                if (inCard) Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp) else Modifier,
             )
         }
-        OcCollapsible(shown) { QuoteBlock(part.text, dim) }
     }
 }
 
@@ -484,7 +503,7 @@ private fun ThinkingRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(stringResource(R.string.session_thought), style = MaterialTheme.typography.bodyMedium, color = dim)
+            Text(thoughtLabel(part), style = MaterialTheme.typography.bodyMedium, color = dim)
             Text(
                 part.text
                     .trim()
@@ -621,8 +640,9 @@ private fun InstructionsNote(
 }
 
 /**
- * A run of consecutive tool calls. Slim mode (default): one container of rows, folded behind a plain "Used N tools" line when
- * grouping is on. Detailed mode: one card per call.
+ * A run of consecutive tool calls and reasoning. Slim mode (default): one scannable container card for mixed or
+ * repeated activity, folded behind a summary line when grouping is on; detailed mode: one card per call and a thought
+ * row per reasoning part.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -634,7 +654,18 @@ private fun ToolRun(
     var open by rememberSaveable(key) { mutableStateOf(false) }
     val all = remember(rawRun) { rawRun.flatMap { if (it is ToolPart) splitExecute(it) else listOf(it) } }
     val run = remember(all) { all.filterNot { it is ToolPart && isInterrupted(it.state) } }
-    val folded = display.group && run.size >= 2
+    if (run.isEmpty()) return
+    val onlyThought = run.size == 1 && run.single() is ReasoningPart && display.thinking != ThinkingMode.Grouped
+    if (onlyThought) {
+        Thinking(
+            run.single() as ReasoningPart,
+            open = display.thinking == ThinkingMode.Expanded,
+            key = key + ":0",
+        )
+        return
+    }
+    val tools = run.filterIsInstance<ToolPart>()
+    val folded = display.group && tools.size >= 2
     val rows: @Composable () -> Unit = {
         run.forEachIndexed { i, item ->
             when (item) {
@@ -643,7 +674,16 @@ private fun ToolRun(
                 }
 
                 is ReasoningPart -> {
-                    ThinkingRow(item, key + ":" + i)
+                    if (display.thinking == ThinkingMode.Grouped) {
+                        ThinkingRow(item, key + ":" + i)
+                    } else {
+                        Thinking(
+                            item,
+                            open = display.thinking == ThinkingMode.Expanded,
+                            key = key + ":" + i,
+                            inCard = display.slim,
+                        )
+                    }
                 }
 
                 else -> {
@@ -652,13 +692,13 @@ private fun ToolRun(
             }
         }
     }
-    val summary = remember(run) { toolSummary(run.filterIsInstance<ToolPart>()) }
+    val summary = remember(tools) { toolSummary(tools) }
     Column {
         if (folded) {
             val stateText = stringResource(if (open) R.string.session_tool_expanded else R.string.session_tool_collapsed)
             val actionLabel = stringResource(if (open) R.string.session_collapse else R.string.session_expand)
-            val live = run.any { it is ToolPart && (it.state is ToolState.Streaming || it.state is ToolState.Running) }
-            val failed = run.any { it is ToolPart && it.state is ToolState.Error }
+            val live = tools.any { it.state is ToolState.Streaming || it.state is ToolState.Running }
+            val failed = tools.any { it.state is ToolState.Error }
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -692,25 +732,23 @@ private fun ToolRun(
                 }
             }
         }
-        if (run.isNotEmpty()) {
-            val body: @Composable () -> Unit = {
-                if (!display.slim) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { rows() }
-                } else {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        shape = MaterialTheme.shapes.large,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(Modifier.padding(vertical = 4.dp)) { rows() }
-                    }
+        val body: @Composable () -> Unit = {
+            if (!display.slim) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { rows() }
+            } else {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth().testTag("activity-run"),
+                ) {
+                    Column(Modifier.padding(vertical = 4.dp)) { rows() }
                 }
             }
-            if (folded) {
-                OcCollapsible(open) { body() }
-            } else {
-                body()
-            }
+        }
+        if (folded) {
+            OcCollapsible(open) { body() }
+        } else {
+            body()
         }
     }
 }

@@ -24,6 +24,15 @@ class WorkChipsTest {
     val compose = createComposeRule()
 
     @Test
+    fun workChipsUseConsistentTonalContainerColors() {
+        val scheme = darkColorScheme()
+        assertEquals(scheme.secondaryContainer, workChipContainer(busy = true, scheme))
+        assertEquals(scheme.onSecondaryContainer, workChipContent(busy = true, scheme))
+        assertEquals(scheme.surfaceContainerHigh, workChipContainer(busy = false, scheme))
+        assertEquals(scheme.onSurface, workChipContent(busy = false, scheme))
+    }
+
+    @Test
     fun goalAndBackgroundJobsRemainAvailableTogether() {
         var opened: WorkKind? = null
         compose.setContent {

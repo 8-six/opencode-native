@@ -123,9 +123,10 @@ Links: http(s) open Custom Tab; `file://`/relative paths matching a project file
 session ids `ses_…` → that session. Text selectable via long-press (`SelectionContainer` per block).
 
 ### 3.4 Reasoning
-`ReasoningRow`: collapsed by default (setting 08 §2 "Show reasoning": collapsed | expanded | hidden).
+`ReasoningRow`: collapsed by default (setting 08 §2 "Show reasoning": collapsed | expanded | grouped).
 Header: `psychology` icon, "Thinking" + live duration while streaming ("Thought for 12 s" when done),
-`onSurfaceVariant`, italic body `bodyMedium`. Streaming shows last 2 lines with gradient fade.
+`onSurfaceVariant` labelLarge and an expand/collapse chevron; body `bodyMedium` rendered through
+`OcMarkdown` inside a quote bar. Consecutive reasoning and tool parts stay in one activity run (§3.5).
 
 ### 3.5 Tool row (`OcToolRow`)
 Container `surfaceContainer`, `large` shape (segmented for consecutive tools, 01 §4), min 56dp.
@@ -161,6 +162,12 @@ Current build (`ToolCards.kt`, `ToolViews.kt`):
   (first output line), opencode.models "N models", opencode.session.search "N sessions".
 - Read body: code with a line-number gutter. Glob/grep body: file rows (file-type icon, name, folder; tap opens the file)
   with grep's matching lines under each file. websearch/codesearch/webfetch: Markdown in a bounded box.
+- Consecutive tool calls and reasoning parts (`ToolRun` in `TranscriptItems.kt`) form one scannable activity container: a
+  slim `surfaceContainer` `large` card (testTag `activity-run`) holding tool rows and `Thought for …` rows
+  (`Thinking` with `inCard` padding, chevron, optional body per thinking mode); runs with two or more tools fold behind
+  one summary row ("Wait ×3", "Read ×3, Bash") with spinner when live, error tint when failed and a rotating chevron,
+  expanding to the same container. Detailed tool rows keep one `large` card per call; a single thought stays a standalone
+  reasoning row without a card.
 - `opencode.*` tools (`opencode.models` or `opencode_models`) get a verb title and icon ("Searched models", "Created session",
   "Created worktree", …) and a subtitle from their arguments. Body: models grouped by provider (mark, name, id, price per
   million or "Free"); session search results (title, folder, snippets); else arguments as label/value rows plus output.
@@ -197,7 +204,9 @@ Child sessions (`GET /api/session?parentID=<id>`) appear as `SubagentCard`s inli
 ### 3.7.1 Activity strip and jump to latest
 The chips (sub-agents, commands, todos, goal) float over the transcript with their own fill: no band behind them.
 Only the composer is opaque, plus the area from its middle down to the navigation bar. Chips are 32dp tall
-(48dp touch target). The "Jump to latest" button ("↓" or "↓ N new") sits at the end of the same row. The header's
+(48dp touch target), `small` shape, no outline, `labelLarge` and 12dp horizontal padding: active/busy statuses
+("1 sub-agent", "Following goal") use tonal `secondaryContainer`/`onSecondaryContainer` with a 14dp spinner,
+quiet statuses (`surfaceContainerHigh`/`onSurface`) use a leading 16dp icon. The "Jump to latest" button ("↓" or "↓ N new") sits at the end of the same row. The header's
 overflow button carries a thin ring that fills with the context window use (last step tokens ÷ model context limit;
 primary, tertiary from 70%, error from 90%).
 
