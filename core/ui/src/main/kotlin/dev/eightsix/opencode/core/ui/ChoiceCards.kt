@@ -72,7 +72,7 @@ internal fun choiceCardBackground(
 ): Color = if (selected) scheme.secondaryContainer else scheme.surfaceContainerHigh
 
 /** Splits a trailing "(Recommended)" suffix from an option label (case-insensitive). */
-internal fun splitRecommended(label: String): Pair<String, Boolean> {
+fun splitRecommended(label: String): Pair<String, Boolean> {
     val match = Regex("""\s*\(\s*recommended\s*\)\s*$""", RegexOption.IGNORE_CASE).find(label) ?: return label.trim() to false
     val base = label.substring(0, match.range.first).trim()
     return (base.ifEmpty { label.trim() }) to true

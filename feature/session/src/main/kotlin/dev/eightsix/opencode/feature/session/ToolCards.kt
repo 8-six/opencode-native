@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -65,6 +67,7 @@ import dev.eightsix.opencode.core.ui.Syntax
 import dev.eightsix.opencode.core.ui.highlightDiff
 import dev.eightsix.opencode.core.ui.isDarkSyntaxTheme
 import dev.eightsix.opencode.core.ui.rememberHighlighted
+import dev.eightsix.opencode.core.ui.splitRecommended
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -722,23 +725,74 @@ private fun QuestionBody(
             }
 
             pairs != null -> {
-                pairs.forEach { (question, answers) ->
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            question,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            answers.joinToString(", ").ifBlank { stringResource(R.string.question_no_answer) },
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
+                QuestionSummary(pairs)
             }
 
             else -> {
                 OcCodeBlock(output, maxHeight = MAX_BODY_HEIGHT)
+            }
+        }
+    }
+}
+
+/** Completed question tool summary: one `surfaceContainerHigh` card per question/answer pair. */
+@Composable
+internal fun QuestionSummary(pairs: List<Pair<String, List<String>>>) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        pairs.forEach { (question, answers) ->
+            val entries = answers.map { splitRecommended(it).first.trim() }.filter { it.isNotEmpty() }
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier.fillMaxWidth().testTag("question-summary-card"),
+            ) {
+                Column(
+                    Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        question,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    when {
+                        entries.isEmpty() -> {
+                            Text(
+                                stringResource(R.string.question_no_answer),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+
+                        entries.size == 1 -> {
+                            Text(
+                                entries.single(),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+
+                        else -> {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                entries.forEach { answer ->
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        shape = MaterialTheme.shapes.small,
+                                        modifier = Modifier.testTag("question-answer-chip"),
+                                    ) {
+                                        Text(
+                                            answer,
+                                            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            style = MaterialTheme.typography.labelLarge,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

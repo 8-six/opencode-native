@@ -135,6 +135,7 @@ completed → duration `labelSmall`, error → `error` icon. Tap expands (M7) to
 | `websearch` | "Search web: `query`" | result cards (title, url, snippet) |
 | `task` (subagent) | "Agent · *subagent* — *description*" | `SubagentCard`: child session status, last step, "Open" → child Session; live running indicator |
 | `todowrite`/`todoread` | "Updated todos · 3/7 done" | checklist (read-only) |
+| `question` | "Asked N questions" (or dismissed) | one `surfaceContainerHigh` `large` card per Q&A (8dp gap): question `bodyMedium` `onSurfaceVariant`, single answer `titleMedium`, multiple answers as tonal `secondaryContainer` chips; "(Recommended)" suffix stripped |
 | `skill` | "Skill · *name*" | text |
 | MCP tools (`server_tool`) | "*server* · *tool*" | input JSON (collapsible) + content (text/markdown, images) |
 | unknown | name | input JSON viewer + content |
