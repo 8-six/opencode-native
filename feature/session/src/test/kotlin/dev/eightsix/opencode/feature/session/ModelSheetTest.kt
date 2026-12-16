@@ -1,15 +1,20 @@
 package dev.eightsix.opencode.feature.session
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import dev.eightsix.opencode.core.designsystem.theme.OpenCodeTheme
+import dev.eightsix.opencode.core.model.AgentInfo
 import dev.eightsix.opencode.core.model.ModelInfo
 import dev.eightsix.opencode.core.model.ModelRef
 import dev.eightsix.opencode.core.model.ModelVariant
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -84,5 +89,55 @@ class ModelSheetTest {
         show()
         compose.onNodeWithText("Search models").performTextInput("ge")
         compose.onNodeWithText("Gem").assertExists()
+    }
+
+    @Test
+    fun selectionUsesChoiceCardSemantics() {
+        show()
+        compose.onNodeWithText("Sonnet").assertIsSelected()
+        compose.onNodeWithText("Opus").assertIsNotSelected()
+    }
+
+    @Test
+    fun providerAndModelTrailingMenusAlignAtTheEnd() {
+        show()
+        val providerMenu =
+            compose
+                .onNodeWithContentDescription("More actions for Claude")
+                .fetchSemanticsNode()
+                .boundsInRoot
+        val modelMenu =
+            compose
+                .onNodeWithContentDescription("More actions for Opus")
+                .fetchSemanticsNode()
+                .boundsInRoot
+        val density = compose.density.density
+        assertTrue(
+            "provider menu right ${providerMenu.right} vs model menu right ${modelMenu.right}",
+            kotlin.math.abs(providerMenu.right - modelMenu.right) <= density,
+        )
+        assertEquals(providerMenu.height, modelMenu.height, 1f)
+    }
+
+    @Test
+    fun agentSheetSelectsTheCurrentAgentThroughChoiceCards() {
+        var picked: String? = null
+        compose.setContent {
+            OpenCodeTheme {
+                AgentSheet(
+                    agents =
+                        listOf(
+                            AgentInfo(id = "build", name = "build", description = "Default agent"),
+                            AgentInfo(id = "plan", name = "plan", description = "Plan only"),
+                        ),
+                    current = "build",
+                    onAgent = { picked = it },
+                    onDismiss = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Build").assertIsSelected()
+        compose.onNodeWithText("Plan").assertIsNotSelected().performClick()
+        assertEquals("plan", picked)
     }
 }

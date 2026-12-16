@@ -259,11 +259,21 @@ Selected item becomes an atomic chip span in the text (`InputChip`-styled inline
 
 ### 4.4 Agent / model / variant pickers
 - `OcAgentChip`: tonal small button with agent color dot + name. Tap → `AgentPickerSheet`
-  (a list of primary agents, with descriptions and the current agent checked; fall back to all agents if no primary agents are available). Change → `POST …/agent` {agent} (session.switchAgent),
+  (a list of primary agents rendered as one connected `OcChoiceCards` group in C5 language:
+  unselected `surfaceContainerHigh`, selected `secondaryContainer`, leading radio, no outline,
+  with descriptions and the current agent selected; fall back to all agents if no primary agents
+  are available). Change → `POST …/agent` {agent} (session.switchAgent),
   applies from next model call; show marker row on event.
 - `OcModelChip`: provider icon + model short name + variant badge. Below 600dp width the chip drops the provider icon and a trailing " Free", and the agent chip drops its icon, so the name fits beside the agent chip. Tap → `ModelPickerSheet`
-  with a scrollable provider-grouped list and a search field fixed below it. Each row shows the
-  model, provider and chosen variant; the current model remains visible even when hidden.
+  with a scrollable provider-grouped list and a borderless tonal `OcSearchField` fixed below it
+  (search expands every provider). Each model row uses the C5 selection language in a connected
+  grouped tonal card: current card `secondaryContainer`, provider rows `surfaceContainerHigh`,
+  leading radio indicator, name/provider and variant pill (contrast-aware on the selected card),
+  trailing favorite star and a 48dp overflow action opening `OcMenu` groups for effort/favorite
+  and hide/show; provider headers are their own tonal card joined to their expanded rows with
+  `groupedShape` and 2dp seams, showing badge, name, count, expand chevron and an aligned 48dp
+  overflow menu. All trailing menus line up at the sheet's end. The current model remains visible
+  even when hidden.
   (`OcSheet`, full height): search field; sections "Recent", "Favorites", then providers
   (sticky headers) listing `model.list?types=chat` enabled models; row: name, context window
   ("200K"), cost per 1M in/out, capability icons (image input, reasoning, tools), status badge

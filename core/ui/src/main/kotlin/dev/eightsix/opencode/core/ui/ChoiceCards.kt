@@ -65,7 +65,7 @@ internal fun choiceContentColor(
 }
 
 /** Selected and unselected containers are the same in single and multi choice groups. */
-internal fun choiceCardBackground(
+fun choiceCardBackground(
     tint: Color,
     scheme: androidx.compose.material3.ColorScheme,
     selected: Boolean,
