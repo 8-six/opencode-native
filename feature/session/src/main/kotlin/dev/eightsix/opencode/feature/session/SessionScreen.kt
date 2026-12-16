@@ -51,6 +51,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -97,6 +99,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -111,6 +121,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -298,6 +309,7 @@ fun SessionScreen(
                 onReplyQuestion = viewModel::replyForm,
                 onDismissQuestion = viewModel::dismissForm,
                 reduceMotion = reduceMotion,
+                enterToSend = appPrefs.enterToSend,
             )
             // The list scrolls behind the floating composer; only the system bar keeps a solid background.
             if (!WindowInsets.isImeVisible) {
@@ -950,6 +962,7 @@ internal fun Composer(
     onReplyQuestion: (String, kotlinx.serialization.json.JsonObject) -> Unit = { _, _ -> },
     onDismissQuestion: (String) -> Unit = {},
     reduceMotion: Boolean = false,
+    enterToSend: Boolean = false,
 ) {
     var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     val text = value.text
@@ -1020,14 +1033,43 @@ internal fun Composer(
             }
         }
         val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val canSend = text.isNotBlank() || attachments.isNotEmpty()
+        val submit = {
+            if (canSend) {
+                onSend(text, attachments)
+                setText("")
+                onAttachmentsChange(emptyList())
+            }
+        }
         val field: @Composable (Modifier) -> Unit = { m ->
             TextField(
                 value = value,
                 onValueChange = { value = it },
-                modifier = m.focusRequester(fieldFocus),
-                placeholder = { Text(stringResource(R.string.session_composer_hint)) },
+                modifier =
+                    m
+                        .focusRequester(fieldFocus)
+                        .onPreviewKeyEvent { event ->
+                            val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
+                            if (event.type == KeyEventType.KeyDown && enter &&
+                                (event.isCtrlPressed || event.isMetaPressed || (enterToSend && !event.isShiftPressed))
+                            ) {
+                                submit()
+                                true
+                            } else {
+                                false
+                            }
+                        },
+                placeholder = {
+                    Text(
+                        stringResource(
+                            if (state.isBusy) R.string.session_composer_hint_busy else R.string.session_composer_hint,
+                        ),
+                    )
+                },
                 textStyle = MaterialTheme.typography.bodyLarge,
                 maxLines = if (landscape) 2 else MAX_LINES,
+                keyboardOptions = KeyboardOptions(imeAction = if (enterToSend) ImeAction.Send else ImeAction.Default),
+                keyboardActions = KeyboardActions(onSend = { submit() }),
                 colors =
                     TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
@@ -1052,12 +1094,8 @@ internal fun Composer(
             } else {
                 FilledIconButton(
                     modifier = Modifier.size(COMPOSER_BUTTON).testTag("composer-send"),
-                    onClick = {
-                        onSend(text, attachments)
-                        setText("")
-                        onAttachmentsChange(emptyList())
-                    },
-                    enabled = text.isNotBlank() || attachments.isNotEmpty(),
+                    onClick = { submit() },
+                    enabled = canSend,
                 ) { OcIcon(OcIcons.ArrowUpward, stringResource(R.string.session_send)) }
             }
         }

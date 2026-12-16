@@ -2,6 +2,7 @@
 <resources>
     <string name="session_untitled">Untitled session</string>
     <string name="session_composer_hint">Message the agent</string>
+    <string name="session_composer_hint_busy">Steer or queue a message…</string>
     <string name="session_send">Send</string>
     <string name="session_stop">Stop</string>
     <string name="session_loading">Loading…</string>

@@ -1,10 +1,14 @@
 package dev.eightsix.opencode.feature.session
 
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
 import dev.eightsix.opencode.core.data.session.TranscriptState
 import dev.eightsix.opencode.core.designsystem.theme.OpenCodeTheme
+import dev.eightsix.opencode.core.model.SessionStatus
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -64,5 +68,74 @@ class ComposerLayoutTest {
         assertEquals("attach square", attachW, attachH, 0.5f)
         assertEquals("send square", sendW, sendH, 0.5f)
         compose.onNodeWithText("Build").assertExists()
+    }
+
+    @Test
+    fun enterToSendImeActionSubmitsText() {
+        var sent: String? = null
+        compose.setContent {
+            OpenCodeTheme {
+                Composer(
+                    state = TranscriptState(),
+                    modelLabel = "DeepSeek V4.1 Flash",
+                    variantLabel = null,
+                    providerId = null,
+                    agentLabel = "build",
+                    onAgents = {},
+                    onModels = {},
+                    onSend = { text, _ -> sent = text },
+                    prefill = null,
+                    onPrefillUse = {},
+                    attachments = emptyList(),
+                    onAttachmentsChange = {},
+                    onAttachTooLarge = {},
+                    onStop = {},
+                    onCancelQueue = {},
+                    commands = emptyList(),
+                    onTypeSlash = {},
+                    files = emptyList(),
+                    onTypeMention = {},
+                    onClearMention = {},
+                    onPopupChange = {},
+                    enterToSend = true,
+                )
+            }
+        }
+        compose.onNode(hasSetTextAction()).performTextInput("hello")
+        compose.onNode(hasSetTextAction()).performImeAction()
+        compose.waitForIdle()
+        assertEquals("hello", sent)
+    }
+
+    @Test
+    fun busyComposerShowsSteerOrQueueHint() {
+        compose.setContent {
+            OpenCodeTheme {
+                Composer(
+                    state = TranscriptState(status = SessionStatus("busy")),
+                    modelLabel = "DeepSeek V4.1 Flash",
+                    variantLabel = null,
+                    providerId = null,
+                    agentLabel = "build",
+                    onAgents = {},
+                    onModels = {},
+                    onSend = { _, _ -> },
+                    prefill = null,
+                    onPrefillUse = {},
+                    attachments = emptyList(),
+                    onAttachmentsChange = {},
+                    onAttachTooLarge = {},
+                    onStop = {},
+                    onCancelQueue = {},
+                    commands = emptyList(),
+                    onTypeSlash = {},
+                    files = emptyList(),
+                    onTypeMention = {},
+                    onClearMention = {},
+                    onPopupChange = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Steer or queue a message…").assertExists()
     }
 }
