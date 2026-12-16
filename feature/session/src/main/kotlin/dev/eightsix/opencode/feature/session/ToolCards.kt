@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -455,44 +456,48 @@ fun ToolCard(
     }
     if (sheet && open) {
         dev.eightsix.opencode.core.ui.OcModalSheet(onDismissRequest = { open = false }) {
-            Row(
-                Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                OcIcon(icon, null, Modifier.size(24.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    subtitle?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = subtitleFont,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.MiddleEllipsis,
-                        )
+            Column(Modifier.navigationBarsPadding()) {
+                Row(
+                    Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    OcIcon(icon, null, Modifier.size(24.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        subtitle?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = subtitleFont,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.MiddleEllipsis,
+                            )
+                        }
+                    }
+                    badge?.let {
+                        Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                badge?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
-            val opener = dev.eightsix.opencode.core.ui.LocalPathOpener.current
-            // Opening a file from the sheet closes it, so Back returns to the chat.
-            androidx.compose.runtime.CompositionLocalProvider(
-                dev.eightsix.opencode.core.ui.LocalPathOpener provides
-                    opener?.let { openPath ->
-                        { path: String ->
-                            open = false
-                            openPath(path)
+                val opener = dev.eightsix.opencode.core.ui.LocalPathOpener.current
+                // Opening a file from the sheet closes it, so Back returns to the chat.
+                androidx.compose.runtime.CompositionLocalProvider(
+                    dev.eightsix.opencode.core.ui.LocalPathOpener provides
+                        opener?.let { openPath ->
+                            { path: String ->
+                                open = false
+                                openPath(path)
+                            }
+                        },
+                ) {
+                    SelectionContainer {
+                        Column(
+                            Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ToolBody(tool.name, kind, input, output, state, media)
                         }
-                    },
-            ) {
-                SelectionContainer {
-                    Column(
-                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        ToolBody(tool.name, kind, input, output, state, media)
                     }
                 }
             }

@@ -77,6 +77,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -118,7 +119,11 @@ fun TerminalScreen(
         topBar = {
             OcTopBar(
                 title = {
-                    Text(state.openPty?.title ?: state.openShell?.command ?: stringResource(R.string.terminal_title), maxLines = 1)
+                    Text(
+                        state.openPty?.title ?: state.openShell?.command ?: stringResource(R.string.terminal_title),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 },
                 navigationIcon = {
                     IconButton(onClick = { if (open) viewModel.closeOpen() else onBack() }) {
@@ -228,6 +233,8 @@ private fun PtyList(
                     pty.title.ifBlank { pty.command },
                     Modifier.clickableRow { onOpen(pty) },
                     supporting = "${pty.command} · ${pty.status}${pty.exitCode?.let { " ($it)" }.orEmpty()}",
+                    titleMaxLines = 1,
+                    supportingMaxLines = 1,
                     trailing = {
                         IconButton(onClick = { menu = true }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.session_menu)) }
                         OcMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -300,6 +307,7 @@ private fun ShellList(
                         }
                     },
                     titleMaxLines = 1,
+                    supportingMaxLines = 1,
                     titleFont =
                         dev.eightsix.opencode.core.ui
                             .ocMonoFamily(),
@@ -329,6 +337,7 @@ private fun JobList(
                         }
                     },
                     titleMaxLines = 1,
+                    supportingMaxLines = 1,
                 )
             }
         }

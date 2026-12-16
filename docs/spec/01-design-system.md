@@ -200,6 +200,14 @@ Agent/tool icon mapping (in `ToolIcons.kt`): `bash`/shell → terminal; `read` �
   `OcGroupTitle` (`labelLarge` `primary`, aligned with the row text) `sectionTop` above each group.
   Used by Settings, Servers, Home sessions, project picker, Server settings, MCP, Integrations.
   No `ListItem` and no fixed row heights in screens.
+- Edge-to-edge insets and truncation: every scrolling screen keeps its content above the navigation bar
+  (`Scaffold` padding or explicit `navigationBarsPadding`; scroll `contentPadding` includes the inset plus
+  FAB/sheet clearance) and text-entry screens add `imePadding`. `OcModalSheet` respects only top/horizontal
+  safe drawing, so every sheet body applies `navigationBarsPadding()` (once) and sheets with fields add
+  `imePadding()`; scrollable sheet bodies keep the header fixed. Dynamic labels truncate instead of overflowing: paths use
+  `MiddleEllipsis` in mono (project picker, file tree/preview, session info facts, tool rows), names and
+  commands use end ellipsis (`OcRow(titleMaxLines = …)`, `maxLines = 1`); row supporting lines that carry a
+  path/command pass `supportingMaxLines = 1` (`OcRow`/`OcSettingRow`, end ellipsis).
 - Haptics via `OcHaptics` (wraps `View.performHapticFeedback` constants): `confirm` (CONFIRM),
   `reject` (REJECT), `tick` (CLOCK_TICK on scrubbing), `toggle` (TOGGLE_ON/OFF), `gestureStart`,
   `longPress`. Rules: answer user presses only; no haptic on navigation; one per action.
@@ -211,7 +219,7 @@ Each lives in `components/`, has a `@Preview` (light, dark, font 2.0, RTL) and a
 | Component | Built on | Spec |
 | --- | --- | --- |
 | `OcTopBar` | `TopAppBar` / `MediumFlexibleTopAppBar` / `LargeFlexibleTopAppBar` | variants Standard/MediumFlexible/LargeFlexible; params: title slot, subtitle?, navigationIcon slot, actions slot, scrollBehavior. Subtitle uses `titleSmall`/`onSurfaceVariant`. |
-| `OcRow` / `OcSettingRow` | Row + optional leading/trailing | the row used by every list: title, supporting, leading icon/badge/avatar, trailing control, `titleColor`/`titleFont` for status rows; density tokens (01 §8). `ListItem` is banned outside core/ui. |
+| `OcRow` / `OcSettingRow` | Row + optional leading/trailing | the row used by every list: title, supporting, leading icon/badge/avatar, trailing control, `titleColor`/`titleFont` for status rows, `titleMaxLines` and `supportingMaxLines` end-ellipsized; density tokens (01 §8). `ListItem` is banned outside core/ui. |
 | `OcButton` | `Button` (tonal/filled/outlined) | every action button; no `TextButton` ghost buttons (banned by `scripts/audit.sh`). Icon actions use tonal `IconButton` containers. |
 | `OcChoiceCards` / `OcChoiceCardsMultiple` / `OcChoiceRow` / `OcChoiceDropdown` | `Surface` + `selectable`/`toggleable` | one connected group (2dp seam, `groupedShape`): unselected `surfaceContainerHigh`, selected `secondaryContainer`, leading radio/checkbox indicator, no outline; `(Recommended)` suffix rendered as a tonal pill badge; `OcChoiceRow` adds a row with the same shape and indicator plus optional revealed content (custom answer); `OcChoiceDropdown` folds the cards open below the current-value row. |
 | `OcSectionHeader` | `Text` | labelLargeEmphasized, primary, 16dp start, 8dp bottom, semantics heading |

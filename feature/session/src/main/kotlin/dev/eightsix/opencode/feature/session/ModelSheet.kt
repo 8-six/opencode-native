@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -167,7 +168,7 @@ internal fun ModelSheetContent(
                 .distinct()
                 .size
         }
-    Column(modifier.navigationBarsPadding().padding(horizontal = 16.dp)) {
+    Column(modifier.navigationBarsPadding().imePadding().padding(horizontal = 16.dp)) {
         SheetBar(R.string.sheet_model, close = true) { onDismiss() }
         LazyColumn(Modifier.weight(1f, fill = false), contentPadding = PaddingValues(bottom = 8.dp)) {
             if (selected != null && selected in matches) {

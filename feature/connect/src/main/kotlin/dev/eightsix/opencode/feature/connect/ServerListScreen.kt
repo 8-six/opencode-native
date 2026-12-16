@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
@@ -154,7 +155,11 @@ fun ServerListScreen(
         } else {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 96.dp),
+                contentPadding =
+                    PaddingValues(
+                        top = padding.calculateTopPadding(),
+                        bottom = padding.calculateBottomPadding() + 96.dp,
+                    ),
             ) {
                 itemsIndexed(profiles, key = { _, it -> it.id }) { index, profile ->
                     Surface(
@@ -168,11 +173,14 @@ fun ServerListScreen(
                             profile.name,
                             Modifier.clickable(role = Role.Button) { onOpen(profile) },
                             leading = { OcIconBadge(OcIcons.Dns) },
+                            titleMaxLines = 1,
                             below = {
                                 val host = profile.baseUrls.first().substringAfter("://")
                                 val h = health[profile.id]
                                 Column {
-                                    if (host != profile.name) Text(host)
+                                    if (host != profile.name) {
+                                        Text(host, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                                    }
                                     val (label, color) =
                                         when {
                                             h?.up == true -> {
@@ -197,7 +205,13 @@ fun ServerListScreen(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
                                         Box(Modifier.size(8.dp).background(color, CircleShape))
-                                        Text(label, color = color, style = MaterialTheme.typography.labelMedium)
+                                        Text(
+                                            label,
+                                            color = color,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
                                 }
                             },

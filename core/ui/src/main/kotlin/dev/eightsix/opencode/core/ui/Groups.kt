@@ -44,9 +44,17 @@ fun OcSettingRow(
     title: String,
     supporting: String?,
     modifier: Modifier = Modifier,
+    supportingMaxLines: Int = Int.MAX_VALUE,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    OcRow(title, modifier, supporting, leading = icon?.let { { OcIconBadge(it) } }, trailing = trailing)
+    OcRow(
+        title,
+        modifier,
+        supporting,
+        leading = icon?.let { { OcIconBadge(it) } },
+        supportingMaxLines = supportingMaxLines,
+        trailing = trailing,
+    )
 }
 
 /** [OcSettingRow] with any leading content (an avatar, a provider mark, a radio). */
@@ -60,6 +68,7 @@ fun OcRow(
     titleMaxLines: Int = Int.MAX_VALUE,
     titleColor: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
     titleFont: androidx.compose.ui.text.font.FontFamily? = null,
+    supportingMaxLines: Int = Int.MAX_VALUE,
     below: (@Composable () -> Unit)? = null,
 ) {
     val sizes = OcDimens.sizes
@@ -83,7 +92,13 @@ fun OcRow(
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
             if (supporting != null) {
-                Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    supporting,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = supportingMaxLines,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
             }
             if (below != null) {
                 CompositionLocalProvider(

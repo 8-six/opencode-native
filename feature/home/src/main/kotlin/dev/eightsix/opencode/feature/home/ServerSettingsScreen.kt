@@ -128,7 +128,7 @@ fun ServerSettingsScreen(
                 }
                 pluginSection(state.plugins)
                 groupSection(R.string.server_settings_saved, state.saved, { "s" + it.id }) { s ->
-                    OcSettingRow(OcIcons.Shield, s.action, s.resource) {
+                    OcSettingRow(OcIcons.Shield, s.action, s.resource, supportingMaxLines = 1) {
                         IconButton(onClick = { viewModel.removeSaved(s.id) }) {
                             OcIcon(OcIcons.Delete, stringResource(R.string.server_settings_remove))
                         }

@@ -168,6 +168,9 @@ Current build (`ToolCards.kt`, `ToolViews.kt`):
   one summary row ("Wait ×3", "Read ×3, Bash") with spinner when live, error tint when failed and a rotating chevron,
   expanding to the same container. Detailed tool rows keep one `large` card per call; a single thought stays a standalone
   reasoning row without a card.
+- Tool detail sheet (`ToolDisplay.sheet`): header row with state icon, one-line title and mono/plain subtitle
+  (up to 2 lines, middle ellipsis) plus count badge, then a selectable, vertically scrollable body padded 16dp
+  and `navigationBarsPadding`; opening a file closes the sheet before navigating.
 - `opencode.*` tools (`opencode.models` or `opencode_models`) get a verb title and icon ("Searched models", "Created session",
   "Created worktree", …) and a subtitle from their arguments. Body: models grouped by provider (mark, name, id, price per
   million or "Free"); session search results (title, folder, snippets); else arguments as label/value rows plus output.

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,7 +63,11 @@ fun SessionInfoSheet(
     var timelineOpen by rememberSaveable(session?.id) { mutableStateOf(false) }
     dev.eightsix.opencode.core.ui.OcModalSheet(onDismissRequest = onDismiss, modifier = modifier) {
         LazyColumn(
-            Modifier.navigationBarsPadding().padding(horizontal = OcDimens.sizes.rowPadH).testTag("session-info-list"),
+            Modifier
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = OcDimens.sizes.rowPadH)
+                .testTag("session-info-list"),
             verticalArrangement = Arrangement.spacedBy(OcDimens.seam),
         ) {
             item(key = "title") { TitleEditor(session?.title.orEmpty(), onRename) }
