@@ -15,11 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +50,7 @@ import dev.eightsix.opencode.core.ui.LightSyntax
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.Syntax
+import dev.eightsix.opencode.core.ui.groupedShape
 import dev.eightsix.opencode.core.ui.highlightDiff
 import dev.eightsix.opencode.core.ui.isDarkSyntaxTheme
 
@@ -99,7 +99,9 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.changesItems(diffs: 
                 color = changeStyle(files.first().status).color,
             )
         }
-        items(files, key = { "d" + it.file }) { DiffRow(it) }
+        itemsIndexed(files, key = { _, it -> "d" + it.file }) { index, diff ->
+            DiffRow(diff, groupedShape(index, files.size))
+        }
     }
 }
 
@@ -118,64 +120,72 @@ private fun groupTitle(letter: String) =
     )
 
 @Composable
-private fun DiffRow(diff: FileDiff) {
+private fun DiffRow(
+    diff: FileDiff,
+    shape: androidx.compose.ui.graphics.Shape,
+) {
     var open by rememberSaveable(diff.file) { mutableStateOf(false) }
     val style = changeStyle(diff.status)
     val name = diff.file.substringAfterLast('/')
     val dir = diff.file.substringBeforeLast('/', "")
-    Column {
-        Row(
-            Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                style.letter,
-                Modifier.width(16.dp),
-                style = MaterialTheme.typography.labelLarge,
-                color = style.color,
-                fontWeight = FontWeight.Bold,
-            )
-            CompositionLocalProvider(LocalContentColor provides style.color) {
-                OcIcon(fileIcon(FsEntry(diff.file)), null, Modifier.size(20.dp))
-            }
-            Column(Modifier.weight(1f)) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = shape,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 1.dp),
+    ) {
+        Column {
+            Row(
+                Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Text(
-                    name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontFamily =
-                        dev.eightsix.opencode.core.ui
-                            .ocMonoFamily(),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    style.letter,
+                    Modifier.width(16.dp),
+                    style = MaterialTheme.typography.labelLarge,
                     color = style.color,
+                    fontWeight = FontWeight.Bold,
                 )
-                if (dir.isNotEmpty()) {
+                CompositionLocalProvider(LocalContentColor provides style.color) {
+                    OcIcon(fileIcon(FsEntry(diff.file)), null, Modifier.size(20.dp))
+                }
+                Column(Modifier.weight(1f)) {
                     Text(
-                        dir,
-                        style = MaterialTheme.typography.labelSmall,
+                        name,
+                        style = MaterialTheme.typography.bodyLarge,
                         fontFamily =
                             dev.eightsix.opencode.core.ui
                                 .ocMonoFamily(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.MiddleEllipsis,
+                        overflow = TextOverflow.Ellipsis,
+                        color = style.color,
                     )
+                    if (dir.isNotEmpty()) {
+                        Text(
+                            dir,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily =
+                                dev.eightsix.opencode.core.ui
+                                    .ocMonoFamily(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.MiddleEllipsis,
+                        )
+                    }
+                }
+                if (diff.additions >
+                    0
+                ) {
+                    Text("+" + diff.additions, style = MaterialTheme.typography.labelMedium, color = changeStyle("added").color)
+                }
+                if (diff.deletions >
+                    0
+                ) {
+                    Text("−" + diff.deletions, style = MaterialTheme.typography.labelMedium, color = changeStyle("deleted").color)
                 }
             }
-            if (diff.additions >
-                0
-            ) {
-                Text("+" + diff.additions, style = MaterialTheme.typography.labelMedium, color = changeStyle("added").color)
-            }
-            if (diff.deletions >
-                0
-            ) {
-                Text("−" + diff.deletions, style = MaterialTheme.typography.labelMedium, color = changeStyle("deleted").color)
-            }
+            if (open) Patch(diff.patch, diff.file)
         }
-        if (open) Patch(diff.patch, diff.file)
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
     }
 }
 
@@ -241,7 +251,7 @@ private fun Patch(
     val numbers = androidx.compose.runtime.remember(lines) { lines.map { it.old to it.new } }
     dev.eightsix.opencode.core.ui.OcDiffView(
         rendered,
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
         language = Syntax.language(file),
         maxHeight = 420.dp,
         lineNumbers = numbers,
