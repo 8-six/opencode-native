@@ -48,6 +48,15 @@ Show collapsed sections for context, setup and rules together; tools in the last
 or estimated session prompt; MCP servers configured for the session location; and timeline.
 Distinguish the source of tool information and do not imply MCP availability bypasses session
 permissions. Show loading, empty and unavailable states independently.
+The sheet starts with the editable title (`headlineSmall`), then three tonal `OcStatCard`s (Messages,
+Tokens, Cost: `labelMedium` onSurfaceVariant label over a `headlineSmall` value, 12dp padding) and
+one-line facts (model/effort/agent with `SmartToy`, directory with `FolderOpen`, monospace middle
+ellipsis). The context summary is always visible above the sections: token total `titleLarge` and a
+12dp stacked bar of `CircleShape` pill segments with 3dp gaps and an 8dp minimum segment width.
+Each section (Context/setup, Tools, MCP servers, Timeline) is a tonal `OcGroup` card: a 48dp
+header row (`titleSmall` primary, expand/collapse icon, heading + collapsed/expanded semantics)
+and, when expanded, its content in the same connected card with 16dp padding (bucket breakdown two
+per row, no nested card; timeline rows 48dp minimum).
 Key/value rows (`OcKeyValueRow`): Created, Last activity, Agent (tap → agent picker), Model (tap
 → model picker), Location (directory, copy), Project, Parent/fork origin (link), Cost, Tokens
 (in/out/reasoning/cache r/w), Outcome. Editable: Title (inline `OutlinedTextField`, Save → `PATCH`),

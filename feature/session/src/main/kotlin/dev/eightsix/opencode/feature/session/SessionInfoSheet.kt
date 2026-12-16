@@ -86,61 +86,78 @@ fun SessionInfoSheet(
                 }
             }
             contextSummary(context)
-            item(key = "ctx-title") {
-                SectionHeader(stringResource(R.string.info_context_setup), contextOpen) { contextOpen = !contextOpen }
-            }
-            if (contextOpen) contextDetailItems(context)
-            item(key = "tools-title") {
-                SectionHeader(stringResource(R.string.info_tools), toolsOpen) { toolsOpen = !toolsOpen }
+            item(key = "ctx") {
+                AccordionSection(
+                    title = stringResource(R.string.info_context_setup),
+                    expanded = contextOpen,
+                    onToggle = { contextOpen = !contextOpen },
+                ) { ContextDetail(context) }
             }
             item(key = "tools") {
-                dev.eightsix.opencode.core.ui
-                    .OcCollapsible(toolsOpen) { SessionTools(context) }
-            }
-            item(key = "mcp-title") {
-                SectionHeader(stringResource(R.string.info_mcp), mcpOpen) { mcpOpen = !mcpOpen }
+                AccordionSection(
+                    title = stringResource(R.string.info_tools),
+                    expanded = toolsOpen,
+                    onToggle = { toolsOpen = !toolsOpen },
+                ) { SessionTools(context) }
             }
             item(key = "mcp") {
-                dev.eightsix.opencode.core.ui
-                    .OcCollapsible(mcpOpen) { LocationMcpServers(context) }
+                AccordionSection(
+                    title = stringResource(R.string.info_mcp),
+                    expanded = mcpOpen,
+                    onToggle = { mcpOpen = !mcpOpen },
+                ) { LocationMcpServers(context) }
             }
-            item(key = "tl-title") {
-                SectionHeader(stringResource(R.string.timeline_title), timelineOpen) { timelineOpen = !timelineOpen }
+            item(key = "tl") {
+                AccordionSection(
+                    title = stringResource(R.string.timeline_title),
+                    expanded = timelineOpen,
+                    onToggle = { timelineOpen = !timelineOpen },
+                ) { TimelineContent(turns, onPick) }
             }
-            if (timelineOpen) timelineItems(turns, onPick)
             item(key = "end") { Column(Modifier.padding(bottom = 24.dp)) {} }
         }
     }
 }
 
+/** A collapsible section rendered as a tonal [OcGroup] card: header row plus the content row when expanded. */
 @Composable
-private fun SectionHeader(
-    text: String,
+private fun AccordionSection(
+    title: String,
     expanded: Boolean,
-    onClick: () -> Unit,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit,
 ) {
     val state = stringResource(if (expanded) R.string.info_expanded else R.string.info_collapsed)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = OcDimens.sizes.rowMin)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics {
-                heading()
-                stateDescription = state
-            }.padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        OcIcon(if (expanded) OcIcons.ExpandLess else OcIcons.ExpandMore, null)
+    val rows = mutableListOf<@Composable () -> Unit>()
+    rows += {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = OcDimens.sizes.rowMin)
+                .clickable(role = Role.Button, onClick = onToggle)
+                .semantics {
+                    heading()
+                    stateDescription = state
+                }.padding(horizontal = OcDimens.sizes.rowPadH),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            OcIcon(if (expanded) OcIcons.ExpandLess else OcIcons.ExpandMore, null)
+        }
     }
+    if (expanded) rows += content
+    dev.eightsix.opencode.core.ui
+        .OcGroup(title = null, rows = rows)
 }
 
 @Composable
 private fun SessionTools(context: ContextState) {
     val usage = context.usage
     val tools = usage?.tools
-    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = OcDimens.sizes.rowPadH, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         when {
             context.failed -> {
                 Text(stringResource(R.string.info_tools_unavailable))
@@ -179,7 +196,10 @@ private fun SessionTools(context: ContextState) {
 @Composable
 private fun LocationMcpServers(context: ContextState) {
     val servers = context.mcpServers
-    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = OcDimens.sizes.rowPadH, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Text(
             stringResource(R.string.info_mcp_description),
             style = MaterialTheme.typography.bodySmall,
