@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -40,6 +39,8 @@ import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.model.McpServer
 import dev.eightsix.opencode.core.ui.LocalDrawerController
 import dev.eightsix.opencode.core.ui.OcButton
+import dev.eightsix.opencode.core.ui.OcButtonGroup
+import dev.eightsix.opencode.core.ui.OcButtonGroupOption
 import dev.eightsix.opencode.core.ui.OcConfirmDialog
 import dev.eightsix.opencode.core.ui.OcDrawerMenu
 import dev.eightsix.opencode.core.ui.OcEmptyState
@@ -222,10 +223,15 @@ private fun AddMcpDialog(
                 singleLine = true,
                 shape = MaterialTheme.shapes.large,
             )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(remote, { remote = true }, label = { Text(stringResource(R.string.mcp_remote)) })
-                FilterChip(!remote, { remote = false }, label = { Text(stringResource(R.string.mcp_local)) })
-            }
+            OcButtonGroup(
+                options =
+                    listOf(
+                        OcButtonGroupOption(true, stringResource(R.string.mcp_remote)),
+                        OcButtonGroupOption(false, stringResource(R.string.mcp_local)),
+                    ),
+                selected = remote,
+                onSelect = { remote = it },
+            )
             OutlinedTextField(
                 target,
                 { target = it },

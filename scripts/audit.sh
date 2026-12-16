@@ -25,4 +25,5 @@ ban '\b(Outlined|FilledTonal)?Button\(' 'use OcButton'
 ban '\bAnimatedVisibility\(' 'use OcCollapsible or OcAnimatedVisibility'
 ban 'FontFamily\.Monospace' 'use ocMonoFamily()'
 ban '\bDropdownMenu\(' 'use OcMenu/OcMenuItem'
+ban '\bFilterChip\(' 'use OcButtonGroup for exclusive filters or OcToggleChip'
 exit "$fail"

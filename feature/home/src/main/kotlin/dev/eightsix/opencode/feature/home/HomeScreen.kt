@@ -8,7 +8,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -41,8 +39,6 @@ import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
@@ -63,7 +59,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
@@ -84,8 +79,11 @@ import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
 import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.ui.OcButton
+import dev.eightsix.opencode.core.ui.OcButtonGroup
+import dev.eightsix.opencode.core.ui.OcButtonGroupOption
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcRow
+import dev.eightsix.opencode.core.ui.OcSearchField
 import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.groupedShape
 import dev.eightsix.opencode.core.ui.relativeTime
@@ -290,36 +288,22 @@ fun HomeScreen(
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 96.dp)) {
                 if (state.rows.size >= 8) {
                     item {
-                        TextField(
+                        OcSearchField(
                             value = query,
                             onValueChange = { query = it },
-                            placeholder = { Text(stringResource(R.string.home_search)) },
-                            leadingIcon = { OcIcon(OcIcons.Search, null) },
-                            singleLine = true,
-                            shape = CircleShape,
-                            colors =
-                                TextFieldDefaults.colors(
-                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent,
-                                ),
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            placeholder = stringResource(R.string.home_search),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         )
                     }
                 }
                 if (filter != HomeFilter.All || state.rows.any { it.busy || it.needsInput }) {
                     item {
-                        FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            HomeFilter.entries.forEach { f ->
-                                FilterChip(
-                                    selected = filter == f,
-                                    onClick = { filter = f },
-                                    label = { Text(stringResource(f.label)) },
-                                    leadingIcon = if (filter == f) ({ OcIcon(OcIcons.Check, null, Modifier.size(18.dp)) }) else null,
-                                )
-                            }
-                        }
+                        OcButtonGroup(
+                            options = HomeFilter.entries.map { OcButtonGroupOption(it, stringResource(it.label)) },
+                            selected = filter,
+                            onSelect = { filter = it },
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
                     }
                 }
                 if (rows.isEmpty()) {

@@ -28,5 +28,6 @@
     <string name="action_wrap">Wrap</string>
     <string name="action_no_wrap">No wrap</string>
     <string name="action_details">Details</string>
+    <string name="action_clear_search">Clear search</string>
     <string name="error_retry">Retry</string>
 </resources>

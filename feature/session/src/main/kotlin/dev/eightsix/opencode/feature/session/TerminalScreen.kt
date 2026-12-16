@@ -28,7 +28,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -95,6 +94,7 @@ import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcMenu
 import dev.eightsix.opencode.core.ui.OcMenuGroup
 import dev.eightsix.opencode.core.ui.OcMenuItem
+import dev.eightsix.opencode.core.ui.OcToggleChip
 import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.userMessage
 
@@ -552,7 +552,7 @@ private fun TerminalView(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            FilterChip(ctrl, { ctrl = !ctrl }, label = { Text(stringResource(R.string.terminal_ctrl)) })
+            OcToggleChip(checked = ctrl, onCheckedChange = { ctrl = it }, label = stringResource(R.string.terminal_ctrl))
             ExtraKeys.forEach { (label, seq, app) ->
                 OcButton(
                     onClick = { currentInput(if (term.appCursor && app != null) app else seq) },

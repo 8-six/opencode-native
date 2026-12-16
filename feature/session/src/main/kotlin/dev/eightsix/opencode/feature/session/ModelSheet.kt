@@ -27,7 +27,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,6 +65,7 @@ import dev.eightsix.opencode.core.ui.OcMenu
 import dev.eightsix.opencode.core.ui.OcMenuGroup
 import dev.eightsix.opencode.core.ui.OcMenuItem
 import dev.eightsix.opencode.core.ui.OcModalSheet
+import dev.eightsix.opencode.core.ui.OcSearchField
 import dev.eightsix.opencode.core.ui.ProviderBadge
 import dev.eightsix.opencode.core.ui.groupedShape
 import dev.eightsix.opencode.core.ui.providerName
@@ -248,14 +248,11 @@ internal fun ModelSheetContent(
                 }
             }
         }
-        OutlinedTextField(
+        OcSearchField(
             value = query,
             onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-            placeholder = { Text(stringResource(R.string.sheet_search)) },
-            leadingIcon = { OcIcon(OcIcons.Search, null) },
-            singleLine = true,
-            shape = MaterialTheme.shapes.medium,
+            placeholder = stringResource(R.string.sheet_search),
+            modifier = Modifier.padding(vertical = 12.dp),
         )
     }
 }

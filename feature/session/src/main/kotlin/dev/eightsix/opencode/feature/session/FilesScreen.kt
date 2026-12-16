@@ -36,14 +36,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -83,8 +81,11 @@ import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
 import dev.eightsix.opencode.core.model.FsEntry
 import dev.eightsix.opencode.core.ui.LocalDrawerController
 import dev.eightsix.opencode.core.ui.OcButton
+import dev.eightsix.opencode.core.ui.OcButtonGroup
+import dev.eightsix.opencode.core.ui.OcButtonGroupOption
 import dev.eightsix.opencode.core.ui.OcDrawerMenu
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcSearchField
 import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.Syntax
 import dev.eightsix.opencode.core.ui.rememberHighlightedAsync
@@ -254,36 +255,22 @@ private fun TreePane(
                 stickyHeader(key = "search") {
                     Surface(color = MaterialTheme.colorScheme.background) {
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
+                            OcSearchField(
                                 value = state.query,
                                 onValueChange = actions.search,
-                                modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text(stringResource(R.string.files_search_hint)) },
-                                leadingIcon = { OcIcon(OcIcons.Search, null) },
-                                trailingIcon = {
-                                    if (state.query.isNotEmpty()) {
-                                        androidx.compose.material3.FilledTonalIconButton(onClick = { actions.search("") }) {
-                                            OcIcon(OcIcons.Close, stringResource(R.string.files_clear))
-                                        }
-                                    }
-                                },
-                                singleLine = true,
-                                shape = CircleShape,
+                                placeholder = stringResource(R.string.files_search_hint),
                             )
                             GitSummary(state)
                             if (state.status.isNotEmpty()) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(
-                                        selected = !state.changedOnly,
-                                        onClick = { if (state.changedOnly) actions.toggleChanged() },
-                                        label = { Text(stringResource(R.string.files_all)) },
-                                    )
-                                    FilterChip(
-                                        selected = state.changedOnly,
-                                        onClick = { if (!state.changedOnly) actions.toggleChanged() },
-                                        label = { Text(stringResource(R.string.files_changed, state.status.size)) },
-                                    )
-                                }
+                                OcButtonGroup(
+                                    options =
+                                        listOf(
+                                            OcButtonGroupOption(false, stringResource(R.string.files_all)),
+                                            OcButtonGroupOption(true, stringResource(R.string.files_changed, state.status.size)),
+                                        ),
+                                    selected = state.changedOnly,
+                                    onSelect = { changed -> if (state.changedOnly != changed) actions.toggleChanged() },
+                                )
                             }
                         }
                     }
