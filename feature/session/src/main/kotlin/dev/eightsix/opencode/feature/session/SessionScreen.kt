@@ -311,7 +311,11 @@ fun SessionScreen(
         }
     }
     Scaffold(
-        modifier = modifier.imePadding().nestedScroll(scroll.nestedScrollConnection),
+        modifier =
+            modifier
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
+                .imePadding()
+                .nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             OcTopBar(
