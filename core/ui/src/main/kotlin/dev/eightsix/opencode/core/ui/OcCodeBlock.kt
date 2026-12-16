@@ -82,6 +82,7 @@ fun OcCodeBlock(
     container: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
     collapseAfter: Int? = null,
     wrapToggle: Boolean = false,
+    fillHeight: Boolean = false,
 ) {
     val normalized = code.removeSuffix("\n")
     val allLines = normalized.lines()
@@ -148,10 +149,10 @@ fun OcCodeBlock(
             Row(
                 Modifier
                     .then(
-                        if (maxHeight != null) {
-                            Modifier.heightIn(max = maxHeight).verticalScroll(vScroll)
-                        } else {
-                            Modifier
+                        when {
+                            maxHeight != null -> Modifier.heightIn(max = maxHeight).verticalScroll(vScroll)
+                            fillHeight -> Modifier.weight(1f).verticalScroll(vScroll)
+                            else -> Modifier
                         },
                     ).then(if (wrapped) Modifier else Modifier.horizontalScroll(hScroll))
                     .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),

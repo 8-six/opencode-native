@@ -803,5 +803,6 @@ private fun CodeView(
         languageLabel = name,
         lineNumbers = true,
         container = MaterialTheme.colorScheme.surfaceContainerLow,
+        fillHeight = true,
     )
 }

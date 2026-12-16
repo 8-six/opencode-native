@@ -2,6 +2,8 @@ package dev.eightsix.opencode.core.ui
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
@@ -19,6 +21,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
@@ -82,6 +86,48 @@ class CoreUiContractTest {
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "expanded"),
         )
         compose.onNode(hasText("/bin/sh") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `wide code block scrolls horizontally`() {
+        val long = "x".repeat(400)
+        compose.setContent {
+            OpenCodeTheme {
+                Box(Modifier.width(200.dp)) {
+                    OcCodeBlock(long)
+                }
+            }
+        }
+        val scrollNode =
+            compose.onNode(
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange),
+                useUnmergedTree = true,
+            )
+        val range = scrollNode.fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange]
+        assertTrue("max scroll is " + range.maxValue(), range.maxValue() > 0f)
+        compose.onNodeWithText(long).performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        val after = scrollNode.fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange].value()
+        assertTrue("scroll value is $after", after > 0f)
+    }
+
+    @Test
+    fun `full height code block scrolls vertically`() {
+        val long = (1..200).joinToString("\n") { "line $it" }
+        compose.setContent {
+            OpenCodeTheme {
+                Box(Modifier.size(300.dp)) {
+                    OcCodeBlock(long, Modifier.fillMaxSize(), fillHeight = true)
+                }
+            }
+        }
+        val scrollNode =
+            compose.onNode(
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange),
+                useUnmergedTree = true,
+            )
+        val range = scrollNode.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        assertTrue("max scroll is " + range.maxValue(), range.maxValue() > 0f)
     }
 
     @Test
