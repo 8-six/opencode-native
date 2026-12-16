@@ -459,7 +459,14 @@ private fun QuoteBlock(
                 .clip(RoundedCornerShape(2.dp))
                 .background(MaterialTheme.colorScheme.outlineVariant),
         )
-        Text(text.trim(), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyMedium, color = color)
+        // Reasoning is Markdown too: backticks become code spans instead of raw characters (some fonts draw them as accents).
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides color) {
+            dev.eightsix.opencode.core.ui.OcMarkdown(
+                text.trim(),
+                Modifier.padding(start = 12.dp),
+                body = MaterialTheme.typography.bodyMedium,
+            )
+        }
     }
 }
 

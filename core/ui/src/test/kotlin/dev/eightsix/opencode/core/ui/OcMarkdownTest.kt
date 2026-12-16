@@ -92,4 +92,39 @@ class OcMarkdownTest {
         compose.waitForIdle()
         assertEquals(listOf("http://example.com"), opened)
     }
+
+    private fun textOf(
+        compose: androidx.compose.ui.test.junit4.ComposeContentTestRule,
+        contains: String,
+    ): androidx.compose.ui.text.AnnotatedString =
+        compose
+            .onNode(
+                androidx.compose.ui.test
+                    .hasText(contains, substring = true),
+            ).fetchSemanticsNode()
+            .config[SemanticsProperties.Text]
+            .first()
+
+    @Test
+    fun backticksBecomeCodeSpansWithoutRawBackticks() {
+        compose.setContent { OpenCodeTheme { OcMarkdown("- Track `sourceFacts` for target path: `isDownloaded`, `isOnline`") } }
+        val text = textOf(compose, "sourceFacts")
+        assertFalse(text.text.contains('`'))
+        val code = text.spanStyles.filter { it.item.fontFamily == ocMonoFamily() }.map { text.text.substring(it.start, it.end) }
+        assertEquals(listOf("sourceFacts", "isDownloaded", "isOnline"), code)
+    }
+
+    @Test
+    fun bareUrlsAreAutolinked() {
+        compose.setContent { OpenCodeTheme { OcMarkdown("See https://opencode.ai for docs") } }
+        val text = textOf(compose, "opencode.ai")
+        val urls = text.getLinkAnnotations(0, text.length).map { (it.item as androidx.compose.ui.text.LinkAnnotation.Url).url }
+        assertEquals(listOf("https://opencode.ai"), urls)
+    }
+
+    @Test
+    fun inlineHtmlIsKeptAsText() {
+        compose.setContent { OpenCodeTheme { OcMarkdown("Press <kbd>Enter</kbd> now") } }
+        compose.onNodeWithText("Press <kbd>Enter</kbd> now").assertExists()
+    }
 }
