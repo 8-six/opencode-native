@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -182,7 +183,9 @@ private fun ChoiceCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OcDimens.sizes.iconGap),
         ) {
-            indicator(bg, contentColor)
+            Box(Modifier.size(ChoiceIndicatorSize), contentAlignment = Alignment.Center) {
+                indicator(bg, contentColor)
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -218,6 +221,86 @@ private fun ChoiceCard(
                         color = contentColor.copy(alpha = 0.8f),
                     )
                 }
+            }
+        }
+    }
+}
+
+private val ChoiceIndicatorSize = 20.dp
+
+/**
+ * A non-option row inside the same choice group (for example the question's "Answer in your own words" row): the same
+ * unselected/selected surfaces, grouped shape and leading radio or checkbox indicator, with an optional [content]
+ * slot revealed below the label (the caller controls visibility).
+ */
+@Composable
+fun OcChoiceRow(
+    label: String,
+    checked: Boolean,
+    multi: Boolean,
+    shape: Shape,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tag: String? = null,
+    content: (@Composable () -> Unit)? = null,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val bg = choiceCardBackground(scheme.secondaryContainer, scheme, checked)
+    val contentColor = choiceContentColor(bg, scheme)
+    val selection =
+        if (multi) {
+            Modifier.toggleable(checked, role = Role.Checkbox, onValueChange = { onClick() })
+        } else {
+            Modifier.selectable(checked, role = Role.RadioButton, onClick = onClick)
+        }
+    Surface(color = bg, contentColor = contentColor, shape = shape, modifier = modifier) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = OcDimens.sizes.rowMin)
+                    .then(if (tag != null) Modifier.testTag(tag) else Modifier)
+                    .then(selection)
+                    .padding(horizontal = OcDimens.sizes.rowPadH, vertical = OcDimens.sizes.rowPadV),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(OcDimens.sizes.iconGap),
+            ) {
+                Box(Modifier.size(ChoiceIndicatorSize), contentAlignment = Alignment.Center) {
+                    if (multi) {
+                        val colors =
+                            CheckboxDefaults.colors(
+                                checkedColor = contentColor,
+                                uncheckedColor = contentColor.copy(alpha = 0.6f),
+                                checkmarkColor = bg,
+                            )
+                        Checkbox(checked = checked, onCheckedChange = null, colors = colors)
+                    } else {
+                        val colors =
+                            RadioButtonDefaults.colors(
+                                selectedColor = contentColor,
+                                unselectedColor = contentColor.copy(alpha = 0.6f),
+                            )
+                        RadioButton(selected = checked, onClick = null, colors = colors)
+                    }
+                }
+                Text(
+                    label,
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = contentColor,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (content != null) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = OcDimens.sizes.rowPadH + ChoiceIndicatorSize + OcDimens.sizes.iconGap,
+                            end = OcDimens.sizes.rowPadH,
+                        ),
+                ) { content() }
             }
         }
     }

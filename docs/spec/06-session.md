@@ -323,11 +323,16 @@ If the form is long (> 3 fields) the dock shows a summary + "Answer" opening a f
 same surface (`surfaceContainerHigh`, extraLarge shape) cross-fades its content (out 90 ms, in 210 ms) while its height
 springs to the question's height (`SizeTransform`, no bounce), and back after Submit or Dismiss. Reduced motion: short
 fade, no size animation. Layout: header (back from step 2, field title in labelLarge, "1 of 3" when there are several
-steps, Close = Dismiss); the question in bodyLarge; option rows (48dp radio or checkbox box, label + description)
-split by thin `outlineVariant` dividers; a last row with the "Answer in your own words" borderless field (when
-`custom`, its text aligned with the option labels) and the square next/submit button (40dp, medium shape). Steps
-animate their height. The panel caps at 60% of the screen height and scrolls under the fixed header. The transcript
-shows only a quiet "Needs your answer" row with the dot spinner where the agent waits.
+steps, Close = Dismiss); the question in bodyLarge; options as one connected `OcChoiceCards` /
+`OcChoiceCardsMultiple` group (unselected `surfaceContainerHigh`, selected `secondaryContainer`, leading radio or
+checkbox indicator, no outline, "(Recommended)" as a tonal pill badge); when `custom`, "Answer in your own words" is
+the group's last row with the same shape and indicator (testTag `question-custom-single` / `question-custom-multi`)
+that toggles open a borderless M3 text field aligned with the option labels; the next/submit button is a 48dp
+`large`-shape square beside that row (end-aligned below the group when there is no custom row) and stays disabled
+until the step has an answer. Steps animate their height with reduced motion using a short fade. The host composer
+gives keyboard (`imePadding`) and navigation-bar clearance; the panel caps at 60% of the screen height and scrolls
+under the fixed header. The transcript shows only a quiet "Needs your answer" row with the dot spinner where the
+agent waits.
 
 ## 6. Revert
 Entry: user-message long-press "Revert to here" or overflow → pick message.

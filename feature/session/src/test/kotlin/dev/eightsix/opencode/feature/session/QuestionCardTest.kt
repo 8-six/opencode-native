@@ -1,6 +1,8 @@
 package dev.eightsix.opencode.feature.session
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
@@ -149,7 +151,7 @@ class QuestionCardTest {
     }
 
     @Test
-    fun `custom single answer exposes selected radio semantics`() {
+    fun `custom row toggles the field and exposes selected radio semantics`() {
         val form =
             FormInfo(
                 id = "custom-single",
@@ -165,8 +167,14 @@ class QuestionCardTest {
                     ),
             )
         compose.setContent { OpenCodeTheme { QuestionCard(form, onSubmit = {}, onDismiss = {}) } }
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithText("Answer in your own words").performScrollTo().performClick()
+        compose.waitForIdle()
         compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("my answer")
         compose.onNodeWithTag("question-custom-single").assertIsSelected()
+        compose.onNodeWithText("Answer in your own words").performClick()
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
     }
 
     @Test
@@ -186,7 +194,52 @@ class QuestionCardTest {
                     ),
             )
         compose.setContent { OpenCodeTheme { QuestionCard(form, onSubmit = {}, onDismiss = {}) } }
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithText("Answer in your own words").performScrollTo().performClick()
+        compose.waitForIdle()
         compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("my answer")
         compose.onNodeWithTag("question-custom-multi").assertIsOn()
+    }
+
+    @Test
+    fun `next and submit are disabled until the step has an answer`() {
+        val single =
+            FormInfo(
+                id = "disabled-single",
+                fields =
+                    listOf(
+                        FormField(
+                            key = "answer",
+                            type = "string",
+                            title = "Choose",
+                            options = listOf(FormOption("a", "Alpha"), FormOption("b", "Beta")),
+                        ),
+                    ),
+            )
+        compose.setContent { OpenCodeTheme { QuestionCard(single, onSubmit = {}, onDismiss = {}) } }
+        compose.onNodeWithContentDescription("Submit").assertIsNotEnabled()
+        compose.onNodeWithText("Alpha").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Submit").assertIsEnabled()
+    }
+
+    @Test
+    fun `multi next is disabled until an option is selected`() {
+        val multi =
+            FormInfo(
+                id = "disabled-multi",
+                fields =
+                    listOf(
+                        FormField(
+                            key = "answer",
+                            type = "multiselect",
+                            title = "Choose many",
+                            options = listOf(FormOption("a", "Alpha")),
+                        ),
+                    ),
+            )
+        compose.setContent { OpenCodeTheme { QuestionCard(multi, onSubmit = {}, onDismiss = {}) } }
+        compose.onNodeWithContentDescription("Submit").assertIsNotEnabled()
+        compose.onNodeWithText("Alpha").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Submit").assertIsEnabled()
     }
 }

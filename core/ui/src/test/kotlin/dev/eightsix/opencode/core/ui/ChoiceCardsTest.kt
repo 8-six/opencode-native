@@ -40,9 +40,9 @@ class ChoiceCardsTest {
 
     @Test
     fun recommendedSuffixBecomesBadge() {
+        val selected = mutableStateOf("a")
         compose.setContent {
             OpenCodeTheme {
-                val selected = mutableStateOf("a")
                 OcChoiceCards(
                     options = listOf(OcChoice("a", "Option A (Recommended)"), OcChoice("b", "Option B")),
                     selected = selected.value,
