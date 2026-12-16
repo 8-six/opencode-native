@@ -54,6 +54,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButton
@@ -95,6 +96,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -906,7 +908,7 @@ private fun PermissionDock(
 }
 
 @Composable
-private fun Composer(
+internal fun Composer(
     state: TranscriptState,
     modelLabel: String,
     variantLabel: String?,
@@ -1020,16 +1022,20 @@ private fun Composer(
             )
         }
         val attach: @Composable () -> Unit = {
-            AttachButton(onPick = { onAttachmentsChange(attachments + it) }, onTooLarge = onAttachTooLarge)
+            AttachButton(
+                onPick = { onAttachmentsChange(attachments + it) },
+                onTooLarge = onAttachTooLarge,
+                modifier = Modifier.testTag("composer-attach"),
+            )
         }
         val send: @Composable () -> Unit = {
             if (state.isBusy && text.isBlank()) {
-                FilledIconButton(onClick = onStop, modifier = Modifier.size(COMPOSER_BUTTON)) {
+                FilledIconButton(onClick = onStop, modifier = Modifier.size(COMPOSER_BUTTON).testTag("composer-send")) {
                     OcIcon(OcIcons.Stop, stringResource(R.string.session_stop))
                 }
             } else {
                 FilledIconButton(
-                    modifier = Modifier.size(COMPOSER_BUTTON),
+                    modifier = Modifier.size(COMPOSER_BUTTON).testTag("composer-send"),
                     onClick = {
                         onSend(text, attachments)
                         setText("")
@@ -1125,8 +1131,15 @@ private fun Composer(
                             ) {
                                 attach()
                                 field(Modifier.weight(1f))
-                                AgentChip(agentLabel, onAgents)
-                                ModelChip(modelLabel, variantLabel, providerId, onModels, Modifier.widthIn(max = 200.dp))
+                                AgentModelChips(
+                                    agentLabel = agentLabel,
+                                    modelLabel = modelLabel,
+                                    variantLabel = variantLabel,
+                                    providerId = providerId,
+                                    onAgents = onAgents,
+                                    onModels = onModels,
+                                    modelModifier = Modifier.widthIn(max = 200.dp),
+                                )
                                 send()
                             }
                         } else {
@@ -1142,8 +1155,16 @@ private fun Composer(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     attach()
-                                    AgentChip(agentLabel, onAgents)
-                                    ModelChip(modelLabel, variantLabel, providerId, onModels, Modifier.weight(1f, fill = false))
+                                    AgentModelChips(
+                                        agentLabel = agentLabel,
+                                        modelLabel = modelLabel,
+                                        variantLabel = variantLabel,
+                                        providerId = providerId,
+                                        onAgents = onAgents,
+                                        onModels = onModels,
+                                        modifier = Modifier.weight(1f),
+                                        modelModifier = Modifier.weight(1f, fill = false),
+                                    )
                                 }
                                 send()
                             }
@@ -1281,19 +1302,45 @@ internal fun modelLabel(id: String): String =
         }.joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
 
 @Composable
+private fun AgentModelChips(
+    agentLabel: String?,
+    modelLabel: String,
+    variantLabel: String?,
+    providerId: String?,
+    onAgents: () -> Unit,
+    onModels: () -> Unit,
+    modifier: Modifier = Modifier,
+    modelModifier: Modifier = Modifier,
+) {
+    val agentShape = if (agentLabel != null) ButtonGroupDefaults.connectedLeadingButtonShape else CircleShape
+    val modelShape = if (agentLabel != null) ButtonGroupDefaults.connectedTrailingButtonShape else CircleShape
+    Row(
+        modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
+        if (agentLabel != null) {
+            AgentChip(agentLabel, onAgents, agentShape)
+        }
+        ModelChip(modelLabel, variantLabel, providerId, onModels, modelShape, modelModifier)
+    }
+}
+
+@Composable
 private fun ModelChip(
     label: String,
     variant: String?,
     providerId: String?,
     onClick: () -> Unit,
+    shape: Shape,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(COMPOSER_CHIP),
-        shape = CircleShape,
-        color = androidx.compose.ui.graphics.Color.Transparent,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.height(COMPOSER_CHIP).testTag("composer-model"),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         // Phones keep the name readable: no provider badge and no "Free" suffix (the model sheet shows both).
         val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= WIDE_COMPOSER_DP
@@ -1325,18 +1372,19 @@ private fun ModelChip(
     }
 }
 
-/** The active agent; opens its own drawer. */
+/** The active agent chip; opens its own drawer. */
 @Composable
 private fun AgentChip(
-    label: String?,
+    label: String,
     onClick: () -> Unit,
+    shape: Shape,
 ) {
-    if (label == null) return
     Surface(
         onClick = onClick,
-        modifier = Modifier.height(COMPOSER_CHIP),
-        shape = CircleShape,
+        modifier = Modifier.height(COMPOSER_CHIP).testTag("composer-agent"),
+        shape = shape,
         color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {
         Row(
             Modifier.padding(horizontal = 12.dp),
@@ -1351,8 +1399,8 @@ private fun AgentChip(
     }
 }
 
-private val COMPOSER_CHIP = 32.dp
-internal val COMPOSER_BUTTON = 40.dp
+private val COMPOSER_CHIP = 36.dp
+internal val COMPOSER_BUTTON = 36.dp
 
 private const val MORPH_FADE_OUT_MS = 90
 private const val MORPH_FADE_IN_MS = 210
