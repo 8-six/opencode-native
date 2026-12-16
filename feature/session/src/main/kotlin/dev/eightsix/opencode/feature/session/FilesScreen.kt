@@ -118,11 +118,19 @@ fun FilesScreen(
     // A file opened from a link in the chat goes back to the chat, not to the tree.
     val closePreview = { if (initialFile != null && preview?.entry?.path == initialFile) onBack() else viewModel.closePreview() }
     BackHandler(enabled = preview != null) { closePreview() }
-    if (preview != null) {
-        PreviewPane(preview, onBack = closePreview, onRetry = { viewModel.open(preview.entry) }, modifier = modifier)
-    } else {
-        val actions = TreeActions(viewModel::search, viewModel::refresh, viewModel::toggle, viewModel::open, viewModel::toggleChangedOnly)
-        TreePane(state, actions, TreeUi(listState), onBack, modifier, picker = picker, onCreate = viewModel::createProject)
+    dev.eightsix.opencode.core.ui.OcPageHost(
+        preview,
+        depth = { if (it == null) 0 else 1 },
+        modifier = modifier,
+        key = { it?.entry?.path },
+    ) { shown ->
+        if (shown != null) {
+            PreviewPane(shown, onBack = closePreview, onRetry = { viewModel.open(shown.entry) })
+        } else {
+            val actions =
+                TreeActions(viewModel::search, viewModel::refresh, viewModel::toggle, viewModel::open, viewModel::toggleChangedOnly)
+            TreePane(state, actions, TreeUi(listState), onBack, picker = picker, onCreate = viewModel::createProject)
+        }
     }
 }
 
