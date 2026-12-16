@@ -56,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -70,6 +71,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.common.OcLog
 import dev.eightsix.opencode.core.data.update.UpdateState
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.AccentBlue
+import dev.eightsix.opencode.core.designsystem.theme.AccentGreen
+import dev.eightsix.opencode.core.designsystem.theme.AccentIndigo
+import dev.eightsix.opencode.core.designsystem.theme.AccentOrange
+import dev.eightsix.opencode.core.designsystem.theme.AccentPink
+import dev.eightsix.opencode.core.designsystem.theme.AccentPurple
+import dev.eightsix.opencode.core.designsystem.theme.AccentRed
+import dev.eightsix.opencode.core.designsystem.theme.AccentTeal
 import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
 import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.designsystem.theme.ThemeTileDark
@@ -480,14 +489,14 @@ private const val LARGE_FONT_SCALE = 1.15f
 
 private val ACCENTS =
     listOf(
-        0xFF4F46E5.toInt() to R.string.settings_accent_indigo,
-        0xFF1E6FD9.toInt() to R.string.settings_accent_blue,
-        0xFF00796B.toInt() to R.string.settings_accent_teal,
-        0xFF2E7D32.toInt() to R.string.settings_accent_green,
-        0xFFEF6C00.toInt() to R.string.settings_accent_orange,
-        0xFFC62828.toInt() to R.string.settings_accent_red,
-        0xFFC2185B.toInt() to R.string.settings_accent_pink,
-        0xFF7B1FA2.toInt() to R.string.settings_accent_purple,
+        AccentIndigo to R.string.settings_accent_indigo,
+        AccentBlue to R.string.settings_accent_blue,
+        AccentTeal to R.string.settings_accent_teal,
+        AccentGreen to R.string.settings_accent_green,
+        AccentOrange to R.string.settings_accent_orange,
+        AccentRed to R.string.settings_accent_red,
+        AccentPink to R.string.settings_accent_pink,
+        AccentPurple to R.string.settings_accent_purple,
     )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -509,8 +518,8 @@ private fun AccentRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ACCENTS.forEach { (argb, name) ->
-                val color = Color(argb)
+            ACCENTS.forEach { (color, name) ->
+                val argb = color.toArgb()
                 val label = stringResource(name)
                 Box(
                     Modifier
