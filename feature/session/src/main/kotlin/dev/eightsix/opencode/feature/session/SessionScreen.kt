@@ -51,20 +51,19 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -99,6 +98,15 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -113,6 +121,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -135,6 +144,9 @@ import dev.eightsix.opencode.core.ui.OcConfirmDialog
 import dev.eightsix.opencode.core.ui.OcDrawerMenu
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcMenu
+import dev.eightsix.opencode.core.ui.OcMenuGroup
+import dev.eightsix.opencode.core.ui.OcMenuItem
 import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.userMessage
 import kotlinx.coroutines.Job
@@ -276,7 +288,10 @@ fun SessionScreen(
                     viewModel.openSheet()
                 },
                 onModels = viewModel::openSheet,
-                onSend = viewModel::send,
+                onSend = { text, files ->
+                    followUi.jump()
+                    viewModel.send(text, files)
+                },
                 prefill = prefill,
                 onPrefillUse = viewModel::clearPrefill,
                 attachments = attachments,
@@ -294,6 +309,7 @@ fun SessionScreen(
                 onReplyQuestion = viewModel::replyForm,
                 onDismissQuestion = viewModel::dismissForm,
                 reduceMotion = reduceMotion,
+                enterToSend = appPrefs.enterToSend,
             )
             // The list scrolls behind the floating composer; only the system bar keeps a solid background.
             if (!WindowInsets.isImeVisible) {
@@ -307,7 +323,11 @@ fun SessionScreen(
         }
     }
     Scaffold(
-        modifier = modifier.imePadding().nestedScroll(scroll.nestedScrollConnection),
+        modifier =
+            modifier
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
+                .imePadding()
+                .nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             OcTopBar(
@@ -343,35 +363,64 @@ fun SessionScreen(
                     }
                     val fill = contextFill
                     if (fill != null) ContextRing(fill) { menuButton() } else menuButton()
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        MenuRow(OcIcons.FolderOpen, R.string.session_files) {
-                            menu = false
-                            state.session
-                                ?.location
-                                ?.directory
-                                ?.let(onOpenFiles)
+                    OcMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        OcMenuGroup {
+                            OcMenuItem(
+                                stringResource(R.string.session_files),
+                                onClick = {
+                                    menu = false
+                                    state.session
+                                        ?.location
+                                        ?.directory
+                                        ?.let(onOpenFiles)
+                                },
+                                icon = OcIcons.FolderOpen,
+                            )
+                            OcMenuItem(
+                                stringResource(R.string.session_terminal),
+                                onClick = {
+                                    menu = false
+                                    onOpenTerminal()
+                                },
+                                icon = OcIcons.Terminal,
+                            )
                         }
-                        MenuRow(OcIcons.Terminal, R.string.session_terminal) {
-                            menu = false
-                            onOpenTerminal()
+                        OcMenuGroup {
+                            OcMenuItem(
+                                stringResource(R.string.session_archive),
+                                onClick = {
+                                    menu = false
+                                    confirmArchive = true
+                                },
+                                icon = OcIcons.Archive,
+                            )
+                            OcMenuItem(
+                                stringResource(R.string.session_compact),
+                                onClick = {
+                                    menu = false
+                                    viewModel.compact()
+                                },
+                                icon = OcIcons.Compress,
+                            )
+                            OcMenuItem(
+                                stringResource(R.string.session_fork),
+                                onClick = {
+                                    menu = false
+                                    viewModel.fork(null, onOpenSession)
+                                },
+                                icon = OcIcons.ForkRight,
+                            )
                         }
-                        HorizontalDivider()
-                        MenuRow(OcIcons.Archive, R.string.session_archive) {
-                            menu = false
-                            confirmArchive = true
-                        }
-                        MenuRow(OcIcons.Compress, R.string.session_compact) {
-                            menu = false
-                            viewModel.compact()
-                        }
-                        MenuRow(OcIcons.ForkRight, R.string.session_fork) {
-                            menu = false
-                            viewModel.fork(null, onOpenSession)
-                        }
-                        HorizontalDivider()
-                        MenuRow(OcIcons.Delete, R.string.session_delete, destructive = true) {
-                            menu = false
-                            confirmDelete = true
+                        OcMenuGroup {
+                            OcMenuItem(
+                                stringResource(R.string.session_delete),
+                                onClick = {
+                                    menu = false
+                                    confirmDelete = true
+                                },
+                                icon = OcIcons.Delete,
+                                destructive = true,
+                            )
                         }
                     }
                 },
@@ -654,6 +703,8 @@ internal fun Transcript(
     var trackedQuestion by rememberSaveable { mutableStateOf<String?>(null) }
     val latestScroll = remember { LatestScroll() }
 
+    fun atEndNow() = list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset <= thresholdPx
+
     fun scrollToLatest() {
         val generation = ++latestScroll.generation
         autoScrolling = true
@@ -663,7 +714,11 @@ internal fun Transcript(
                 try {
                     if (reduceMotionState.value) list.scrollToItem(0) else list.animateScrollToItem(0)
                 } finally {
-                    if (latestScroll.generation == generation) autoScrolling = false
+                    if (latestScroll.generation == generation && following && !atEndNow()) {
+                        // Inserting or resizing the newest item can interrupt the animation before it reaches the end.
+                        // Snap to the end instead of mistaking the interruption for the reader scrolling away.
+                        list.requestScrollToItem(0)
+                    }
                 }
             }
     }
@@ -676,6 +731,7 @@ internal fun Transcript(
                 latestScroll.generation++
                 latestScroll.job?.cancel()
                 autoScrolling = false
+                following = false
             }
         }
     }
@@ -698,12 +754,14 @@ internal fun Transcript(
                 scrollToLatest()
             } else if (!following && newestChanged) {
                 pendingNew += 1
+            } else if (following && !snapshot.atEnd && !autoScrolling) {
+                // Keyboard or composer resizes can move the viewport off the end without the reader scrolling.
+                list.requestScrollToItem(0)
             }
             if (snapshot.atEnd) {
                 following = true
                 pendingNew = 0
-            } else if (!autoScrolling && !snapshot.autoScrolling) {
-                following = false
+                if (autoScrolling) autoScrolling = false
             }
         }
     }
@@ -878,7 +936,7 @@ private fun PermissionDock(
 }
 
 @Composable
-private fun Composer(
+internal fun Composer(
     state: TranscriptState,
     modelLabel: String,
     variantLabel: String?,
@@ -904,6 +962,7 @@ private fun Composer(
     onReplyQuestion: (String, kotlinx.serialization.json.JsonObject) -> Unit = { _, _ -> },
     onDismissQuestion: (String) -> Unit = {},
     reduceMotion: Boolean = false,
+    enterToSend: Boolean = false,
 ) {
     var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     val text = value.text
@@ -974,14 +1033,43 @@ private fun Composer(
             }
         }
         val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val canSend = text.isNotBlank() || attachments.isNotEmpty()
+        val submit = {
+            if (canSend) {
+                onSend(text, attachments)
+                setText("")
+                onAttachmentsChange(emptyList())
+            }
+        }
         val field: @Composable (Modifier) -> Unit = { m ->
             TextField(
                 value = value,
                 onValueChange = { value = it },
-                modifier = m.focusRequester(fieldFocus),
-                placeholder = { Text(stringResource(R.string.session_composer_hint)) },
+                modifier =
+                    m
+                        .focusRequester(fieldFocus)
+                        .onPreviewKeyEvent { event ->
+                            val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
+                            if (event.type == KeyEventType.KeyDown && enter &&
+                                (event.isCtrlPressed || event.isMetaPressed || (enterToSend && !event.isShiftPressed))
+                            ) {
+                                submit()
+                                true
+                            } else {
+                                false
+                            }
+                        },
+                placeholder = {
+                    Text(
+                        stringResource(
+                            if (state.isBusy) R.string.session_composer_hint_busy else R.string.session_composer_hint,
+                        ),
+                    )
+                },
                 textStyle = MaterialTheme.typography.bodyLarge,
                 maxLines = if (landscape) 2 else MAX_LINES,
+                keyboardOptions = KeyboardOptions(imeAction = if (enterToSend) ImeAction.Send else ImeAction.Default),
+                keyboardActions = KeyboardActions(onSend = { submit() }),
                 colors =
                     TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
@@ -992,22 +1080,22 @@ private fun Composer(
             )
         }
         val attach: @Composable () -> Unit = {
-            AttachButton(onPick = { onAttachmentsChange(attachments + it) }, onTooLarge = onAttachTooLarge)
+            AttachButton(
+                onPick = { onAttachmentsChange(attachments + it) },
+                onTooLarge = onAttachTooLarge,
+                modifier = Modifier.testTag("composer-attach"),
+            )
         }
         val send: @Composable () -> Unit = {
             if (state.isBusy && text.isBlank()) {
-                FilledIconButton(onClick = onStop, modifier = Modifier.size(COMPOSER_BUTTON)) {
+                FilledIconButton(onClick = onStop, modifier = Modifier.size(COMPOSER_BUTTON).testTag("composer-send")) {
                     OcIcon(OcIcons.Stop, stringResource(R.string.session_stop))
                 }
             } else {
                 FilledIconButton(
-                    modifier = Modifier.size(COMPOSER_BUTTON),
-                    onClick = {
-                        onSend(text, attachments)
-                        setText("")
-                        onAttachmentsChange(emptyList())
-                    },
-                    enabled = text.isNotBlank() || attachments.isNotEmpty(),
+                    modifier = Modifier.size(COMPOSER_BUTTON).testTag("composer-send"),
+                    onClick = { submit() },
+                    enabled = canSend,
                 ) { OcIcon(OcIcons.ArrowUpward, stringResource(R.string.session_send)) }
             }
         }
@@ -1097,8 +1185,15 @@ private fun Composer(
                             ) {
                                 attach()
                                 field(Modifier.weight(1f))
-                                AgentChip(agentLabel, onAgents)
-                                ModelChip(modelLabel, variantLabel, providerId, onModels, Modifier.widthIn(max = 200.dp))
+                                AgentModelChips(
+                                    agentLabel = agentLabel,
+                                    modelLabel = modelLabel,
+                                    variantLabel = variantLabel,
+                                    providerId = providerId,
+                                    onAgents = onAgents,
+                                    onModels = onModels,
+                                    modelModifier = Modifier.widthIn(max = 200.dp),
+                                )
                                 send()
                             }
                         } else {
@@ -1114,8 +1209,16 @@ private fun Composer(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     attach()
-                                    AgentChip(agentLabel, onAgents)
-                                    ModelChip(modelLabel, variantLabel, providerId, onModels, Modifier.weight(1f, fill = false))
+                                    AgentModelChips(
+                                        agentLabel = agentLabel,
+                                        modelLabel = modelLabel,
+                                        variantLabel = variantLabel,
+                                        providerId = providerId,
+                                        onAgents = onAgents,
+                                        onModels = onModels,
+                                        modifier = Modifier.weight(1f),
+                                        modelModifier = Modifier.weight(1f, fill = false),
+                                    )
                                 }
                                 send()
                             }
@@ -1253,19 +1356,45 @@ internal fun modelLabel(id: String): String =
         }.joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
 
 @Composable
+private fun AgentModelChips(
+    agentLabel: String?,
+    modelLabel: String,
+    variantLabel: String?,
+    providerId: String?,
+    onAgents: () -> Unit,
+    onModels: () -> Unit,
+    modifier: Modifier = Modifier,
+    modelModifier: Modifier = Modifier,
+) {
+    val agentShape = if (agentLabel != null) ButtonGroupDefaults.connectedLeadingButtonShape else CircleShape
+    val modelShape = if (agentLabel != null) ButtonGroupDefaults.connectedTrailingButtonShape else CircleShape
+    Row(
+        modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
+        if (agentLabel != null) {
+            AgentChip(agentLabel, onAgents, agentShape)
+        }
+        ModelChip(modelLabel, variantLabel, providerId, onModels, modelShape, modelModifier)
+    }
+}
+
+@Composable
 private fun ModelChip(
     label: String,
     variant: String?,
     providerId: String?,
     onClick: () -> Unit,
+    shape: Shape,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(COMPOSER_CHIP),
-        shape = CircleShape,
-        color = androidx.compose.ui.graphics.Color.Transparent,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.height(COMPOSER_CHIP).testTag("composer-model"),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         // Phones keep the name readable: no provider badge and no "Free" suffix (the model sheet shows both).
         val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= WIDE_COMPOSER_DP
@@ -1297,18 +1426,19 @@ private fun ModelChip(
     }
 }
 
-/** The active agent; opens its own drawer. */
+/** The active agent chip; opens its own drawer. */
 @Composable
 private fun AgentChip(
-    label: String?,
+    label: String,
     onClick: () -> Unit,
+    shape: Shape,
 ) {
-    if (label == null) return
     Surface(
         onClick = onClick,
-        modifier = Modifier.height(COMPOSER_CHIP),
-        shape = CircleShape,
+        modifier = Modifier.height(COMPOSER_CHIP).testTag("composer-agent"),
+        shape = shape,
         color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {
         Row(
             Modifier.padding(horizontal = 12.dp),
@@ -1323,23 +1453,8 @@ private fun AgentChip(
     }
 }
 
-@Composable
-private fun MenuRow(
-    icon: Int,
-    label: Int,
-    destructive: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-    DropdownMenuItem(
-        text = { Text(stringResource(label), color = color) },
-        leadingIcon = { CompositionLocalProvider(LocalContentColor provides color) { OcIcon(icon, null) } },
-        onClick = onClick,
-    )
-}
-
-private val COMPOSER_CHIP = 32.dp
-internal val COMPOSER_BUTTON = 40.dp
+private val COMPOSER_CHIP = 36.dp
+internal val COMPOSER_BUTTON = 36.dp
 
 private const val MORPH_FADE_OUT_MS = 90
 private const val MORPH_FADE_IN_MS = 210

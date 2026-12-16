@@ -5,25 +5,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.model.AssistantMessage
 import dev.eightsix.opencode.core.model.Message
 import dev.eightsix.opencode.core.model.TextPart
 import dev.eightsix.opencode.core.model.UserMessage
-import dev.eightsix.opencode.core.ui.groupedShape
 import dev.eightsix.opencode.core.ui.relativeTime
 
 /** One turn: what the user asked and the first line of the agent's answer. [messageIndex] indexes the oldest-first list. */
@@ -60,49 +57,62 @@ internal fun turnsOf(messages: List<Message>): List<Turn> =
         )
     }
 
-/** The timeline section of the session drawer: user messages with the first line of each answer; a tap scrolls the transcript there. */
-internal fun androidx.compose.foundation.lazy.LazyListScope.timelineItems(
+/** The timeline rows inside the session drawer's Timeline accordion. */
+@Composable
+internal fun TimelineContent(
     turns: List<Turn>,
     onPick: (Turn) -> Unit,
 ) {
     val shown = recentTurns(turns)
     if (shown.isEmpty()) {
-        item(key = "tl-empty") { Text(stringResource(R.string.timeline_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Text(
+            stringResource(R.string.timeline_empty),
+            Modifier.padding(horizontal = OcDimens.sizes.rowPadH, vertical = 10.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    } else {
+        Column(Modifier.fillMaxWidth()) {
+            shown.forEach { turn -> TimelineTurnRow(turn) { onPick(turn) } }
+        }
     }
-    items(shown.size, key = { "tl" + shown[it].messageIndex }) { i ->
-        val t = shown[i]
-        Surface(
-            Modifier.fillMaxWidth().clickable(role = Role.Button) { onPick(t) },
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            shape = groupedShape(i, shown.size),
-        ) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        t.question.ifBlank { "…" },
-                        Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    t.time?.let {
-                        Text(
-                            relativeTime(it),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                t.answer?.let {
-                    Text(
-                        it,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+}
+
+@Composable
+private fun TimelineTurnRow(
+    turn: Turn,
+    onClick: () -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = OcDimens.sizes.rowMin)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = OcDimens.sizes.rowPadH, vertical = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                turn.question.ifBlank { "…" },
+                Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            turn.time?.let {
+                Text(
+                    relativeTime(it),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
+        }
+        turn.answer?.let {
+            Text(
+                it,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

@@ -80,7 +80,7 @@ class FollowModeTest {
         compose.waitForIdle()
         compose.onNodeWithContentDescription(label).assertDoesNotExist()
 
-        compose.runOnIdle { list.requestScrollToItem(10) }
+        compose.onNodeWithTag("transcript").performTouchInput { swipeDown(startY = 150f, endY = 850f, durationMillis = 200) }
         compose.waitForIdle()
         waitForButton()
         compose.onNodeWithContentDescription(label).assertIsDisplayed()
@@ -188,7 +188,7 @@ class FollowModeTest {
             TestTranscript(state.value, list, question.value)
         }
         compose.waitForIdle()
-        compose.runOnIdle { list.requestScrollToItem(10) }
+        compose.onNodeWithTag("transcript").performTouchInput { swipeDown(startY = 150f, endY = 850f, durationMillis = 200) }
         compose.waitForIdle()
         waitForButton()
 
@@ -244,6 +244,30 @@ class FollowModeTest {
         assertEquals(0, list.firstVisibleItemIndex)
         compose.onNodeWithContentDescription(label).assertDoesNotExist()
     }
+
+    @Test
+    fun newMessagesDuringAnimatedScrollStayPinned() {
+        val state = mutableStateOf(transcript(messages(20)))
+        val question = mutableStateOf<FormInfo?>(null)
+        lateinit var list: LazyListState
+        compose.setContent {
+            list = rememberLazyListState()
+            TestTranscript(state.value, list, question.value, reduceMotion = false)
+        }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { state.value = transcript(messages(21)) }
+        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { state.value = transcript(messages(22)) }
+        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { state.value = transcript(messages(23)) }
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(0, list.firstVisibleItemIndex)
+        assertEquals(0, list.firstVisibleItemScrollOffset)
+        compose.onNodeWithContentDescription(label).assertDoesNotExist()
+    }
 }
 
 @Composable
@@ -251,6 +275,7 @@ private fun TestTranscript(
     state: TranscriptState,
     list: LazyListState,
     questionForm: FormInfo?,
+    reduceMotion: Boolean = true,
 ) {
     OpenCodeTheme {
         Box(Modifier.size(320.dp, 360.dp)) {
@@ -260,7 +285,7 @@ private fun TestTranscript(
                 bottomInset = 0.dp,
                 onLoadOlder = {},
                 questionForm = questionForm,
-                reduceMotion = true,
+                reduceMotion = reduceMotion,
             )
         }
     }

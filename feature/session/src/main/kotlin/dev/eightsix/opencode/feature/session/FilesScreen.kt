@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -36,14 +38,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -83,10 +84,15 @@ import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
 import dev.eightsix.opencode.core.model.FsEntry
 import dev.eightsix.opencode.core.ui.LocalDrawerController
 import dev.eightsix.opencode.core.ui.OcButton
+import dev.eightsix.opencode.core.ui.OcButtonGroup
+import dev.eightsix.opencode.core.ui.OcButtonGroupOption
 import dev.eightsix.opencode.core.ui.OcDrawerMenu
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcIconAction
+import dev.eightsix.opencode.core.ui.OcSearchField
 import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.Syntax
+import dev.eightsix.opencode.core.ui.groupedShape
 import dev.eightsix.opencode.core.ui.rememberHighlightedAsync
 import dev.eightsix.opencode.core.ui.userMessage
 import kotlinx.coroutines.launch
@@ -118,17 +124,25 @@ fun FilesScreen(
     // A file opened from a link in the chat goes back to the chat, not to the tree.
     val closePreview = { if (initialFile != null && preview?.entry?.path == initialFile) onBack() else viewModel.closePreview() }
     BackHandler(enabled = preview != null) { closePreview() }
-    if (preview != null) {
-        PreviewPane(preview, onBack = closePreview, onRetry = { viewModel.open(preview.entry) }, modifier = modifier)
-    } else {
-        val actions = TreeActions(viewModel::search, viewModel::refresh, viewModel::toggle, viewModel::open, viewModel::toggleChangedOnly)
-        TreePane(state, actions, TreeUi(listState), onBack, modifier, picker = picker, onCreate = viewModel::createProject)
+    dev.eightsix.opencode.core.ui.OcPageHost(
+        preview,
+        depth = { if (it == null) 0 else 1 },
+        modifier = modifier,
+        key = { it?.entry?.path },
+    ) { shown ->
+        if (shown != null) {
+            PreviewPane(shown, onBack = closePreview, onRetry = { viewModel.open(shown.entry) })
+        } else {
+            val actions =
+                TreeActions(viewModel::search, viewModel::refresh, viewModel::toggle, viewModel::open, viewModel::toggleChangedOnly)
+            TreePane(state, actions, TreeUi(listState), onBack, picker = picker, onCreate = viewModel::createProject)
+        }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TreePane(
+internal fun TreePane(
     state: FilesState,
     actions: TreeActions,
     ui: TreeUi,
@@ -143,6 +157,7 @@ private fun TreePane(
     val pickedPath = picked?.let { resolveProjectDirectory(state.directory, it) }
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             OcTopBar(
                 scrollBehavior = scroll,
@@ -179,7 +194,7 @@ private fun TreePane(
                 actions = {
                     LocalDrawerController.current?.let { OcDrawerMenu(it) }
                     dev.eightsix.opencode.core.ui
-                        .RefreshButton(onClick = actions.refresh, description = stringResource(R.string.files_refresh))
+                        .RefreshButton(onClick = actions.refresh, description = stringResource(R.string.files_refresh), tonal = true)
                 },
             )
         },
@@ -238,7 +253,7 @@ private fun TreePane(
         },
     ) { padding ->
         LazyColumn(
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxSize().then(if (picker) Modifier else Modifier.navigationBarsPadding()),
             state = ui.listState,
             contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp),
         ) {
@@ -246,36 +261,22 @@ private fun TreePane(
                 stickyHeader(key = "search") {
                     Surface(color = MaterialTheme.colorScheme.background) {
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
+                            OcSearchField(
                                 value = state.query,
                                 onValueChange = actions.search,
-                                modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text(stringResource(R.string.files_search_hint)) },
-                                leadingIcon = { OcIcon(OcIcons.Search, null) },
-                                trailingIcon = {
-                                    if (state.query.isNotEmpty()) {
-                                        androidx.compose.material3.FilledTonalIconButton(onClick = { actions.search("") }) {
-                                            OcIcon(OcIcons.Close, stringResource(R.string.files_clear))
-                                        }
-                                    }
-                                },
-                                singleLine = true,
-                                shape = CircleShape,
+                                placeholder = stringResource(R.string.files_search_hint),
                             )
                             GitSummary(state)
                             if (state.status.isNotEmpty()) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(
-                                        selected = !state.changedOnly,
-                                        onClick = { if (state.changedOnly) actions.toggleChanged() },
-                                        label = { Text(stringResource(R.string.files_all)) },
-                                    )
-                                    FilterChip(
-                                        selected = state.changedOnly,
-                                        onClick = { if (!state.changedOnly) actions.toggleChanged() },
-                                        label = { Text(stringResource(R.string.files_changed, state.status.size)) },
-                                    )
-                                }
+                                OcButtonGroup(
+                                    options =
+                                        listOf(
+                                            OcButtonGroupOption(false, stringResource(R.string.files_all)),
+                                            OcButtonGroupOption(true, stringResource(R.string.files_changed, state.status.size)),
+                                        ),
+                                    selected = state.changedOnly,
+                                    onSelect = { changed -> if (state.changedOnly != changed) actions.toggleChanged() },
+                                )
                             }
                         }
                     }
@@ -287,16 +288,23 @@ private fun TreePane(
                     if (results != null && results.isEmpty()) {
                         item(key = "none") { Notice(stringResource(R.string.files_no_matches)) }
                     }
-                    items(results.orEmpty(), key = { "r" + it.path }) { e ->
+                    val found = results.orEmpty()
+                    itemsIndexed(found, key = { _, e -> "r" + e.path }) { index, e ->
                         val st = state.status[e.path]?.let { changeStyle(it.status) }
-                        dev.eightsix.opencode.core.ui.OcRow(
-                            e.name,
-                            Modifier.clickable(role = Role.Button) { actions.open(e) },
-                            supporting = e.path.takeIf { it != e.name },
-                            leading = { OcIcon(fileIcon(e), null) },
-                            titleMaxLines = 1,
-                            titleColor = st?.color ?: Color.Unspecified,
-                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shape = groupedShape(index, found.size),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 1.dp),
+                        ) {
+                            dev.eightsix.opencode.core.ui.OcRow(
+                                e.name,
+                                Modifier.clickable(role = Role.Button) { actions.open(e) },
+                                supporting = e.path.takeIf { it != e.name },
+                                leading = { OcIcon(fileIcon(e), null) },
+                                titleMaxLines = 1,
+                                titleColor = st?.color ?: Color.Unspecified,
+                            )
+                        }
                     }
                 }
 
@@ -348,6 +356,30 @@ private fun androidx.compose.foundation.lazy.LazyListScope.treeItems(
     }
     walk(ROOT, 0)
     val directoryStatuses = if (picker) emptyMap() else directoryStatuses(state.status.mapValues { it.value.status })
+    val runIndex = IntArray(rows.size)
+    val runSize = IntArray(rows.size) { 1 }
+    var cursor = 0
+    while (cursor < rows.size) {
+        val entry = rows[cursor].first
+        if (entry == null) {
+            cursor++
+            continue
+        }
+        val depth = rows[cursor].second
+        val parent = entry.path.substringBeforeLast('/', "")
+        var end = cursor + 1
+        while (end < rows.size) {
+            val nextEntry = rows[end].first
+            if (nextEntry == null || rows[end].second != depth || nextEntry.path.substringBeforeLast('/', "") != parent) break
+            end++
+        }
+        val count = end - cursor
+        for (i in cursor until end) {
+            runIndex[i] = i - cursor
+            runSize[i] = count
+        }
+        cursor = end
+    }
     items(rows.size, key = { rows[it].first?.path ?: ("empty" + it) }) { i ->
         val (entry, depth) = rows[i]
         if (entry == null) {
@@ -376,6 +408,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.treeItems(
                     }
                 },
                 modifier = Modifier.animateItem(),
+                shape = groupedShape(runIndex[i], runSize[i]),
             )
         }
     }
@@ -394,7 +427,7 @@ internal class TreeActions(
 )
 
 private val INDENT = 16.dp
-private val ROW_HEIGHT = 36.dp
+private val ROW_HEIGHT = 48.dp
 private const val IGNORED_ALPHA = 0.5f
 
 private val IGNORED_NAMES =
@@ -425,69 +458,73 @@ internal fun TreeRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
+    shape: Shape = MaterialTheme.shapes.large,
 ) {
     val change = status?.let { changeStyle(it.status) }
     val directoryChange = directoryStatus?.let { changeStyle(it) }
     val ignored = isIgnoredName(entry.name)
     val stateText = stringResource(if (expanded) R.string.files_expanded else R.string.files_collapsed)
-    Row(
-        modifier
-            .fillMaxWidth()
-            .background(
-                if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                MaterialTheme.shapes.small,
-            ).heightIn(min = ROW_HEIGHT)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { if (entry.isDirectory) stateDescription = stateText }
-            .padding(start = 12.dp + INDENT * depth, end = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    Surface(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 1.dp),
+        shape = shape,
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-            if (loading) {
-                LoadingIndicator(Modifier.size(18.dp))
-            } else {
-                CompositionLocalProvider(
-                    LocalContentColor provides
-                        (
-                            change?.color ?: directoryChange?.color
-                                ?: if (entry.isDirectory) MaterialTheme.colorScheme.primary else LocalContentColor.current
-                        ),
-                ) { OcIcon(fileIcon(entry, expanded), null, Modifier.size(20.dp)) }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = ROW_HEIGHT)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { if (entry.isDirectory) stateDescription = stateText }
+                .padding(start = 12.dp + INDENT * depth, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                if (loading) {
+                    LoadingIndicator(Modifier.size(18.dp))
+                } else {
+                    CompositionLocalProvider(
+                        LocalContentColor provides
+                            (
+                                change?.color ?: directoryChange?.color
+                                    ?: if (entry.isDirectory) MaterialTheme.colorScheme.primary else LocalContentColor.current
+                            ),
+                    ) { OcIcon(fileIcon(entry, expanded), null, Modifier.size(20.dp)) }
+                }
             }
-        }
-        Text(
-            entry.name,
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.MiddleEllipsis,
-            color =
-                when {
-                    selected -> MaterialTheme.colorScheme.onSecondaryContainer
-                    change != null -> change.color
-                    directoryChange != null -> directoryChange.color
-                    ignored -> MaterialTheme.colorScheme.onSurface.copy(alpha = IGNORED_ALPHA)
-                    else -> Color.Unspecified
-                },
-        )
-        if (selected) OcIcon(OcIcons.Check, null, Modifier.size(18.dp))
-        // A folder with changed files inside: a dot in the change colour, so it shows even when the name is ignored or selected.
-        if (directoryChange != null && change == null) {
-            Box(Modifier.size(8.dp).background(directoryChange.color, CircleShape).testTag("tree-row-dot"))
-        }
-        if (change != null) {
-            if (status.additions + status.deletions > 0) {
-                Text(
-                    "+${status.additions} -${status.deletions}",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily =
-                        dev.eightsix.opencode.core.ui
-                            .ocMonoFamily(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Text(
+                entry.name,
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.MiddleEllipsis,
+                color =
+                    when {
+                        selected -> MaterialTheme.colorScheme.onSecondaryContainer
+                        change != null -> change.color
+                        directoryChange != null -> directoryChange.color
+                        ignored -> MaterialTheme.colorScheme.onSurface.copy(alpha = IGNORED_ALPHA)
+                        else -> Color.Unspecified
+                    },
+            )
+            if (selected) OcIcon(OcIcons.Check, null, Modifier.size(18.dp))
+            // A folder with changed files inside: a dot in the change colour, so it shows even when the name is ignored or selected.
+            if (directoryChange != null && change == null) {
+                Box(Modifier.size(8.dp).background(directoryChange.color, CircleShape).testTag("tree-row-dot"))
             }
-            Text(change.letter, style = MaterialTheme.typography.labelLarge, color = change.color)
+            if (change != null) {
+                if (status.additions + status.deletions > 0) {
+                    Text(
+                        "+${status.additions} -${status.deletions}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily =
+                            dev.eightsix.opencode.core.ui
+                                .ocMonoFamily(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(change.letter, style = MaterialTheme.typography.labelLarge, color = change.color)
+            }
         }
     }
 }
@@ -658,6 +695,7 @@ internal fun PreviewPane(
     var rendered by rememberSaveable(preview.entry.path) { mutableStateOf(true) }
     Scaffold(
         modifier = modifier,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             OcTopBar(
                 title = {
@@ -682,27 +720,25 @@ internal fun PreviewPane(
                 actions = {
                     val text = preview.text
                     if (markdown && !text.isNullOrEmpty()) {
-                        androidx.compose.material3.FilledTonalIconButton(onClick = { rendered = !rendered }) {
-                            OcIcon(
-                                if (rendered) OcIcons.Code else OcIcons.Article,
-                                stringResource(if (rendered) R.string.files_view_source else R.string.files_view_rendered),
-                            )
-                        }
+                        OcIconAction(
+                            if (rendered) OcIcons.Code else OcIcons.Article,
+                            stringResource(if (rendered) R.string.files_view_source else R.string.files_view_rendered),
+                            onClick = { rendered = !rendered },
+                        )
                     }
                     if (!text.isNullOrEmpty()) {
                         val label = preview.entry.name
-                        androidx.compose.material3
-                            .FilledTonalIconButton(
-                                onClick = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, text))) } },
-                            ) {
-                                OcIcon(OcIcons.ContentCopy, stringResource(R.string.files_copy))
-                            }
+                        OcIconAction(
+                            OcIcons.ContentCopy,
+                            stringResource(R.string.files_copy),
+                            onClick = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, text))) } },
+                        )
                     }
                 },
             )
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(padding).navigationBarsPadding()) {
             val text = preview.text
             when {
                 preview.loading -> {
@@ -760,12 +796,13 @@ private fun CodeView(
 ) {
     dev.eightsix.opencode.core.ui.OcCodeBlock(
         text,
-        Modifier.fillMaxSize(),
+        Modifier.fillMaxSize().padding(horizontal = 12.dp),
         language =
             dev.eightsix.opencode.core.ui.Syntax
                 .language(name),
         languageLabel = name,
         lineNumbers = true,
         container = MaterialTheme.colorScheme.surfaceContainerLow,
+        fillHeight = true,
     )
 }

@@ -61,6 +61,13 @@ Breadcrumb bar (scrollable `AssistChip`-like segments) + `LazyColumn` of entries
 in overflow). Row: `folder`/file-type icon (by extension), name, changed indicator dot if in
 vcs.status. Tap folder → push path (lateral slide); tap file → FileViewer.
 View mode `OcButtonGroup`: Tree | Changed only (vcs.status list).
+Current build (`FilesScreen.kt`): `OcSearchField` + `OcButtonGroup` All/Changed in a sticky header on the
+background; top-right actions use tonal `OcIconAction`/`OcDrawerMenu` containers (refresh tonal); tree rows and
+search results are cards in `surfaceContainerLow` with `groupedShape` per contiguous sibling run, 2dp seam, 16dp
+horizontal padding, 48dp minimum row height and `secondaryContainer` when selected; the tree, preview content and
+picker use explicit navigation-bar insets (`navigationBarsPadding`) so the last row stays above the system bar. The
+Changed list wraps each file row + inline `OcDiffView` (old/new line-number gutter) in the same grouped tonal cards
+with horizontal padding; the diff itself is a `surfaceContainerLowest` `small` card.
 
 ### 3.2 Find
 Search field → `GET /api/fs/find?query=<q>&limit=50[&type=file]` **@loc**, debounce 200 ms;

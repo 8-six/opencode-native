@@ -1,9 +1,12 @@
 package dev.eightsix.opencode.feature.session
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,15 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -37,11 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.data.session.FormLogic
@@ -49,6 +46,11 @@ import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
 import dev.eightsix.opencode.core.model.FormField
 import dev.eightsix.opencode.core.model.FormInfo
+import dev.eightsix.opencode.core.ui.OcAnimatedVisibility
+import dev.eightsix.opencode.core.ui.OcChoice
+import dev.eightsix.opencode.core.ui.OcChoiceCards
+import dev.eightsix.opencode.core.ui.OcChoiceCardsMultiple
+import dev.eightsix.opencode.core.ui.OcChoiceRow
 import dev.eightsix.opencode.core.ui.OcIcon
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -60,8 +62,9 @@ internal fun isQuestionForm(form: FormInfo): Boolean = (form.metadata?.get("kind
 
 /**
  * The question tool, drawn inside the composer's surface in place of the text field (the composer morphs into it).
- * One question per step: header with progress and dismiss, the question, options split by thin dividers, and a last
- * row with the typed answer (when allowed) and the next/submit button.
+ * One question per step: header with progress and dismiss, the question, the connected option group (a custom
+ * "Answer in your own words" row expands into a text field) and the 48dp next/submit button, enabled once the step
+ * has an answer.
  */
 @Composable
 fun QuestionCard(
@@ -85,25 +88,22 @@ fun QuestionCard(
     val question =
         field.description?.takeIf { it.isNotBlank() } ?: field.title?.takeIf { it.isNotBlank() } ?: form.title.takeIf { it.isNotBlank() }
     val last = index == fields.lastIndex
-    val next: @Composable () -> Unit = {
-        FilledIconButton(
-            onClick = {
-                if (error != null) {
-                    showError = true
-                } else if (!last) {
-                    step = index + 1
-                    showError = false
-                } else {
-                    onSubmit(FormLogic.toAnswer(form.fields, answers))
-                }
-            },
-            modifier = Modifier.size(COMPOSER_BUTTON),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            OcIcon(
-                if (last) OcIcons.Check else OcIcons.ChevronRight,
-                stringResource(if (last) R.string.form_submit else R.string.question_next),
-            )
+    val hasAnswer =
+        field.type == "external" ||
+            when (val current = answer) {
+                null -> false
+                is JsonPrimitive -> !current.contentOrNull.isNullOrBlank()
+                is JsonArray -> current.isNotEmpty()
+                else -> true
+            }
+    val onNext: () -> Unit = {
+        if (error != null) {
+            showError = true
+        } else if (!last) {
+            step = index + 1
+            showError = false
+        } else {
+            onSubmit(FormLogic.toAnswer(form.fields, answers))
         }
     }
     val maxHeight = LocalConfiguration.current.screenHeightDp.dp * MAX_SCREEN_FRACTION
@@ -165,7 +165,9 @@ fun QuestionCard(
                     if (text == null) custom.remove(field.key) else custom[field.key] = text
                 },
                 onChange = { showError = false },
-                next = next,
+                last = last,
+                nextEnabled = hasAnswer,
+                onNext = onNext,
             )
             if (showError && error != null) {
                 Text(
@@ -180,27 +182,43 @@ fun QuestionCard(
 }
 
 private const val MAX_SCREEN_FRACTION = 0.6f
+private val ACTION_BUTTON_SIZE = 48.dp
 
-/** A thin divider between rows of the question, inset like the rows' text. */
+/** The 48dp square next/submit button, disabled until the current step has an answer. */
 @Composable
-private fun RowDivider() {
-    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DIVIDER_ALPHA))
+private fun NextButton(
+    last: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    FilledIconButton(
+        onClick = onClick,
+        modifier = Modifier.size(ACTION_BUTTON_SIZE),
+        enabled = enabled,
+        shape = MaterialTheme.shapes.large,
+    ) {
+        OcIcon(
+            if (last) OcIcons.Check else OcIcons.ChevronRight,
+            stringResource(if (last) R.string.form_submit else R.string.question_next),
+        )
+    }
 }
-
-private const val DIVIDER_ALPHA = 0.6f
 
 /** The last row: optional leading control, content, and the next/submit button. */
 @Composable
 private fun LastRow(
-    next: @Composable () -> Unit,
+    last: Boolean,
+    nextEnabled: Boolean,
+    onNext: () -> Unit,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 2.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         content()
-        next()
+        NextButton(last, nextEnabled, onNext)
     }
 }
 
@@ -212,47 +230,59 @@ private fun QuestionField(
     onAnswer: (JsonElement?) -> Unit,
     onCustom: (String?) -> Unit,
     onChange: () -> Unit,
-    next: @Composable () -> Unit,
+    last: Boolean,
+    nextEnabled: Boolean,
+    onNext: () -> Unit,
 ) {
     when {
         field.type == "string" && !field.options.isNullOrEmpty() -> {
             val current = (answer as? JsonPrimitive)?.contentOrNull
-            dev.eightsix.opencode.core.ui.OcChoiceCards(
-                field.options.orEmpty().map {
-                    dev.eightsix.opencode.core.ui
-                        .OcChoice(it.value, it.label, it.description)
-                },
-                current,
-                { value ->
-                    onCustom(null)
-                    onAnswer(JsonPrimitive(value))
-                    onChange()
-                },
-            )
-            RowDivider()
-            if (field.custom) {
-                LastRow(next) {
-                    Box(
-                        Modifier
-                            .size(48.dp)
-                            .testTag("question-custom-single")
-                            .selectable(selected = customText.isNotBlank(), role = Role.RadioButton, onClick = {}),
-                        contentAlignment = Alignment.Center,
-                    ) { RadioButton(customText.isNotBlank(), null) }
-                    InlineField(
-                        customText,
-                        onValueChange = { text ->
-                            val value = text.ifBlank { null }
-                            onCustom(value)
-                            onAnswer(value?.let(::JsonPrimitive))
-                            onChange()
+            var customOpen by remember(field.key) { mutableStateOf(false) }
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OcChoiceCards(
+                    options =
+                        field.options.orEmpty().map {
+                            OcChoice(it.value, it.label, it.description)
                         },
-                        placeholder = stringResource(R.string.question_custom),
-                        modifier = Modifier.weight(1f).offset(x = -FIELD_INSET),
-                    )
+                    selected = current,
+                    onSelect = { value ->
+                        customOpen = false
+                        onCustom(null)
+                        onAnswer(JsonPrimitive(value))
+                        onChange()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    trailing =
+                        if (field.custom) {
+                            { shape ->
+                                CustomAnswerRow(
+                                    shape = shape,
+                                    customText = customText,
+                                    expanded = customOpen,
+                                    multi = false,
+                                    tag = "question-custom-single",
+                                    onToggle = { customOpen = !customOpen },
+                                    onValueChange = { text ->
+                                        val value = text.ifBlank { null }
+                                        onCustom(value)
+                                        onAnswer(value?.let(::JsonPrimitive))
+                                        onChange()
+                                    },
+                                    last = last,
+                                    nextEnabled = nextEnabled,
+                                    onNext = onNext,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                )
+                if (!field.custom) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { NextButton(last, nextEnabled, onNext) }
                 }
-            } else {
-                LastRow(next) { Spacer(Modifier.weight(1f)) }
             }
         }
 
@@ -268,6 +298,7 @@ private fun QuestionField(
                     .orEmpty()
                     .filter { it in optionValues }
                     .toSet()
+            var customOpen by remember(field.key) { mutableStateOf(false) }
 
             fun update(
                 next: Set<String>,
@@ -278,37 +309,40 @@ private fun QuestionField(
                 onAnswer(if (list.isEmpty()) null else JsonArray(list.map(::JsonPrimitive)))
                 onChange()
             }
-            dev.eightsix.opencode.core.ui.OcChoiceCardsMultiple(
-                field.options.orEmpty().map {
-                    dev.eightsix.opencode.core.ui
-                        .OcChoice(it.value, it.label, it.description)
-                },
-                selected,
-                { value -> update(if (value in selected) selected - value else selected + value, customText) },
-            )
-            RowDivider()
-            LastRow(next) {
-                if (field.custom) {
-                    Box(
-                        Modifier
-                            .size(48.dp)
-                            .testTag("question-custom-multi")
-                            .toggleable(value = customText.isNotBlank(), role = Role.Checkbox, onValueChange = {}),
-                        contentAlignment = Alignment.Center,
-                    ) { Checkbox(customText.isNotBlank(), null) }
-                    InlineField(
-                        customText,
-                        onValueChange = { text -> update(selected, text) },
-                        placeholder = stringResource(R.string.question_custom),
-                        modifier = Modifier.weight(1f).offset(x = -FIELD_INSET),
-                    )
-                } else {
-                    Text(
-                        stringResource(R.string.question_select_many),
-                        Modifier.weight(1f).padding(start = 12.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OcChoiceCardsMultiple(
+                    options =
+                        field.options.orEmpty().map {
+                            OcChoice(it.value, it.label, it.description)
+                        },
+                    selected = selected,
+                    onToggle = { value -> update(if (value in selected) selected - value else selected + value, customText) },
+                    modifier = Modifier.fillMaxWidth(),
+                    trailing =
+                        if (field.custom) {
+                            { shape ->
+                                CustomAnswerRow(
+                                    shape = shape,
+                                    customText = customText,
+                                    expanded = customOpen,
+                                    multi = true,
+                                    tag = "question-custom-multi",
+                                    onToggle = { customOpen = !customOpen },
+                                    onValueChange = { text -> update(selected, text) },
+                                    last = last,
+                                    nextEnabled = nextEnabled,
+                                    onNext = onNext,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                )
+                if (!field.custom) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { NextButton(last, nextEnabled, onNext) }
                 }
             }
         }
@@ -322,12 +356,12 @@ private fun QuestionField(
                     onChange()
                 })
             }
-            LastRow(next) { Spacer(Modifier.weight(1f)) }
+            LastRow(last, nextEnabled, onNext) { Spacer(Modifier.weight(1f)) }
         }
 
         field.type == "external" -> {
             val uri = LocalUriHandler.current
-            LastRow(next) {
+            LastRow(last, nextEnabled, onNext) {
                 field.url?.let { url ->
                     dev.eightsix.opencode.core.ui.OcButton(
                         onClick = { uri.openUri(url) },
@@ -343,7 +377,7 @@ private fun QuestionField(
 
         else -> {
             val text = (answer as? JsonPrimitive)?.contentOrNull.orEmpty()
-            LastRow(next) {
+            LastRow(last, nextEnabled, onNext) {
                 InlineField(
                     text,
                     onValueChange = { changed ->
@@ -356,6 +390,56 @@ private fun QuestionField(
                 )
             }
         }
+    }
+}
+
+/** The "Answer in your own words" group row: expands into the borderless field; the action button stays beside it. */
+@Composable
+private fun CustomAnswerRow(
+    shape: Shape,
+    customText: String,
+    expanded: Boolean,
+    multi: Boolean,
+    tag: String,
+    onToggle: () -> Unit,
+    onValueChange: (String) -> Unit,
+    last: Boolean,
+    nextEnabled: Boolean,
+    onNext: () -> Unit,
+) {
+    val reduce = LocalReduceMotion.current
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = if (expanded) Alignment.Top else Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OcChoiceRow(
+            label = stringResource(R.string.question_custom),
+            checked = customText.isNotBlank(),
+            multi = multi,
+            shape = shape,
+            onClick = onToggle,
+            tag = tag,
+            modifier = Modifier.weight(1f),
+        ) {
+            OcAnimatedVisibility(
+                visible = expanded,
+                enter = if (reduce) fadeIn(tween(120)) else expandVertically() + fadeIn(),
+                exit = if (reduce) fadeOut(tween(100)) else shrinkVertically() + fadeOut(),
+            ) {
+                InlineField(
+                    customText,
+                    onValueChange = onValueChange,
+                    placeholder = stringResource(R.string.question_custom_hint),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .offset(x = -FIELD_INSET)
+                            .padding(bottom = dev.eightsix.opencode.core.designsystem.theme.OcDimens.sizes.rowPadV),
+                )
+            }
+        }
+        NextButton(last, nextEnabled, onNext)
     }
 }
 

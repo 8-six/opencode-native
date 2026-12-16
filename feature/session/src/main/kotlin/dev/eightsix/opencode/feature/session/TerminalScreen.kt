@@ -26,11 +26,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -80,8 +77,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.data.terminal.AnsiText
 import dev.eightsix.opencode.core.data.terminal.TermAttr
@@ -94,6 +91,10 @@ import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcDrawerMenu
 import dev.eightsix.opencode.core.ui.OcEmptyState
 import dev.eightsix.opencode.core.ui.OcIcon
+import dev.eightsix.opencode.core.ui.OcMenu
+import dev.eightsix.opencode.core.ui.OcMenuGroup
+import dev.eightsix.opencode.core.ui.OcMenuItem
+import dev.eightsix.opencode.core.ui.OcToggleChip
 import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.userMessage
 
@@ -117,7 +118,11 @@ fun TerminalScreen(
         topBar = {
             OcTopBar(
                 title = {
-                    Text(state.openPty?.title ?: state.openShell?.command ?: stringResource(R.string.terminal_title), maxLines = 1)
+                    Text(
+                        state.openPty?.title ?: state.openShell?.command ?: stringResource(R.string.terminal_title),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 },
                 navigationIcon = {
                     IconButton(onClick = { if (open) viewModel.closeOpen() else onBack() }) {
@@ -227,23 +232,32 @@ private fun PtyList(
                     pty.title.ifBlank { pty.command },
                     Modifier.clickableRow { onOpen(pty) },
                     supporting = "${pty.command} · ${pty.status}${pty.exitCode?.let { " ($it)" }.orEmpty()}",
+                    titleMaxLines = 1,
+                    supportingMaxLines = 1,
                     trailing = {
                         IconButton(onClick = { menu = true }) { OcIcon(OcIcons.MoreVert, stringResource(R.string.session_menu)) }
-                        DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.session_rename)) },
-                                onClick = {
-                                    menu = false
-                                    renaming = pty
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.terminal_close)) },
-                                onClick = {
-                                    menu = false
-                                    onClose(pty)
-                                },
-                            )
+                        OcMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            OcMenuGroup {
+                                OcMenuItem(
+                                    stringResource(R.string.session_rename),
+                                    onClick = {
+                                        menu = false
+                                        renaming = pty
+                                    },
+                                    icon = OcIcons.Edit,
+                                )
+                            }
+                            OcMenuGroup {
+                                OcMenuItem(
+                                    stringResource(R.string.terminal_close),
+                                    onClick = {
+                                        menu = false
+                                        onClose(pty)
+                                    },
+                                    icon = OcIcons.Close,
+                                    destructive = true,
+                                )
+                            }
                         }
                     },
                 )
@@ -292,6 +306,7 @@ private fun ShellList(
                         }
                     },
                     titleMaxLines = 1,
+                    supportingMaxLines = 1,
                     titleFont =
                         dev.eightsix.opencode.core.ui
                             .ocMonoFamily(),
@@ -321,6 +336,7 @@ private fun JobList(
                         }
                     },
                     titleMaxLines = 1,
+                    supportingMaxLines = 1,
                 )
             }
         }
@@ -341,9 +357,6 @@ private fun OutputView(raw: String) {
         style = MaterialTheme.typography.bodySmall,
     )
 }
-
-private val FONT = 12.sp
-private val LINE = 16.sp
 
 private fun key(
     label: String,
@@ -417,15 +430,10 @@ private fun TerminalView(
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     val style =
-        TextStyle(
-            fontFamily =
-                dev.eightsix.opencode.core.ui
-                    .ocMonoFamily(),
-            fontSize = FONT,
-            lineHeight = LINE,
-        )
+        dev.eightsix.opencode.core.ui
+            .ocTerminalStyle()
     val cell = remember(style) { measurer.measure("W".repeat(20), style).size.width / 20f }
-    val lineDp = with(density) { LINE.toDp() }
+    val lineDp = with(density) { style.lineHeight.toDp() }
     val listState = rememberLazyListState()
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -461,7 +469,7 @@ private fun TerminalView(
             val widthPx = with(density) { (maxWidth - 16.dp).toPx() }
             val heightPx = with(density) { maxHeight.toPx() }
             val cols = (widthPx / cell).toInt().coerceAtLeast(20)
-            val rows = (heightPx / with(density) { LINE.toPx() }).toInt().coerceAtLeast(5)
+            val rows = (heightPx / with(density) { style.lineHeight.toPx() }).toInt().coerceAtLeast(5)
             LaunchedEffect(cols, rows, connected) { if (connected) currentResize(cols, rows) }
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp), state = listState) {
                 items(term.lines.size) { n ->
@@ -544,7 +552,7 @@ private fun TerminalView(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            FilterChip(ctrl, { ctrl = !ctrl }, label = { Text(stringResource(R.string.terminal_ctrl)) })
+            OcToggleChip(checked = ctrl, onCheckedChange = { ctrl = it }, label = stringResource(R.string.terminal_ctrl))
             ExtraKeys.forEach { (label, seq, app) ->
                 OcButton(
                     onClick = { currentInput(if (term.appCursor && app != null) app else seq) },

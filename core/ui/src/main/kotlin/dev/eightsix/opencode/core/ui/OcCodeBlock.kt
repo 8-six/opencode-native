@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
 import kotlinx.coroutines.launch
 
@@ -53,6 +54,10 @@ fun ocCodeStyle(): TextStyle =
         fontFamily = FontFamily.Monospace,
         lineHeight = MaterialTheme.typography.bodySmall.fontSize * 1.4f,
     )
+
+/** The fixed terminal grid style: mono 12sp over a 16sp line box (01 §3). */
+@Composable
+fun ocTerminalStyle(): TextStyle = ocCodeStyle().copy(fontSize = 12.sp, lineHeight = 16.sp)
 
 /** Soft diff tints, theme-aware (never the loud errorContainer on a tool card). */
 @Composable
@@ -77,6 +82,7 @@ fun OcCodeBlock(
     container: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
     collapseAfter: Int? = null,
     wrapToggle: Boolean = false,
+    fillHeight: Boolean = false,
 ) {
     val normalized = code.removeSuffix("\n")
     val allLines = normalized.lines()
@@ -143,10 +149,10 @@ fun OcCodeBlock(
             Row(
                 Modifier
                     .then(
-                        if (maxHeight != null) {
-                            Modifier.heightIn(max = maxHeight).verticalScroll(vScroll)
-                        } else {
-                            Modifier
+                        when {
+                            maxHeight != null -> Modifier.heightIn(max = maxHeight).verticalScroll(vScroll)
+                            fillHeight -> Modifier.weight(1f).verticalScroll(vScroll)
+                            else -> Modifier
                         },
                     ).then(if (wrapped) Modifier else Modifier.horizontalScroll(hScroll))
                     .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),

@@ -420,4 +420,35 @@ class ToolCardTest {
         compose.onNodeWithText("Open file").performClick()
         assertEquals("src/Main.kt", opened)
     }
+
+    @Test
+    fun `detailed tool sheet opens with scrollable body`() {
+        val tool =
+            ToolPart(
+                id = "bash-sheet",
+                name = "bash",
+                state =
+                    ToolState.Completed(
+                        input =
+                            kotlinx.serialization.json.buildJsonObject {
+                                put("command", kotlinx.serialization.json.JsonPrimitive("ls"))
+                            },
+                        content =
+                            listOf(
+                                dev.eightsix.opencode.core.model.ToolContent
+                                    .Text("sheet output line"),
+                            ),
+                    ),
+            )
+        compose.setContent {
+            OpenCodeTheme {
+                CompositionLocalProvider(LocalToolDisplay provides ToolDisplay(slim = false, sheet = true)) {
+                    ToolCard(tool)
+                }
+            }
+        }
+        compose.onNodeWithText("Bash", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("sheet output line", useUnmergedTree = true).assertIsDisplayed()
+    }
 }

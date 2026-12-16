@@ -53,6 +53,39 @@ and `assembleDebug lintDebug testDebugUnitTest` on every PR and push to `main`.
 - UI text in `strings.xml` (module-prefixed names). Icons are Material Symbols vector drawables
   in `:core:designsystem` (`ic_<name>_24.xml`). Touch targets ≥ 48dp.
 
+## UI rules (Material 3 Expressive)
+
+Read `docs/spec/01-design-system.md` §10 before any UI work; it is normative (G-R1…G-R5) and
+`scripts/audit.sh` enforces the bannable items. MUST use `MaterialTheme.colorScheme/shapes/typography`,
+`OcDimens`/`OcSizes` and the shared `Oc*` components. MUST NOT put raw `Color(0x…)`, `RoundedCornerShape(n.dp)`
+or numeric `.sp` in `app/` or `feature/`: colours/shapes/type tokens live only in `:core:designsystem` /
+`:core:ui` (`ThemeTileLight/Dark`, `successColor`, `changeStatusColor`, `ocMonoFamily()`, `ocCodeStyle()`,
+`ocTerminalStyle()`).
+
+- Edge-to-edge: scrolling screens keep content above the navigation bar (`Scaffold` padding or
+  `navigationBarsPadding()` + `contentWindowInsets = WindowInsets(0)`; scroll `contentPadding` adds the inset and
+  FAB clearance). Text-entry screens add `imePadding()`. Every `OcModalSheet` body applies
+  `navigationBarsPadding()` once (the sheet keeps only top/horizontal safe drawing); sheets with fields add
+  `imePadding()`.
+- Touch targets ≥ 48dp (visual sizes may be smaller only with a 48dp hit area); no fixed heights on text.
+  Reduced motion (`LocalReduceMotion`) uses fades/static shapes and the standard motion scheme.
+- Components (never call the stock primitive directly): lists `OcRow`/`OcSettingRow` + `groupedShape`/`seam`;
+  buttons `OcButton`/`OcIconAction`; menus `OcMenu`/`OcMenuGroup`/`OcMenuItem`/`OcMenuDivider`; dialogs
+  `OcConfirmDialog`; top bars `OcTopBar`; sheets `OcModalSheet`; selections `OcChoiceCards`/
+  `OcChoiceCardsMultiple`/`OcChoiceRow`/`OcChoiceDropdown`; exclusive filters `OcButtonGroup` (single toggle
+  `OcToggleChip`); search `OcSearchField`; page swaps `OcPageHost`/`OcPageTransition`; visibility
+  `OcCollapsible`/`OcAnimatedVisibility`; icons `OcIcons`; strings in `strings.xml`.
+- Audit bans outside `:core:ui`: `TextButton(`, `ListItem(`, `TopAppBar(`, `AlertDialog(`, `Button(`,
+  `OutlinedButton(`, `FilledTonalButton(`, `AnimatedVisibility(`, `FontFamily.Monospace`,
+  `DropdownMenu(`, `DropdownMenuPopup(`, `DropdownMenuGroup(`, `DropdownMenuItem(`, `SelectableDropdownMenuItem(`,
+  `FilterChip(`, `SegmentedButton(`, `ToggleButton(`, `ButtonGroup(`, `SearchBar(`, `ModalBottomSheet(`,
+  `RoundedCornerShape(`, `Icons.`; in `app/`/`feature/`: `Color(0x`, numeric `.sp`.
+- Truncation: monospace paths use one-line `MiddleEllipsis`; names/titles/commands use end `Ellipsis` with
+  `maxLines`; path/command supporting lines pass `supportingMaxLines = 1`. Respect 200% font scale (no clipping).
+- Before commit: `./gradlew format`, `scripts/audit.sh`, and `scripts/check.sh` (or the equivalent
+  `formatCheck assembleDebug lintDebug testDebugUnitTest` phases) must be green. Add Robolectric tests for new
+  component behavior/colors/insets.
+
 ## Tests
 
 - Unit tests (JUnit4 + coroutines-test + Turbine) for every ViewModel and repository.

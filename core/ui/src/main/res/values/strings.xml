@@ -23,10 +23,12 @@
     <string name="time_days">%1$dd</string>
     <string name="choice_expanded">expanded</string>
     <string name="choice_collapsed">collapsed</string>
+    <string name="choice_recommended">Recommended</string>
     <string name="action_show_all">Show all</string>
     <string name="action_show_less">Show less</string>
     <string name="action_wrap">Wrap</string>
     <string name="action_no_wrap">No wrap</string>
     <string name="action_details">Details</string>
+    <string name="action_clear_search">Clear search</string>
     <string name="error_retry">Retry</string>
 </resources>

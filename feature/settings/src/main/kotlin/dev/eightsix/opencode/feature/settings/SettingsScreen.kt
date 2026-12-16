@@ -56,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -70,8 +71,18 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.common.OcLog
 import dev.eightsix.opencode.core.data.update.UpdateState
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
+import dev.eightsix.opencode.core.designsystem.theme.AccentBlue
+import dev.eightsix.opencode.core.designsystem.theme.AccentGreen
+import dev.eightsix.opencode.core.designsystem.theme.AccentIndigo
+import dev.eightsix.opencode.core.designsystem.theme.AccentOrange
+import dev.eightsix.opencode.core.designsystem.theme.AccentPink
+import dev.eightsix.opencode.core.designsystem.theme.AccentPurple
+import dev.eightsix.opencode.core.designsystem.theme.AccentRed
+import dev.eightsix.opencode.core.designsystem.theme.AccentTeal
 import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
 import dev.eightsix.opencode.core.designsystem.theme.OcDimens
+import dev.eightsix.opencode.core.designsystem.theme.ThemeTileDark
+import dev.eightsix.opencode.core.designsystem.theme.ThemeTileLight
 import dev.eightsix.opencode.core.designsystem.theme.palettePreview
 import dev.eightsix.opencode.core.model.BackgroundSync
 import dev.eightsix.opencode.core.model.ColorSourceKind
@@ -138,300 +149,311 @@ fun SettingsScreen(
             )
         },
     ) { padding ->
-        Column(
-            Modifier
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(start = OcDimens.l, end = OcDimens.l, top = OcDimens.s, bottom = OcDimens.xxl),
-            verticalArrangement = Arrangement.spacedBy(OcDimens.xl),
-        ) {
-            when (page) {
-                null -> {
-                    Group(null) {
-                        SettingsPage.entries.forEach { p ->
-                            item {
-                                OcSettingRow(
-                                    p.icon,
-                                    stringResource(p.title),
-                                    stringResource(p.summary),
-                                    Modifier.clickable(role = Role.Button) { page = p },
-                                )
-                            }
-                        }
-                    }
-                    Group(null) {
-                        item {
-                            OcSettingRow(
-                                OcIcons.Terminal,
-                                stringResource(R.string.settings_app_name) + " " + versionName,
-                                updateStatus?.let { stringResource(it) },
-                                Modifier
-                                    .clickable(
-                                        enabled = viewModel.updatesEnabled,
-                                        role = Role.Button,
-                                        onClick = viewModel::checkForUpdates,
-                                    ),
-                            ) {
-                                if (viewModel.updatesEnabled) {
-                                    dev.eightsix.opencode.core.ui.RefreshButton(
-                                        onClick = viewModel::checkForUpdates,
-                                        description = stringResource(R.string.settings_check_updates),
-                                        loading = update is UpdateState.Checking,
+        dev.eightsix.opencode.core.ui.OcPageHost(page, depth = {
+            if (it ==
+                null
+            ) {
+                0
+            } else {
+                1
+            }
+        }, modifier = Modifier.padding(padding)) { shownPage ->
+            Column(
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = OcDimens.l, end = OcDimens.l, top = OcDimens.s, bottom = OcDimens.xxl),
+                verticalArrangement = Arrangement.spacedBy(OcDimens.xl),
+            ) {
+                when (shownPage) {
+                    null -> {
+                        Group(null) {
+                            SettingsPage.entries.forEach { p ->
+                                item {
+                                    OcSettingRow(
+                                        p.icon,
+                                        stringResource(p.title),
+                                        stringResource(p.summary),
+                                        Modifier.clickable(role = Role.Button) { page = p },
                                     )
                                 }
                             }
                         }
+                        Group(null) {
+                            item {
+                                OcSettingRow(
+                                    OcIcons.Terminal,
+                                    stringResource(R.string.settings_app_name) + " " + versionName,
+                                    updateStatus?.let { stringResource(it) },
+                                    Modifier
+                                        .clickable(
+                                            enabled = viewModel.updatesEnabled,
+                                            role = Role.Button,
+                                            onClick = viewModel::checkForUpdates,
+                                        ),
+                                ) {
+                                    if (viewModel.updatesEnabled) {
+                                        dev.eightsix.opencode.core.ui.RefreshButton(
+                                            onClick = viewModel::checkForUpdates,
+                                            description = stringResource(R.string.settings_check_updates),
+                                            loading = update is UpdateState.Checking,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
-                }
 
-                SettingsPage.Appearance -> {
-                    Group(R.string.settings_theme) {
-                        item { ThemeTiles(prefs.themeMode) { v -> viewModel.update { it.copy(themeMode = v) } } }
-                        item { PaletteRow(prefs.palette) { v -> viewModel.update { it.copy(palette = v) } } }
-                        if (prefs.palette == ThemePalette.Material) {
+                    SettingsPage.Appearance -> {
+                        Group(R.string.settings_theme) {
+                            item { ThemeTiles(prefs.themeMode) { v -> viewModel.update { it.copy(themeMode = v) } } }
+                            item { PaletteRow(prefs.palette) { v -> viewModel.update { it.copy(palette = v) } } }
+                            if (prefs.palette == ThemePalette.Material) {
+                                item {
+                                    ChoiceRow(
+                                        OcIcons.AutoAwesome,
+                                        R.string.settings_color,
+                                        listOf(
+                                            ColorSourceKind.Dynamic to R.string.settings_color_dynamic,
+                                            ColorSourceKind.Brand to R.string.settings_color_brand,
+                                            ColorSourceKind.Seed to R.string.settings_color_seed,
+                                        ),
+                                        prefs.colorSource,
+                                    ) { v -> viewModel.update { it.copy(colorSource = v) } }
+                                }
+                            }
+                            if (prefs.palette == ThemePalette.Material && prefs.colorSource == ColorSourceKind.Seed) {
+                                item { AccentRow(prefs.seedColor) { v -> viewModel.update { it.copy(seedColor = v) } } }
+                            }
+                            item {
+                                SwitchRow(
+                                    OcIcons.Contrast,
+                                    R.string.settings_pure_black,
+                                    R.string.settings_pure_black_desc,
+                                    prefs.pureBlack,
+                                ) { v ->
+                                    viewModel.update { it.copy(pureBlack = v) }
+                                }
+                            }
                             item {
                                 ChoiceRow(
-                                    OcIcons.AutoAwesome,
-                                    R.string.settings_color,
+                                    OcIcons.Speed,
+                                    R.string.settings_motion,
                                     listOf(
-                                        ColorSourceKind.Dynamic to R.string.settings_color_dynamic,
-                                        ColorSourceKind.Brand to R.string.settings_color_brand,
-                                        ColorSourceKind.Seed to R.string.settings_color_seed,
+                                        MotionPreference.Expressive to R.string.settings_motion_expressive,
+                                        MotionPreference.Standard to R.string.settings_motion_standard,
+                                        MotionPreference.Reduced to R.string.settings_motion_reduced,
                                     ),
-                                    prefs.colorSource,
-                                ) { v -> viewModel.update { it.copy(colorSource = v) } }
+                                    prefs.motion,
+                                ) { v -> viewModel.update { it.copy(motion = v) } }
                             }
-                        }
-                        if (prefs.palette == ThemePalette.Material && prefs.colorSource == ColorSourceKind.Seed) {
-                            item { AccentRow(prefs.seedColor) { v -> viewModel.update { it.copy(seedColor = v) } } }
-                        }
-                        item {
-                            SwitchRow(
-                                OcIcons.Contrast,
-                                R.string.settings_pure_black,
-                                R.string.settings_pure_black_desc,
-                                prefs.pureBlack,
-                            ) { v ->
-                                viewModel.update { it.copy(pureBlack = v) }
-                            }
-                        }
-                        item {
-                            ChoiceRow(
-                                OcIcons.Speed,
-                                R.string.settings_motion,
-                                listOf(
-                                    MotionPreference.Expressive to R.string.settings_motion_expressive,
-                                    MotionPreference.Standard to R.string.settings_motion_standard,
-                                    MotionPreference.Reduced to R.string.settings_motion_reduced,
-                                ),
-                                prefs.motion,
-                            ) { v -> viewModel.update { it.copy(motion = v) } }
-                        }
-                        item {
-                            ChoiceRow(
-                                OcIcons.Compress,
-                                R.string.settings_density,
-                                listOf(
-                                    UiDensity.Compact to R.string.settings_density_compact,
-                                    UiDensity.Comfortable to R.string.settings_density_comfortable,
-                                    UiDensity.Spacious to R.string.settings_density_spacious,
-                                ),
-                                prefs.density,
-                            ) { v -> viewModel.update { it.copy(density = v) } }
-                        }
-                    }
-                }
-
-                SettingsPage.Conversation -> {
-                    Group(R.string.settings_chat_display) {
-                        item { TextSizeRow(prefs.transcriptTextPercent) { v -> viewModel.update { it.copy(transcriptTextPercent = v) } } }
-                        item {
-                            ChoiceRow(
-                                OcIcons.Build,
-                                R.string.settings_tool_rows,
-                                listOf(
-                                    ToolRowMode.Compact to R.string.settings_tool_slim,
-                                    ToolRowMode.Detailed to R.string.settings_tool_detailed,
-                                ),
-                                prefs.toolRows,
-                            ) { v -> viewModel.update { it.copy(toolRows = v) } }
-                        }
-                        item {
-                            ChoiceRow(
-                                OcIcons.OpenInNew,
-                                R.string.settings_tool_detail,
-                                listOf(
-                                    ToolDetail.Inline to R.string.settings_tool_detail_inline,
-                                    ToolDetail.Sheet to R.string.settings_tool_detail_sheet,
-                                ),
-                                prefs.toolDetail,
-                            ) { v -> viewModel.update { it.copy(toolDetail = v) } }
-                        }
-                        item {
-                            SwitchRow(
-                                OcIcons.Psychology,
-                                R.string.settings_default_effort,
-                                R.string.settings_default_effort_desc,
-                                prefs.showDefaultEffort,
-                            ) { v -> viewModel.update { it.copy(showDefaultEffort = v) } }
-                        }
-                        item {
-                            ChoiceRow(
-                                OcIcons.Psychology,
-                                R.string.settings_thinking,
-                                listOf(
-                                    ThinkingMode.Expanded to R.string.settings_thinking_expanded,
-                                    ThinkingMode.Collapsed to R.string.settings_thinking_collapsed,
-                                    ThinkingMode.Grouped to R.string.settings_thinking_grouped,
-                                ),
-                                prefs.thinking,
-                            ) { v -> viewModel.update { it.copy(thinking = v) } }
-                        }
-                        item {
-                            SwitchRow(
-                                OcIcons.Compress,
-                                R.string.settings_group_tools,
-                                R.string.settings_group_tools_desc,
-                                prefs.groupTools,
-                            ) { v ->
-                                viewModel.update { it.copy(groupTools = v) }
-                            }
-                        }
-                        item {
-                            SwitchRow(
-                                OcIcons.WrapText,
-                                R.string.settings_wide_tables,
-                                R.string.settings_wide_tables_desc,
-                                prefs.scrollWideTables,
-                            ) { v ->
-                                viewModel.update { it.copy(scrollWideTables = v) }
-                            }
-                        }
-                    }
-                    Group(R.string.settings_composer_section) {
-                        item {
-                            SwitchRow(
-                                OcIcons.Keyboard,
-                                R.string.settings_enter_to_send,
-                                R.string.settings_enter_to_send_desc,
-                                prefs.enterToSend,
-                            ) { v ->
-                                viewModel.update { it.copy(enterToSend = v) }
-                            }
-                        }
-                        item {
-                            ChoiceRow(
-                                OcIcons.Send,
-                                R.string.settings_busy_delivery,
-                                listOf(
-                                    Delivery.Steer to R.string.settings_delivery_steer,
-                                    Delivery.Queue to R.string.settings_delivery_queue,
-                                ),
-                                prefs.busyDelivery,
-                            ) { v -> viewModel.update { it.copy(busyDelivery = v) } }
-                        }
-                    }
-                }
-
-                SettingsPage.Notifications -> {
-                    Group(R.string.settings_notify_section) {
-                        item {
-                            SwitchRow(OcIcons.Notifications, R.string.settings_notify_needs_you, null, prefs.notifyNeedsYou) { v ->
-                                viewModel.update { it.copy(notifyNeedsYou = v) }
-                            }
-                        }
-                        item {
-                            SwitchRow(OcIcons.TaskAlt, R.string.settings_notify_finished, null, prefs.notifyFinished) { v ->
-                                viewModel.update { it.copy(notifyFinished = v) }
-                            }
-                        }
-                        item {
-                            SwitchRow(OcIcons.Warning, R.string.settings_notify_errors, null, prefs.notifyErrors) { v ->
-                                viewModel.update { it.copy(notifyErrors = v) }
-                            }
-                        }
-                    }
-                    Group(R.string.settings_sync_section) {
-                        item {
-                            ChoiceRow(
-                                OcIcons.Cloud,
-                                R.string.settings_sync_label,
-                                listOf(
-                                    BackgroundSync.Off to R.string.settings_sync_off,
-                                    BackgroundSync.WhileRunning to R.string.settings_sync_while_running,
-                                    BackgroundSync.Always to R.string.settings_sync_always,
-                                ),
-                                prefs.backgroundSync,
-                            ) { v -> viewModel.update { it.copy(backgroundSync = v) } }
-                        }
-                    }
-                }
-
-                SettingsPage.Privacy -> {
-                    Group(R.string.settings_security_section) {
-                        item {
-                            SwitchRow(OcIcons.Lock, R.string.settings_app_lock, R.string.settings_app_lock_desc, prefs.appLock) { v ->
-                                viewModel.update { it.copy(appLock = v) }
-                            }
-                        }
-                        item {
-                            SwitchRow(
-                                OcIcons.VisibilityOff,
-                                R.string.settings_hide_recents,
-                                R.string.settings_hide_recents_desc,
-                                prefs.hideInRecents,
-                            ) { v ->
-                                viewModel.update { it.copy(hideInRecents = v) }
-                            }
-                        }
-                        item {
-                            SwitchRow(
-                                OcIcons.Visibility,
-                                R.string.settings_keep_screen_on,
-                                R.string.settings_keep_screen_on_desc,
-                                prefs.keepScreenOn,
-                            ) { v ->
-                                viewModel.update { it.copy(keepScreenOn = v) }
-                            }
-                        }
-                    }
-                }
-
-                SettingsPage.About -> {
-                    Group(R.string.settings_updates_section) {
-                        item {
-                            SwitchRow(OcIcons.Download, R.string.settings_auto_update, null, prefs.autoUpdateCheck) { v ->
-                                viewModel.update { it.copy(autoUpdateCheck = v) }
-                            }
-                        }
-                        item {
-                            OcSettingRow(
-                                OcIcons.Sync,
-                                stringResource(R.string.settings_check_updates),
-                                updateStatus?.let { stringResource(it) } ?: stringResource(R.string.settings_version, versionName),
-                                Modifier
-                                    .clickable(
-                                        enabled = viewModel.updatesEnabled,
-                                        role = Role.Button,
-                                        onClick = viewModel::checkForUpdates,
+                            item {
+                                ChoiceRow(
+                                    OcIcons.Compress,
+                                    R.string.settings_density,
+                                    listOf(
+                                        UiDensity.Compact to R.string.settings_density_compact,
+                                        UiDensity.Comfortable to R.string.settings_density_comfortable,
+                                        UiDensity.Spacious to R.string.settings_density_spacious,
                                     ),
-                            )
+                                    prefs.density,
+                                ) { v -> viewModel.update { it.copy(density = v) } }
+                            }
                         }
                     }
-                    Group(R.string.settings_support_section) {
-                        item {
-                            OcSettingRow(
-                                OcIcons.BugReport,
-                                shareTitle,
-                                null,
-                                Modifier.clickable(role = Role.Button) {
-                                    val send =
-                                        Intent(Intent.ACTION_SEND)
-                                            .setType("text/plain")
-                                            .putExtra(Intent.EXTRA_TEXT, logText())
-                                    context.startActivity(Intent.createChooser(send, shareTitle))
-                                },
-                            )
+
+                    SettingsPage.Conversation -> {
+                        Group(R.string.settings_chat_display) {
+                            item {
+                                TextSizeRow(prefs.transcriptTextPercent) { v -> viewModel.update { it.copy(transcriptTextPercent = v) } }
+                            }
+                            item {
+                                ChoiceRow(
+                                    OcIcons.Build,
+                                    R.string.settings_tool_rows,
+                                    listOf(
+                                        ToolRowMode.Compact to R.string.settings_tool_slim,
+                                        ToolRowMode.Detailed to R.string.settings_tool_detailed,
+                                    ),
+                                    prefs.toolRows,
+                                ) { v -> viewModel.update { it.copy(toolRows = v) } }
+                            }
+                            item {
+                                ChoiceRow(
+                                    OcIcons.OpenInNew,
+                                    R.string.settings_tool_detail,
+                                    listOf(
+                                        ToolDetail.Inline to R.string.settings_tool_detail_inline,
+                                        ToolDetail.Sheet to R.string.settings_tool_detail_sheet,
+                                    ),
+                                    prefs.toolDetail,
+                                ) { v -> viewModel.update { it.copy(toolDetail = v) } }
+                            }
+                            item {
+                                SwitchRow(
+                                    OcIcons.Psychology,
+                                    R.string.settings_default_effort,
+                                    R.string.settings_default_effort_desc,
+                                    prefs.showDefaultEffort,
+                                ) { v -> viewModel.update { it.copy(showDefaultEffort = v) } }
+                            }
+                            item {
+                                ChoiceRow(
+                                    OcIcons.Psychology,
+                                    R.string.settings_thinking,
+                                    listOf(
+                                        ThinkingMode.Expanded to R.string.settings_thinking_expanded,
+                                        ThinkingMode.Collapsed to R.string.settings_thinking_collapsed,
+                                        ThinkingMode.Grouped to R.string.settings_thinking_grouped,
+                                    ),
+                                    prefs.thinking,
+                                ) { v -> viewModel.update { it.copy(thinking = v) } }
+                            }
+                            item {
+                                SwitchRow(
+                                    OcIcons.Compress,
+                                    R.string.settings_group_tools,
+                                    R.string.settings_group_tools_desc,
+                                    prefs.groupTools,
+                                ) { v ->
+                                    viewModel.update { it.copy(groupTools = v) }
+                                }
+                            }
+                            item {
+                                SwitchRow(
+                                    OcIcons.WrapText,
+                                    R.string.settings_wide_tables,
+                                    R.string.settings_wide_tables_desc,
+                                    prefs.scrollWideTables,
+                                ) { v ->
+                                    viewModel.update { it.copy(scrollWideTables = v) }
+                                }
+                            }
+                        }
+                        Group(R.string.settings_composer_section) {
+                            item {
+                                SwitchRow(
+                                    OcIcons.Keyboard,
+                                    R.string.settings_enter_to_send,
+                                    R.string.settings_enter_to_send_desc,
+                                    prefs.enterToSend,
+                                ) { v ->
+                                    viewModel.update { it.copy(enterToSend = v) }
+                                }
+                            }
+                            item {
+                                ChoiceRow(
+                                    OcIcons.Send,
+                                    R.string.settings_busy_delivery,
+                                    listOf(
+                                        Delivery.Steer to R.string.settings_delivery_steer,
+                                        Delivery.Queue to R.string.settings_delivery_queue,
+                                    ),
+                                    prefs.busyDelivery,
+                                ) { v -> viewModel.update { it.copy(busyDelivery = v) } }
+                            }
+                        }
+                    }
+
+                    SettingsPage.Notifications -> {
+                        Group(R.string.settings_notify_section) {
+                            item {
+                                SwitchRow(OcIcons.Notifications, R.string.settings_notify_needs_you, null, prefs.notifyNeedsYou) { v ->
+                                    viewModel.update { it.copy(notifyNeedsYou = v) }
+                                }
+                            }
+                            item {
+                                SwitchRow(OcIcons.TaskAlt, R.string.settings_notify_finished, null, prefs.notifyFinished) { v ->
+                                    viewModel.update { it.copy(notifyFinished = v) }
+                                }
+                            }
+                            item {
+                                SwitchRow(OcIcons.Warning, R.string.settings_notify_errors, null, prefs.notifyErrors) { v ->
+                                    viewModel.update { it.copy(notifyErrors = v) }
+                                }
+                            }
+                        }
+                        Group(R.string.settings_sync_section) {
+                            item {
+                                ChoiceRow(
+                                    OcIcons.Cloud,
+                                    R.string.settings_sync_label,
+                                    listOf(
+                                        BackgroundSync.Off to R.string.settings_sync_off,
+                                        BackgroundSync.WhileRunning to R.string.settings_sync_while_running,
+                                        BackgroundSync.Always to R.string.settings_sync_always,
+                                    ),
+                                    prefs.backgroundSync,
+                                ) { v -> viewModel.update { it.copy(backgroundSync = v) } }
+                            }
+                        }
+                    }
+
+                    SettingsPage.Privacy -> {
+                        Group(R.string.settings_security_section) {
+                            item {
+                                SwitchRow(OcIcons.Lock, R.string.settings_app_lock, R.string.settings_app_lock_desc, prefs.appLock) { v ->
+                                    viewModel.update { it.copy(appLock = v) }
+                                }
+                            }
+                            item {
+                                SwitchRow(
+                                    OcIcons.VisibilityOff,
+                                    R.string.settings_hide_recents,
+                                    R.string.settings_hide_recents_desc,
+                                    prefs.hideInRecents,
+                                ) { v ->
+                                    viewModel.update { it.copy(hideInRecents = v) }
+                                }
+                            }
+                            item {
+                                SwitchRow(
+                                    OcIcons.Visibility,
+                                    R.string.settings_keep_screen_on,
+                                    R.string.settings_keep_screen_on_desc,
+                                    prefs.keepScreenOn,
+                                ) { v ->
+                                    viewModel.update { it.copy(keepScreenOn = v) }
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsPage.About -> {
+                        Group(R.string.settings_updates_section) {
+                            item {
+                                SwitchRow(OcIcons.Download, R.string.settings_auto_update, null, prefs.autoUpdateCheck) { v ->
+                                    viewModel.update { it.copy(autoUpdateCheck = v) }
+                                }
+                            }
+                            item {
+                                OcSettingRow(
+                                    OcIcons.Sync,
+                                    stringResource(R.string.settings_check_updates),
+                                    updateStatus?.let { stringResource(it) } ?: stringResource(R.string.settings_version, versionName),
+                                    Modifier
+                                        .clickable(
+                                            enabled = viewModel.updatesEnabled,
+                                            role = Role.Button,
+                                            onClick = viewModel::checkForUpdates,
+                                        ),
+                                )
+                            }
+                        }
+                        Group(R.string.settings_support_section) {
+                            item {
+                                OcSettingRow(
+                                    OcIcons.BugReport,
+                                    shareTitle,
+                                    null,
+                                    Modifier.clickable(role = Role.Button) {
+                                        val send =
+                                            Intent(Intent.ACTION_SEND)
+                                                .setType("text/plain")
+                                                .putExtra(Intent.EXTRA_TEXT, logText())
+                                        context.startActivity(Intent.createChooser(send, shareTitle))
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -467,14 +489,14 @@ private const val LARGE_FONT_SCALE = 1.15f
 
 private val ACCENTS =
     listOf(
-        0xFF4F46E5.toInt() to R.string.settings_accent_indigo,
-        0xFF1E6FD9.toInt() to R.string.settings_accent_blue,
-        0xFF00796B.toInt() to R.string.settings_accent_teal,
-        0xFF2E7D32.toInt() to R.string.settings_accent_green,
-        0xFFEF6C00.toInt() to R.string.settings_accent_orange,
-        0xFFC62828.toInt() to R.string.settings_accent_red,
-        0xFFC2185B.toInt() to R.string.settings_accent_pink,
-        0xFF7B1FA2.toInt() to R.string.settings_accent_purple,
+        AccentIndigo to R.string.settings_accent_indigo,
+        AccentBlue to R.string.settings_accent_blue,
+        AccentTeal to R.string.settings_accent_teal,
+        AccentGreen to R.string.settings_accent_green,
+        AccentOrange to R.string.settings_accent_orange,
+        AccentRed to R.string.settings_accent_red,
+        AccentPink to R.string.settings_accent_pink,
+        AccentPurple to R.string.settings_accent_purple,
     )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -496,8 +518,8 @@ private fun AccentRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ACCENTS.forEach { (argb, name) ->
-                val color = Color(argb)
+            ACCENTS.forEach { (color, name) ->
+                val argb = color.toArgb()
                 val label = stringResource(name)
                 Box(
                     Modifier
@@ -526,8 +548,8 @@ private fun ThemeTiles(
     val options =
         listOf(
             Triple(ThemeMode.System, R.string.settings_theme_system, null),
-            Triple(ThemeMode.Light, R.string.settings_theme_light, Color(0xFFF6F2FA)),
-            Triple(ThemeMode.Dark, R.string.settings_theme_dark, Color(0xFF141218)),
+            Triple(ThemeMode.Light, R.string.settings_theme_light, ThemeTileLight),
+            Triple(ThemeMode.Dark, R.string.settings_theme_dark, ThemeTileDark),
         )
     Row(
         Modifier.fillMaxWidth().padding(horizontal = OcDimens.sizes.rowPadH, vertical = OcDimens.sizes.rowPadV).selectableGroup(),
@@ -553,7 +575,7 @@ private fun ThemeTiles(
                         .fillMaxWidth()
                         .height(72.dp)
                         .clip(MaterialTheme.shapes.large)
-                        .background(tone ?: Color(0xFFF6F2FA))
+                        .background(tone ?: ThemeTileLight)
                         .border(if (on) 3.dp else 1.dp, tileBorder, MaterialTheme.shapes.large),
                 ) {
                     if (tone ==
@@ -564,7 +586,7 @@ private fun ThemeTiles(
                                 .fillMaxHeight()
                                 .fillMaxWidth(0.5f)
                                 .align(Alignment.CenterEnd)
-                                .background(Color(0xFF141218)),
+                                .background(ThemeTileDark),
                         )
                     }
                     Box(

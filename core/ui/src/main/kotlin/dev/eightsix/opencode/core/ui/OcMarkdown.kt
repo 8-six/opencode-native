@@ -23,7 +23,6 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -31,6 +30,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import org.commonmark.ext.autolink.AutolinkExtension
 import org.commonmark.ext.gfm.strikethrough.Strikethrough
 import org.commonmark.ext.gfm.strikethrough.StrikethroughExtension
 import org.commonmark.ext.gfm.tables.TableBlock
@@ -46,6 +46,9 @@ import org.commonmark.node.Emphasis
 import org.commonmark.node.FencedCodeBlock
 import org.commonmark.node.HardLineBreak
 import org.commonmark.node.Heading
+import org.commonmark.node.HtmlBlock
+import org.commonmark.node.HtmlInline
+import org.commonmark.node.Image
 import org.commonmark.node.IndentedCodeBlock
 import org.commonmark.node.Link
 import org.commonmark.node.ListItem
@@ -54,14 +57,21 @@ import org.commonmark.node.OrderedList
 import org.commonmark.node.Paragraph
 import org.commonmark.node.SoftLineBreak
 import org.commonmark.node.StrongEmphasis
+import org.commonmark.node.ThematicBreak
 import org.commonmark.parser.Parser
 import org.commonmark.node.Text as MdText
 
 private val parser: Parser =
     Parser
         .builder()
-        .extensions(listOf(StrikethroughExtension.create(), TablesExtension.create(), TaskListItemsExtension.create()))
-        .build()
+        .extensions(
+            listOf(
+                StrikethroughExtension.create(),
+                TablesExtension.create(),
+                TaskListItemsExtension.create(),
+                AutolinkExtension.create(),
+            ),
+        ).build()
 
 /** Tables scroll sideways when true (Settings > Conversation). */
 val LocalScrollWideTables = androidx.compose.runtime.compositionLocalOf { true }
@@ -82,15 +92,20 @@ private fun isPath(s: String): Boolean = pathRegex.matchEntire(s) != null
 private fun stripLine(raw: String): String =
     if (raw.substringAfterLast(':', "").let { it.isNotEmpty() && it.all(Char::isDigit) }) raw.substringBeforeLast(':') else raw
 
-/** CommonMark renderer for assistant text (10 §8). Headings, lists, quotes, fenced code, inline styles and links. */
+/**
+ * GitHub Flavored Markdown renderer for assistant text and reasoning (10 §8): headings, lists, task lists, quotes, fenced code,
+ * tables, strikethrough, autolinks, rules, inline code and links. [body] is the paragraph style (reasoning uses bodyMedium);
+ * the text color comes from LocalContentColor.
+ */
 @Composable
 fun OcMarkdown(
     text: String,
     modifier: Modifier = Modifier,
+    body: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyLarge,
 ) {
     val doc = remember(text) { parser.parse(text) }
     val scheme = MaterialTheme.colorScheme
-    val typo = MaterialTheme.typography
+    val typo = MaterialTheme.typography.copy(bodyLarge = body)
     val system = androidx.compose.ui.platform.LocalUriHandler.current
     val pending = remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     val handler =
@@ -171,6 +186,18 @@ private fun Block(
 
         is IndentedCodeBlock -> {
             CodeBlock(node.literal.trimEnd('\n'))
+        }
+
+        is ThematicBreak -> {
+            androidx.compose.material3.HorizontalDivider(
+                Modifier.padding(vertical = 4.dp),
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+        }
+
+        is HtmlBlock -> {
+            // Raw HTML is shown as written (no HTML rendering), so nothing the model wrote is dropped.
+            Text(node.literal.trimEnd('\n'), style = typo.bodyLarge.copy(fontFamily = ocMonoFamily()))
         }
 
         is BlockQuote -> {
@@ -297,8 +324,20 @@ private fun AnnotatedString.Builder.appendInline(
                 append('\n')
             }
 
+            is HtmlInline -> {
+                append(n.literal)
+            }
+
+            is Image -> {
+                // Alt text as a link to the image, like GitHub's text fallback.
+                withLink(
+                    LinkAnnotation
+                        .Url(n.destination, TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))),
+                ) { appendInline(n, linkColor, codeBg, opener) }
+            }
+
             is Code -> {
-                val style = SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 0.9.em, background = codeBg)
+                val style = SpanStyle(fontFamily = ocMonoFamily(), fontSize = 0.9.em, background = codeBg)
                 if (opener != null && isPath(n.literal)) {
                     withLink(pathLink(n.literal, linkColor, opener)) { withStyle(style) { append(n.literal) } }
                 } else {

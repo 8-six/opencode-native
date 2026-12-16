@@ -273,9 +273,18 @@ fun OpenCodeApp(
                         SettingsScreen(versionName, onBack = { back() }, canGoBack = canGoBack())
                     }
                 },
-            transitionSpec = { pushTransition(reduceMotion) },
-            popTransitionSpec = { popTransition(reduceMotion) },
-            predictivePopTransitionSpec = { popTransition(reduceMotion) },
+            transitionSpec = {
+                dev.eightsix.opencode.core.ui
+                    .ocPushTransition(reduceMotion)
+            },
+            popTransitionSpec = {
+                dev.eightsix.opencode.core.ui
+                    .ocPopTransition(reduceMotion)
+            },
+            predictivePopTransitionSpec = {
+                dev.eightsix.opencode.core.ui
+                    .ocPopTransition(reduceMotion)
+            },
             modifier = modifier.background(MaterialTheme.colorScheme.background),
         )
     }
@@ -304,26 +313,6 @@ fun OpenCodeApp(
             }
         }
     }
-}
-
-private const val TRANSITION_MS = 250
-private const val SLIDE_FRACTION = 0.3f
-
-/** One short slide plus fade for every push; plain fade when motion is reduced. */
-private fun pushTransition(reduceMotion: Boolean): ContentTransform {
-    val spec = tween<Float>(TRANSITION_MS)
-    if (reduceMotion) return fadeIn(spec) togetherWith fadeOut(spec)
-    val slide = tween<IntOffset>(TRANSITION_MS)
-    return (slideInHorizontally(slide) { (it * SLIDE_FRACTION).toInt() } + fadeIn(spec)) togetherWith
-        (slideOutHorizontally(slide) { -(it * SLIDE_FRACTION).toInt() } + fadeOut(spec))
-}
-
-private fun popTransition(reduceMotion: Boolean): ContentTransform {
-    val spec = tween<Float>(TRANSITION_MS)
-    if (reduceMotion) return fadeIn(spec) togetherWith fadeOut(spec)
-    val slide = tween<IntOffset>(TRANSITION_MS)
-    return (slideInHorizontally(slide) { -(it * SLIDE_FRACTION).toInt() } + fadeIn(spec)) togetherWith
-        (slideOutHorizontally(slide) { (it * SLIDE_FRACTION).toInt() } + fadeOut(spec))
 }
 
 /** A session to open straight away, from a notification tap. */

@@ -10,11 +10,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonColors
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ClipEntry
@@ -203,6 +207,14 @@ internal fun rememberCopy(): (String) -> Unit {
     }
 }
 
+/** Borderless, content-colored icon button for the assistant footer actions (32dp visual, 48dp touch). */
+@Composable
+internal fun assistantFooterButtonColors(): IconButtonColors =
+    IconButtonDefaults.iconButtonColors(
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
 /** Below the newest finished answer only: copy, retry, fork, then model · duration · cost. */
 @Composable
 internal fun AssistantFooter(
@@ -212,6 +224,7 @@ internal fun AssistantFooter(
 ) {
     val actions = LocalMessageActions.current
     val names = LocalModelNames.current
+    val buttonColors = assistantFooterButtonColors()
     val meta =
         buildList {
             message.cost?.takeIf { it > 0 }?.let { add(String.format(java.util.Locale.US, "$%.4f", it).trimEnd('0').trimEnd('.')) }
@@ -219,23 +232,26 @@ internal fun AssistantFooter(
             message.model?.let { add(names[it.id] ?: modelLabel(it.id)) }
         }.joinToString(" · ")
     Row(modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.runtime.CompositionLocalProvider(
-            androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
+        IconButton(onClick = onCopy, modifier = Modifier.size(32.dp), colors = buttonColors) {
+            OcIcon(OcIcons.ContentCopy, stringResource(R.string.message_copy), Modifier.size(18.dp))
+        }
+        IconButton(
+            onClick = { actions.onRetry(message.id) },
+            modifier = Modifier.size(32.dp),
+            enabled = !actions.busy,
+            colors = buttonColors,
         ) {
-            androidx.compose.material3.FilledTonalIconButton(onClick = onCopy) {
-                OcIcon(OcIcons.ContentCopy, stringResource(R.string.message_copy))
-            }
-            IconButton(onClick = { actions.onRetry(message.id) }, enabled = !actions.busy) {
-                OcIcon(OcIcons.Replay, stringResource(R.string.message_retry))
-            }
-            IconButton(onClick = { actions.onFork(null) }) { OcIcon(OcIcons.ForkRight, stringResource(R.string.message_fork)) }
+            OcIcon(OcIcons.Replay, stringResource(R.string.message_retry), Modifier.size(18.dp))
+        }
+        IconButton(onClick = { actions.onFork(null) }, modifier = Modifier.size(32.dp), colors = buttonColors) {
+            OcIcon(OcIcons.ForkRight, stringResource(R.string.message_fork), Modifier.size(18.dp))
         }
         Text(
             meta,
             Modifier.weight(1f).padding(start = 4.dp, end = 4.dp),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = androidx.compose.ui.text.style.TextAlign.End,
         )

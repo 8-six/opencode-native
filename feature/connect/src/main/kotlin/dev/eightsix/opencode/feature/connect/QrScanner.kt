@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -79,7 +78,7 @@ fun QrScannerDialog(
                     Modifier
                         .align(Alignment.Center)
                         .size(260.dp)
-                        .border(3.dp, Color.White, RoundedCornerShape(32.dp)),
+                        .border(3.dp, Color.White, MaterialTheme.shapes.extraLargeIncreased),
                 )
                 Text(
                     stringResource(R.string.scan_hint),

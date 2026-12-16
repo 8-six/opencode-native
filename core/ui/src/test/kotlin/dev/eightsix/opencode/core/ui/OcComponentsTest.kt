@@ -1,7 +1,11 @@
 package dev.eightsix.opencode.core.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -11,6 +15,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.designsystem.theme.OpenCodeTheme
 import org.junit.Assert.assertEquals
@@ -91,5 +97,23 @@ class OcComponentsTest {
         compose.setContent { OpenCodeTheme { OcTable(rows) } }
         compose.onNodeWithText("A").assertIsDisplayed()
         compose.onNodeWithText("2").assertIsDisplayed()
+    }
+
+    @Test
+    fun `row supporting text truncates to one line when configured`() {
+        val long = "a very long supporting path ".repeat(8)
+        compose.setContent {
+            OpenCodeTheme {
+                Box(Modifier.width(160.dp)) {
+                    OcRow(title = "Title", supporting = long, supportingMaxLines = 1)
+                }
+            }
+        }
+        val node = compose.onNodeWithText(long, useUnmergedTree = true).fetchSemanticsNode()
+        val results = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val layout = results.first()
+        assertEquals(1, layout.layoutInput.maxLines)
+        assertEquals(TextOverflow.Ellipsis, layout.layoutInput.overflow)
     }
 }

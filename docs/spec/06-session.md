@@ -48,6 +48,15 @@ Show collapsed sections for context, setup and rules together; tools in the last
 or estimated session prompt; MCP servers configured for the session location; and timeline.
 Distinguish the source of tool information and do not imply MCP availability bypasses session
 permissions. Show loading, empty and unavailable states independently.
+The sheet starts with the editable title (`headlineSmall`), then three tonal `OcStatCard`s (Messages,
+Tokens, Cost: `labelMedium` onSurfaceVariant label over a `headlineSmall` value, 12dp padding) and
+one-line facts (model/effort/agent with `SmartToy`, directory with `FolderOpen`, monospace middle
+ellipsis). The context summary is always visible above the sections: token total `titleLarge` and a
+12dp stacked bar of `CircleShape` pill segments with 3dp gaps and an 8dp minimum segment width.
+Each section (Context/setup, Tools, MCP servers, Timeline) is a tonal `OcGroup` card: a 48dp
+header row (`titleSmall` primary, expand/collapse icon, heading + collapsed/expanded semantics)
+and, when expanded, its content in the same connected card with 16dp padding (bucket breakdown two
+per row, no nested card; timeline rows 48dp minimum).
 Key/value rows (`OcKeyValueRow`): Created, Last activity, Agent (tap → agent picker), Model (tap
 → model picker), Location (directory, copy), Project, Parent/fork origin (link), Cost, Tokens
 (in/out/reasoning/cache r/w), Outcome. Editable: Title (inline `OutlinedTextField`, Save → `PATCH`),
@@ -86,7 +95,7 @@ bottom, Panels, Stop (if busy), Compose (expands composer & focuses). Expand/col
 | Message type | Row composable | Notes |
 | --- | --- | --- |
 | `user` | `UserMessageRow` | end-aligned bubble (01 §4), text (markdown-lite: code spans, links), attachments grid (images 96dp thumbs, files as chips), agent/skill mention chips; long-press (haptic) opens the message actions sheet: preview (2 lines), Copy, Select text, Edit and resend (revert stage to before it §6, then prefills and focuses the composer), Fork from here (fork `before` = this message), Revert to here; Edit and Revert are disabled while busy |
-| `assistant` | `AssistantMessageRow` → for each content part: `text` → `OcMarkdown`; `reasoning` → `ReasoningRow`; `tool` → `OcToolRow` | only the newest finished, non-reverted answer shows an action row while idle: icon buttons Copy, Retry (resend last user prompt), Fork, then model short name · duration (completed−created) · cost (when > 0), `labelSmall`, end-aligned. Long-press on any answer opens the actions sheet: Copy, Select text (text parts only), Retry (newest answer only), Fork from here (keeps this answer). Select text opens a full-screen view with the text in a `SelectionContainer`; `error` → `RunErrorRow`; `retry` → inline retry chip |
+| `assistant` | `AssistantMessageRow` → for each content part: `text` → `OcMarkdown`; `reasoning` → `ReasoningRow`; `tool` → `OcToolRow` | only the newest finished, non-reverted answer shows an action row while idle: borderless 32dp icon buttons (48dp touch, 18dp icons) Copy, Retry (resend last user prompt), Fork, then model short name · duration (completed−created) · cost (when > 0) in `labelSmall`, single line, end-aligned and vertically centered with the buttons. Long-press on any answer opens the actions sheet: Copy, Select text (text parts only), Retry (newest answer only), Fork from here (keeps this answer). Select text opens a full-screen view with the text in a `SelectionContainer`; `error` → `RunErrorRow`; `retry` → inline retry chip |
 | `synthetic` | `SystemNoteRow` (muted, `info` icon, description as title, text collapsible) |
 | `system` | `SystemNoteRow` |
 | `skill` | `SkillRow`: `auto_awesome` icon + "Skill · *name*" + expandable text (markdown) |
@@ -114,9 +123,10 @@ Links: http(s) open Custom Tab; `file://`/relative paths matching a project file
 session ids `ses_…` → that session. Text selectable via long-press (`SelectionContainer` per block).
 
 ### 3.4 Reasoning
-`ReasoningRow`: collapsed by default (setting 08 §2 "Show reasoning": collapsed | expanded | hidden).
+`ReasoningRow`: collapsed by default (setting 08 §2 "Show reasoning": collapsed | expanded | grouped).
 Header: `psychology` icon, "Thinking" + live duration while streaming ("Thought for 12 s" when done),
-`onSurfaceVariant`, italic body `bodyMedium`. Streaming shows last 2 lines with gradient fade.
+`onSurfaceVariant` labelLarge and an expand/collapse chevron; body `bodyMedium` rendered through
+`OcMarkdown` inside a quote bar. Consecutive reasoning and tool parts stay in one activity run (§3.5).
 
 ### 3.5 Tool row (`OcToolRow`)
 Container `surfaceContainer`, `large` shape (segmented for consecutive tools, 01 §4), min 56dp.
@@ -135,6 +145,7 @@ completed → duration `labelSmall`, error → `error` icon. Tap expands (M7) to
 | `websearch` | "Search web: `query`" | result cards (title, url, snippet) |
 | `task` (subagent) | "Agent · *subagent* — *description*" | `SubagentCard`: child session status, last step, "Open" → child Session; live running indicator |
 | `todowrite`/`todoread` | "Updated todos · 3/7 done" | checklist (read-only) |
+| `question` | "Asked N questions" (or dismissed) | one `surfaceContainerHigh` `large` card per Q&A (8dp gap): question `bodyMedium` `onSurfaceVariant`, single answer `titleMedium`, multiple answers as tonal `secondaryContainer` chips; "(Recommended)" suffix stripped |
 | `skill` | "Skill · *name*" | text |
 | MCP tools (`server_tool`) | "*server* · *tool*" | input JSON (collapsible) + content (text/markdown, images) |
 | unknown | name | input JSON viewer + content |
@@ -151,14 +162,25 @@ Current build (`ToolCards.kt`, `ToolViews.kt`):
   (first output line), opencode.models "N models", opencode.session.search "N sessions".
 - Read body: code with a line-number gutter. Glob/grep body: file rows (file-type icon, name, folder; tap opens the file)
   with grep's matching lines under each file. websearch/codesearch/webfetch: Markdown in a bounded box.
+- Consecutive tool calls and reasoning parts (`ToolRun` in `TranscriptItems.kt`) form one scannable activity container: a
+  slim `surfaceContainer` `large` card (testTag `activity-run`) holding tool rows and `Thought for …` rows
+  (`Thinking` with `inCard` padding, chevron, optional body per thinking mode); runs with two or more tools fold behind
+  one summary row ("Wait ×3", "Read ×3, Bash") with spinner when live, error tint when failed and a rotating chevron,
+  expanding to the same container. Detailed tool rows keep one `large` card per call; a single thought stays a standalone
+  reasoning row without a card.
+- Tool detail sheet (`ToolDisplay.sheet`): header row with state icon, one-line title and mono/plain subtitle
+  (up to 2 lines, middle ellipsis) plus count badge, then a selectable, vertically scrollable body padded 16dp
+  and `navigationBarsPadding`; opening a file closes the sheet before navigating.
 - `opencode.*` tools (`opencode.models` or `opencode_models`) get a verb title and icon ("Searched models", "Created session",
   "Created worktree", …) and a subtitle from their arguments. Body: models grouped by provider (mark, name, id, price per
   million or "Free"); session search results (title, folder, snippets); else arguments as label/value rows plus output.
 - Code Mode `execute` reports only each inner call's `tool`/`input`/`status`, not its output: rows without output show
   their arguments, never an empty body.
 - Setting "Tool details" (08 §2.1): Under the row (default) | In a bottom sheet (header icon, title, subtitle, count; same body).
-- Composer (phones): agent chip first, then the model chip with the full model name (ellipsis at the end). Chips 32dp
-  high, attach and send buttons 40dp (touch targets stay 48dp), 6dp row padding. The effort ("Default") is hidden when the
+- Composer (phones): agent and model form one connected button pair 36dp high (`ButtonGroupDefaults` connected
+  leading/trailing shapes, 2dp seam, agent `secondaryContainer`, model `surfaceContainerHighest`, model name with
+  ellipsis at the end); attach and send/stop are 36dp square buttons (touch targets stay 48dp), 6dp row padding. The
+  landscape row keeps the same 36dp controls. The effort ("Default") is hidden when the
   model runs at its default effort, in the chip and in the model switch divider, unless Settings → Conversation →
   "Show default effort" is on (off by default).
 - Errors: known provider error types get a readable title ("Free limit reached", "Rate limited", "Authentication
@@ -185,13 +207,25 @@ Child sessions (`GET /api/session?parentID=<id>`) appear as `SubagentCard`s inli
 ### 3.7.1 Activity strip and jump to latest
 The chips (sub-agents, commands, todos, goal) float over the transcript with their own fill: no band behind them.
 Only the composer is opaque, plus the area from its middle down to the navigation bar. Chips are 32dp tall
-(48dp touch target). The "Jump to latest" button ("↓" or "↓ N new") sits at the end of the same row. The header's
+(48dp touch target), `small` shape, no outline, `labelLarge` and 12dp horizontal padding: active/busy statuses
+("1 sub-agent", "Following goal") use tonal `secondaryContainer`/`onSecondaryContainer` with a 14dp spinner,
+quiet statuses (`surfaceContainerHigh`/`onSurface`) use a leading 16dp icon. The "Jump to latest" button ("↓" or "↓ N new") sits at the end of the same row. The header's
 overflow button carries a thin ring that fills with the context window use (last step tokens ÷ model context limit;
 primary, tertiary from 70%, error from 90%).
 
 ### 3.8 Todo pill
 From latest `todowrite` tool metadata: activity strip `TodoPill` "3/7 · Writing tests" → tap
 opens `TodoSheet` with full checklist (status icons: pending/in_progress/completed/cancelled).
+
+### 3.8.1 Work sheets (Goal · Sub-agents · Background commands · Todos)
+Opened from the activity chips. The Goal sheet shows the objective through `OcMarkdown`, an optional
+reason, and a row of 56dp M3 Expressive medium buttons with 24dp icons and label-large text: Pause
+(active) / Resume filled primary, and Clear filled-tonal in `errorContainer`/`onErrorContainer`
+(omitted when complete). Sub-agent, background-command and todo rows are grouped
+`surfaceContainerHigh` cards (`groupedShape`, 2dp seam) using the shared `OcRow` (48dp minimum,
+16dp horizontal padding): leading 20dp icon, title `bodyLarge` up to 2 lines, and a 48dp tonal
+`OcIconAction` dismiss aligned to the row center; sub-agent rows tap to open the child session
+(`POST`-free forward navigation). The sheet applies `navigationBarsPadding` and a bottom spacer.
 
 ### 3.9 Read state
 When the transcript bottom is visible and the session is idle: `POST /api/session/{id}/view`
@@ -219,6 +253,8 @@ Overflow → "Find in session": top `SearchBar` inline; searches loaded messages
 - Send split-button (`OcSplitButton`): primary action icon `arrow_upward` (idle) / when busy
   the leading button becomes Stop (`stop`, errorContainer) and trailing menu offers Steer / Queue send.
 - Max height 40% of window; grows with `animateContentSize(defaultSpatial)`.
+- Composer controls in the bottom row: attach 36×36, agent + model connected 36dp pair, send/stop 36×36; landscape
+  uses the same sizes in its single row.
 - Keyboard: Enter = newline by default; Settings "Enter to send" option; Ctrl/Cmd+Enter always sends.
 
 ### 4.2 Draft persistence
@@ -235,11 +271,21 @@ Selected item becomes an atomic chip span in the text (`InputChip`-styled inline
 
 ### 4.4 Agent / model / variant pickers
 - `OcAgentChip`: tonal small button with agent color dot + name. Tap → `AgentPickerSheet`
-  (a list of primary agents, with descriptions and the current agent checked; fall back to all agents if no primary agents are available). Change → `POST …/agent` {agent} (session.switchAgent),
+  (a list of primary agents rendered as one connected `OcChoiceCards` group in C5 language:
+  unselected `surfaceContainerHigh`, selected `secondaryContainer`, leading radio, no outline,
+  with descriptions and the current agent selected; fall back to all agents if no primary agents
+  are available). Change → `POST …/agent` {agent} (session.switchAgent),
   applies from next model call; show marker row on event.
 - `OcModelChip`: provider icon + model short name + variant badge. Below 600dp width the chip drops the provider icon and a trailing " Free", and the agent chip drops its icon, so the name fits beside the agent chip. Tap → `ModelPickerSheet`
-  with a scrollable provider-grouped list and a search field fixed below it. Each row shows the
-  model, provider and chosen variant; the current model remains visible even when hidden.
+  with a scrollable provider-grouped list and a borderless tonal `OcSearchField` fixed below it
+  (search expands every provider). Each model row uses the C5 selection language in a connected
+  grouped tonal card: current card `secondaryContainer`, provider rows `surfaceContainerHigh`,
+  leading radio indicator, name/provider and variant pill (contrast-aware on the selected card),
+  trailing favorite star and a 48dp overflow action opening `OcMenu` groups for effort/favorite
+  and hide/show; provider headers are their own tonal card joined to their expanded rows with
+  `groupedShape` and 2dp seams, showing badge, name, count, expand chevron and an aligned 48dp
+  overflow menu. All trailing menus line up at the sheet's end. The current model remains visible
+  even when hidden.
   (`OcSheet`, full height): search field; sections "Recent", "Favorites", then providers
   (sticky headers) listing `model.list?types=chat` enabled models; row: name, context window
   ("200K"), cost per 1M in/out, capability icons (image input, reasoning, tools), status badge
@@ -323,11 +369,16 @@ If the form is long (> 3 fields) the dock shows a summary + "Answer" opening a f
 same surface (`surfaceContainerHigh`, extraLarge shape) cross-fades its content (out 90 ms, in 210 ms) while its height
 springs to the question's height (`SizeTransform`, no bounce), and back after Submit or Dismiss. Reduced motion: short
 fade, no size animation. Layout: header (back from step 2, field title in labelLarge, "1 of 3" when there are several
-steps, Close = Dismiss); the question in bodyLarge; option rows (48dp radio or checkbox box, label + description)
-split by thin `outlineVariant` dividers; a last row with the "Answer in your own words" borderless field (when
-`custom`, its text aligned with the option labels) and the square next/submit button (40dp, medium shape). Steps
-animate their height. The panel caps at 60% of the screen height and scrolls under the fixed header. The transcript
-shows only a quiet "Needs your answer" row with the dot spinner where the agent waits.
+steps, Close = Dismiss); the question in bodyLarge; options as one connected `OcChoiceCards` /
+`OcChoiceCardsMultiple` group (unselected `surfaceContainerHigh`, selected `secondaryContainer`, leading radio or
+checkbox indicator, no outline, "(Recommended)" as a tonal pill badge); when `custom`, "Answer in your own words" is
+the group's last row with the same shape and indicator (testTag `question-custom-single` / `question-custom-multi`)
+that toggles open a borderless M3 text field aligned with the option labels; the next/submit button is a 48dp
+`large`-shape square beside that row (end-aligned below the group when there is no custom row) and stays disabled
+until the step has an answer. Steps animate their height with reduced motion using a short fade. The host composer
+gives keyboard (`imePadding`) and navigation-bar clearance; the panel caps at 60% of the screen height and scrolls
+under the fixed header. The transcript shows only a quiet "Needs your answer" row with the dot spinner where the
+agent waits.
 
 ## 6. Revert
 Entry: user-message long-press "Revert to here" or overflow → pick message.

@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
@@ -35,7 +33,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -43,6 +40,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.eightsix.opencode.core.designsystem.icons.OcIcons
@@ -51,22 +49,20 @@ import dev.eightsix.opencode.core.model.ServerProfile
 import dev.eightsix.opencode.core.ui.OcButton
 import dev.eightsix.opencode.core.ui.OcIcon
 import dev.eightsix.opencode.core.ui.OcIconBadge
+import dev.eightsix.opencode.core.ui.OcMenu
+import dev.eightsix.opencode.core.ui.OcMenuGroup
+import dev.eightsix.opencode.core.ui.OcMenuItem
 import dev.eightsix.opencode.core.ui.OcRow
 import dev.eightsix.opencode.core.ui.OcTopBar
 import dev.eightsix.opencode.core.ui.OcTopBarVariant
 import dev.eightsix.opencode.core.ui.groupedShape
 import kotlinx.coroutines.launch
 
-/** Online green with at least 4.5:1 contrast on the current surface (a deep green on light themes, a light one on dark). */
+/** Online green with at least 4.5:1 contrast on the current surface (token in :core:designsystem). */
 @Composable
 private fun healthGreen() =
-    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
-        androidx.compose.ui.graphics
-            .Color(0xFF6DD58C)
-    } else {
-        androidx.compose.ui.graphics
-            .Color(0xFF1B6E3A)
-    }
+    dev.eightsix.opencode.core.designsystem.theme
+        .successColor(MaterialTheme.colorScheme)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -153,7 +149,11 @@ fun ServerListScreen(
         } else {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 96.dp),
+                contentPadding =
+                    PaddingValues(
+                        top = padding.calculateTopPadding(),
+                        bottom = padding.calculateBottomPadding() + 96.dp,
+                    ),
             ) {
                 itemsIndexed(profiles, key = { _, it -> it.id }) { index, profile ->
                     Surface(
@@ -167,11 +167,14 @@ fun ServerListScreen(
                             profile.name,
                             Modifier.clickable(role = Role.Button) { onOpen(profile) },
                             leading = { OcIconBadge(OcIcons.Dns) },
+                            titleMaxLines = 1,
                             below = {
                                 val host = profile.baseUrls.first().substringAfter("://")
                                 val h = health[profile.id]
                                 Column {
-                                    if (host != profile.name) Text(host)
+                                    if (host != profile.name) {
+                                        Text(host, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                                    }
                                     val (label, color) =
                                         when {
                                             h?.up == true -> {
@@ -196,7 +199,13 @@ fun ServerListScreen(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
                                         Box(Modifier.size(8.dp).background(color, CircleShape))
-                                        Text(label, color = color, style = MaterialTheme.typography.labelMedium)
+                                        Text(
+                                            label,
+                                            color = color,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
                                 }
                             },
@@ -206,23 +215,28 @@ fun ServerListScreen(
                                     IconButton(onClick = { menu = true }) {
                                         OcIcon(OcIcons.MoreVert, stringResource(R.string.servers_more))
                                     }
-                                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.servers_edit)) },
-                                            onClick = {
-                                                menu = false
-                                                onEdit(profile)
-                                            },
-                                        )
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(stringResource(R.string.servers_remove), color = MaterialTheme.colorScheme.error)
-                                            },
-                                            onClick = {
-                                                menu = false
-                                                removing = profile
-                                            },
-                                        )
+                                    OcMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                        OcMenuGroup {
+                                            OcMenuItem(
+                                                stringResource(R.string.servers_edit),
+                                                onClick = {
+                                                    menu = false
+                                                    onEdit(profile)
+                                                },
+                                                icon = OcIcons.Edit,
+                                            )
+                                        }
+                                        OcMenuGroup {
+                                            OcMenuItem(
+                                                stringResource(R.string.servers_remove),
+                                                onClick = {
+                                                    menu = false
+                                                    removing = profile
+                                                },
+                                                icon = OcIcons.Delete,
+                                                destructive = true,
+                                            )
+                                        }
                                     }
                                 }
                             },

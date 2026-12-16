@@ -4,23 +4,18 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,10 +27,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.eightsix.opencode.core.designsystem.theme.LocalReduceMotion
+import dev.eightsix.opencode.core.designsystem.theme.OcDimens
 import dev.eightsix.opencode.core.ui.OcButton
-import dev.eightsix.opencode.core.ui.groupedShape
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -173,6 +169,42 @@ private fun bucketColor(index: Int): Color {
     return list[index % list.size]
 }
 
+/**
+ * Widths of the context bar's pill segments: proportional to tokens, every segment at least [minWidth] when space
+ * allows, and gaps subtracted first so the row fits [available] exactly.
+ */
+internal fun contextSegmentWidths(
+    buckets: List<ContextBucket>,
+    available: Dp,
+    gap: Dp,
+    minWidth: Dp,
+): List<Dp> {
+    if (buckets.isEmpty()) return emptyList()
+    if (buckets.size == 1) return listOf(available)
+    val space = (available - gap * (buckets.size - 1)).coerceAtLeast(Dp.Hairline)
+    val floor = minWidth.coerceAtMost(space / buckets.size)
+    val fixed = BooleanArray(buckets.size)
+    while (true) {
+        val freeSpace = (space - floor * fixed.count { it }).coerceAtLeast(Dp.Hairline)
+        val freeWeight = buckets.indices.filter { !fixed[it] }.sumOf { buckets[it].tokens.toDouble() }
+        if (freeWeight <= 0.0) break
+        var changed = false
+        for (i in buckets.indices) {
+            if (fixed[i]) continue
+            if (freeSpace * (buckets[i].tokens / freeWeight).toFloat() < floor) {
+                fixed[i] = true
+                changed = true
+            }
+        }
+        if (!changed) break
+    }
+    val freeSpace = (space - floor * fixed.count { it }).coerceAtLeast(Dp.Hairline)
+    val freeWeight = buckets.indices.filter { !fixed[it] }.sumOf { buckets[it].tokens.toDouble() }
+    return buckets.mapIndexed { i, b ->
+        if (fixed[i] || freeWeight <= 0.0) floor else freeSpace * (b.tokens / freeWeight).toFloat()
+    }
+}
+
 /** The context usage summary (numbers plus stacked bar), always visible outside the collapsed Context section. */
 internal fun androidx.compose.foundation.lazy.LazyListScope.contextSummary(state: ContextState) {
     val usage = state.usage ?: return
@@ -183,14 +215,23 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.contextSummary(state
                     " · " + stringResource(R.string.ctx_cached, usage.cachePercent),
                 style = MaterialTheme.typography.titleLarge,
             )
-            Row(Modifier.fillMaxWidth().height(10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                usage.buckets.forEachIndexed { i, b ->
-                    Box(
-                        Modifier
-                            .weight(b.tokens.toFloat().coerceAtLeast(1f))
-                            .height(10.dp)
-                            .background(bucketColor(i), RoundedCornerShape(2.dp)),
-                    )
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val gap = 3.dp
+                val count = usage.buckets.size
+                val available = (maxWidth - gap * (count - 1).coerceAtLeast(0)).coerceAtLeast(1.dp)
+                val widths = contextSegmentWidths(usage.buckets, available, gap, 8.dp)
+                Row(
+                    Modifier.fillMaxWidth().height(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                ) {
+                    usage.buckets.forEachIndexed { i, _ ->
+                        Box(
+                            Modifier
+                                .width(widths[i])
+                                .fillMaxHeight()
+                                .background(bucketColor(i), CircleShape),
+                        )
+                    }
                 }
             }
         }
@@ -198,32 +239,26 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.contextSummary(state
 }
 
 /** The collapsible Context details: per-bucket breakdown, or the loading/failure state. */
-internal fun androidx.compose.foundation.lazy.LazyListScope.contextDetailItems(state: ContextState) {
+@Composable
+internal fun ContextDetail(state: ContextState) {
     val usage = state.usage
     when {
         usage != null -> {
-            bucketRows(R.string.ctx_breakdown, usage.buckets, usage)
+            BucketGrid(R.string.ctx_breakdown, usage.buckets, usage)
         }
 
         state.failed -> {
-            item(key = "ctx-failed") { Text(stringResource(R.string.ctx_failed), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(
+                stringResource(R.string.ctx_failed),
+                Modifier.padding(horizontal = OcDimens.sizes.rowPadH, vertical = 10.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         else -> {
-            item(key = "ctx-loading") {
-                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
-            }
+            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
         }
     }
-}
-
-private fun androidx.compose.foundation.lazy.LazyListScope.bucketRows(
-    title: Int,
-    rows: List<ContextBucket>,
-    usage: ContextUsage,
-) {
-    if (rows.isEmpty()) return
-    item(key = "grid$title") { BucketGrid(title, rows, usage) }
 }
 
 /** Buckets two per row; six show by default so the section keeps a fixed height, the rest unfold on request. */
@@ -236,16 +271,17 @@ private fun BucketGrid(
     var all by androidx.compose.runtime.saveable
         .rememberSaveable(title) { androidx.compose.runtime.mutableStateOf(false) }
     val shown = if (all) rows else rows.take(COLLAPSED_BUCKETS)
-    Column(Modifier.fillMaxWidth().then(if (LocalReduceMotion.current) Modifier else Modifier.animateContentSize())) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = OcDimens.sizes.rowPadH, vertical = 8.dp)
+            .then(if (LocalReduceMotion.current) Modifier else Modifier.animateContentSize()),
+    ) {
         SectionTitle(title, compactTokens(rows.sumOf { it.tokens }))
-        androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
-            Column(Modifier.fillMaxWidth().padding(8.dp)) {
-                shown.chunked(2).forEach { pair ->
-                    Row(Modifier.fillMaxWidth()) {
-                        pair.forEach { b -> BucketCell(b, usage.buckets.indexOf(b), Modifier.weight(1f)) }
-                        if (pair.size == 1) Box(Modifier.weight(1f))
-                    }
-                }
+        shown.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth()) {
+                pair.forEach { b -> BucketCell(b, usage.buckets.indexOf(b), Modifier.weight(1f)) }
+                if (pair.size == 1) Box(Modifier.weight(1f))
             }
         }
         if (rows.size > COLLAPSED_BUCKETS) {
@@ -289,7 +325,7 @@ private fun SectionTitle(
     title: Int,
     total: String,
 ) {
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp)) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp)) {
         Text(
             stringResource(title),
             Modifier.weight(1f).semantics { heading() },
