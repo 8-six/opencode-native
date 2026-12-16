@@ -340,60 +340,29 @@ fun HomeScreen(
         }
     }
     picking?.let { mode ->
-        dev.eightsix.opencode.core.ui.OcModalSheet(onDismissRequest = { picking = null }) {
-            Text(
-                stringResource(if (mode == ProjectPick.Files) R.string.home_browse_files else R.string.home_choose_project),
-                Modifier.padding(horizontal = OcDimens.sizes.rowPadH, vertical = 8.dp),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            if (state.projects.isEmpty()) {
-                Text(stringResource(R.string.home_no_projects), Modifier.padding(horizontal = OcDimens.sizes.rowPadH, vertical = 16.dp))
-            }
-            state.projects.forEach { project ->
-                OcRow(
-                    project.displayName,
-                    below =
-                        project.canonical.takeIf { it != project.displayName }?.let { path ->
-                            { Text(path, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) }
-                        },
-                    leading = {
-                        dev.eightsix.opencode.core.ui
-                            .OcIconBadge(OcIcons.Folder)
-                    },
-                    modifier =
-                        Modifier.fillMaxWidth().clickable(role = Role.Button) {
-                            picking = null
-                            if (mode == ProjectPick.Files) {
-                                onOpenFiles(project.canonical)
-                            } else {
-                                viewModel.createSession(project.canonical, onOpenSession)
-                            }
-                        },
+        ProjectPickerSheet(
+            mode = mode,
+            projects = state.projects,
+            onPick = { project ->
+                picking = null
+                if (mode == ProjectPick.Files) {
+                    onOpenFiles(project.canonical)
+                } else {
+                    viewModel.createSession(project.canonical, onOpenSession)
+                }
+            },
+            onOtherFolder = {
+                picking = null
+                onNewProject(
+                    state.projects
+                        .firstOrNull()
+                        ?.canonical
+                        ?.substringBeforeLast('/', "")
+                        ?.ifEmpty { "/" } ?: "/",
                 )
-            }
-            if (mode == ProjectPick.NewSession) {
-                OcRow(
-                    stringResource(R.string.home_other_folder),
-                    supporting = stringResource(R.string.home_other_folder_hint),
-                    leading = {
-                        dev.eightsix.opencode.core.ui
-                            .OcIconBadge(OcIcons.Add)
-                    },
-                    modifier =
-                        Modifier.fillMaxWidth().clickable(role = Role.Button) {
-                            picking = null
-                            onNewProject(
-                                state.projects
-                                    .firstOrNull()
-                                    ?.canonical
-                                    ?.substringBeforeLast('/', "")
-                                    ?.ifEmpty { "/" } ?: "/",
-                            )
-                        },
-                )
-            }
-            Spacer(Modifier.height(24.dp))
-        }
+            },
+            onDismiss = { picking = null },
+        )
     }
 }
 
@@ -476,8 +445,6 @@ private enum class HomeFilter(
     Running(R.string.home_filter_running),
     NeedsInput(R.string.home_filter_needs_input),
 }
-
-private enum class ProjectPick { NewSession, Files }
 
 /** Time since [epochMs] in mono; under a minute it is a primary dot instead of the word "now". */
 @Composable

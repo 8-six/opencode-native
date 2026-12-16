@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,6 +20,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -70,6 +72,12 @@ fun OcDrawerSection(
     }
 }
 
+/** Selected rows use secondaryContainer over the raised surfaceContainer row on the drawer's low container. */
+internal fun drawerItemBackground(
+    selected: Boolean,
+    scheme: ColorScheme,
+): Color = if (selected) scheme.secondaryContainer else scheme.surfaceContainer
+
 /** One drawer destination: a slim pill row, filled when [selected], with an optional trailing count [badge]. */
 @Composable
 fun OcDrawerItem(
@@ -87,7 +95,7 @@ fun OcDrawerItem(
             .fillMaxWidth()
             .heightIn(min = sizes.drawerItem)
             .clip(CircleShape)
-            .background(if (selected) scheme.secondaryContainer else scheme.surface)
+            .background(drawerItemBackground(selected, scheme))
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics { this.selected = selected }
             .padding(horizontal = 12.dp),

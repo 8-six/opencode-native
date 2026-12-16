@@ -231,7 +231,7 @@ Each lives in `components/`, has a `@Preview` (light, dark, font 2.0, RTL) and a
 | `OcConfirmDialog` | `AlertDialog` | title (nullable), body text or custom `content` slot, `confirmEnabled`, `dismissLabel`, destructive confirm (`error` colors), dismiss; confirm/dismiss labels nullable to show one button. The only AlertDialog allowed outside core/ui (banned by `scripts/audit.sh`). |
 | `OcSheet` | `ModalBottomSheet` | drag handle, title row, `skipPartiallyExpanded` param, predictive back |
 | `OcSnackbarHost` | `SnackbarHost` | app-scaffold snackbar host with optional action label; Undo pattern (unarchive shows "Session unarchived" + Undo → re-archive). |
-| `OcDrawerHeader` / `OcDrawerSection` / `OcDrawerItem` | `ModalDrawerSheet` / `PermanentDrawerSheet` | navigation drawer content: header, section label, destination row with pill selection, drawer height from `OcSizes.drawerItem`; `LocalDrawerController` opens it from top-bar Menu. |
+| `OcDrawerHeader` / `OcDrawerSection` / `OcDrawerItem` | `ModalDrawerSheet` / `PermanentDrawerSheet` | navigation drawer content: header, section label, destination row with pill selection: unselected `surfaceContainer` over the drawer's `surfaceContainerLow`, selected `secondaryContainer`, icons 20dp `onSurfaceVariant`/`onSecondaryContainer`, labelLarge, uniform `OcSizes.drawerItem` height and 12dp row padding inside 12dp section insets; `LocalDrawerController` opens it from top-bar Menu. |
 | `OcSplitButton` | `SplitButtonLayout` | used for Send (send / queue / steer) 06 §4.8 |
 | `OcButtonGroup` | `ButtonGroup` (connected) | single-select toggles (diff mode, files view mode) |
 | `OcFloatingToolbar` | `HorizontalFloatingToolbar` | session actions on compact when composer collapsed (06 §2.4) |

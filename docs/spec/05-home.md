@@ -16,7 +16,12 @@ Body `LazyColumn` (with `PullToRefreshBox`, M11):
 No project cards or project filter on Home. FAB: `ExtendedFloatingActionButton` "New session" (icon `add`)
 opens the "Choose a project" sheet: known projects (path hidden when it equals the name), then
 "New project folder" → `FilesRoute(picker = true)` starting at the parent of the first project
-(else `/`); "Use this folder" creates the session there and opens it. FAB, collapses to FAB on scroll
+(else `/`); "Use this folder" creates the session there and opens it. The sheet (title `titleLarge`
+with heading semantics, `navigationBarsPadding` and 16dp bottom content padding) lists folder rows
+as one connected group of `surfaceContainerHigh` cards (`groupedShape`, 2dp seam, 16dp horizontal
+padding) using `OcRow` with a 24dp folder/add badge, single-line name and the canonical path in
+monospace `bodyMedium` with middle ellipsis; "New project folder" joins the same group as the last
+row with supporting hint. FAB, collapses to FAB on scroll
 (`expanded = !listState.isScrollingDown`), M2-like press.
 Medium+: list pane = this list (without carousel; projects as a filter chip row), detail pane =
 selected session or `OcEmptyState` "Pick a session" with New session button.
