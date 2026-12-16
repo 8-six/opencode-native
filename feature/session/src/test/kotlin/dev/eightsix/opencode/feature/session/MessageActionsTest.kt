@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -108,6 +109,32 @@ class MessageActionsTest {
         compose.onNodeWithContentDescription("Retry").performClick()
         assertEquals(1, retried)
         compose.onNodeWithText("2.5s").assertExists()
+    }
+
+    @Test
+    fun `assistant footer actions are 32dp borderless icon buttons`() {
+        var colors: androidx.compose.material3.IconButtonColors? = null
+        val message =
+            AssistantMessage(
+                id = "a-footer",
+                time = MessageTime(created = 1_000, completed = 2_500),
+                content = listOf(TextPart(text = "Done")),
+            )
+        compose.setContent {
+            OpenCodeTheme {
+                colors = assistantFooterButtonColors()
+                AssistantFooter(message, onCopy = {})
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(Color.Transparent, colors!!.containerColor)
+        val density = compose.density.density
+        listOf("Copy", "Retry", "Fork").forEach { label ->
+            val node = compose.onNodeWithContentDescription(label).fetchSemanticsNode()
+            assertEquals("$label height", 32f, node.size.height / density, 0.5f)
+            val icon = compose.onNodeWithContentDescription(label, useUnmergedTree = true).fetchSemanticsNode()
+            assertEquals("$label icon", 18f, icon.size.height / density, 0.5f)
+        }
     }
 
     private fun showFooter(fontScale: Float) {
