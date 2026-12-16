@@ -277,7 +277,10 @@ fun SessionScreen(
                     viewModel.openSheet()
                 },
                 onModels = viewModel::openSheet,
-                onSend = viewModel::send,
+                onSend = { text, files ->
+                    followUi.jump()
+                    viewModel.send(text, files)
+                },
                 prefill = prefill,
                 onPrefillUse = viewModel::clearPrefill,
                 attachments = attachments,
@@ -684,6 +687,8 @@ internal fun Transcript(
     var trackedQuestion by rememberSaveable { mutableStateOf<String?>(null) }
     val latestScroll = remember { LatestScroll() }
 
+    fun atEndNow() = list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset <= thresholdPx
+
     fun scrollToLatest() {
         val generation = ++latestScroll.generation
         autoScrolling = true
@@ -693,7 +698,11 @@ internal fun Transcript(
                 try {
                     if (reduceMotionState.value) list.scrollToItem(0) else list.animateScrollToItem(0)
                 } finally {
-                    if (latestScroll.generation == generation) autoScrolling = false
+                    if (latestScroll.generation == generation && following && !atEndNow()) {
+                        // Inserting or resizing the newest item can interrupt the animation before it reaches the end.
+                        // Snap to the end instead of mistaking the interruption for the reader scrolling away.
+                        list.requestScrollToItem(0)
+                    }
                 }
             }
     }
@@ -706,6 +715,7 @@ internal fun Transcript(
                 latestScroll.generation++
                 latestScroll.job?.cancel()
                 autoScrolling = false
+                following = false
             }
         }
     }
@@ -728,12 +738,14 @@ internal fun Transcript(
                 scrollToLatest()
             } else if (!following && newestChanged) {
                 pendingNew += 1
+            } else if (following && !snapshot.atEnd && !autoScrolling) {
+                // Keyboard or composer resizes can move the viewport off the end without the reader scrolling.
+                list.requestScrollToItem(0)
             }
             if (snapshot.atEnd) {
                 following = true
                 pendingNew = 0
-            } else if (!autoScrolling && !snapshot.autoScrolling) {
-                following = false
+                if (autoScrolling) autoScrolling = false
             }
         }
     }
